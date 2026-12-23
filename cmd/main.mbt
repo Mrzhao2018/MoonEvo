@@ -69,6 +69,30 @@ fn execute(args : Array[String]) -> Unit raise {
     compare_runs(args[3], args[4:].to_owned())
     return
   }
+  let (args, offsets) = match args {
+    [
+      exe,
+      "scan",
+      "--config",
+      file,
+      "--out",
+      dest,
+      "--offsets-ns",
+      values,
+      .. tail,
+    ] => {
+      let list : Array[Int64] = []
+      for x in values.split(",") {
+        list.push(@e.ns(x.to_owned()))
+      }
+      list.sort()
+      (
+        [exe, "eval", "--config", file, "--out", dest] + tail.to_owned(),
+        Some(list),
+      )
+    }
+    _ => (args, None)
+  }
   let (args, bound) = match args {
     [_, "eval", "--config", _, "--out", _, "--interpolate-ns", n] =>
       (args[:6].to_owned(), Some(@e.ns(n)))
@@ -81,7 +105,7 @@ fn execute(args : Array[String]) -> Unit raise {
     [_, "eval", "--config", path, "--out", dest] => ("eval", path, dest)
     _ => {
       println(
-        "moonevo demo pair|tetra --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
+        "moonevo demo pair|tetra --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] | scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
       )
       @env.exit(2)
     }
@@ -122,6 +146,34 @@ fn execute(args : Array[String]) -> Unit raise {
   }
   let a = load(base, cfg.reference)
   let b = load(base, cfg.estimate)
+  if offsets is Some(list) {
+    if cfg.trace != "" ||
+      cfg.reference[0].frame != cfg.estimate[0].frame ||
+      a.length() != b.length() {
+      fail("scan requires matching frames and streams without flight trace")
+    }
+    let scans : Map[String, Json] = Map([])
+    for id, track in a {
+      guard b.get(id) is Some(est) else { fail("missing estimate") }
+      scans[id] = @e.scan_offsets(
+        track,
+        est,
+        list,
+        @e.ns(cfg.tolerance_ns),
+        @e.ns(cfg.max_span_ns),
+        eval_ns=cfg.eval_ns,
+        interpolate_ns?=bound,
+      )
+    }
+    let report : Json = {
+      "config": @json.to_json(cfg),
+      "scans": @json.to_json(scans),
+    }
+    create(root)
+    save(out + "scan.json", report.stringify())
+    save(out + "scan.html", scan_page(@json.to_json(scans)))
+    return
+  }
   let tr = @e.trace(
     if cfg.trace == "" {
       ""

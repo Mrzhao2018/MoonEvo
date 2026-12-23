@@ -236,6 +236,13 @@ with tempfile.TemporaryDirectory() as work:
     assert report["sync"]["est:B"]["interpolated"] == 45
     assert report["sync"]["est:B"]["audit"][0]["weight"] == .25
 
+    run("scan", "--config", tmp / "body.json", "--out", tmp / "scan",
+        "--offsets-ns", "-1,0,1", "--interpolate-ns", "4")
+    scan = json.loads((tmp / "scan/scan.json").read_text())["scans"]["B"]
+    assert scan["common"] == 59
+    compare("scan", [x["common_rmse_m"] for x in scan["rows"]], [1, 0, 1])
+    assert [x["valid"] for x in scan["rows"]] == [60, 61, 60]
+
     # Compare only identical anchor timestamps with valid samples on every side.
     config = json.loads((tmp / "tetra/config.json").read_text())
     config["estimate"][0]["path"] = "reference.csv"

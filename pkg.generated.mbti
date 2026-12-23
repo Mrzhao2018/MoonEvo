@@ -48,6 +48,8 @@ pub fn relative_errors(Pose, Pose, Pose, Pose) -> (Double?, Double?)
 
 pub fn rpe(Pose, Pose, Pose, Pose) -> Double?
 
+pub fn scan_offsets(Array[Pose], Array[Pose], Array[Int64], Int64, Int64, eval_ns? : Array[String], interpolate_ns? : Int64) -> @json.Json raise
+
 pub fn seconds(StringView) -> Int64 raise
 
 pub fn shift(Int64, Int64) -> Int64 raise
