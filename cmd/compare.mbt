@@ -54,7 +54,10 @@ fn load_run(folder : String) -> Run raise {
     if f.length() != 9 {
       fail("invalid sample row")
     }
-    if f[2] != "raw" && f[2] != "holdout" {
+    if f[2] != "raw" &&
+      f[2] != "holdout" &&
+      f[2] != "relative_position_m" &&
+      f[2] != "relative_rotation_deg" {
       continue
     }
     let k = f[2].to_owned() + ":" + f[1].to_owned()
@@ -113,6 +116,14 @@ fn common_segments(axis : Array[Int64], common : Array[Int64]) -> Array[Json] {
 }
 
 ///|
+fn nullable_score(value : Double?) -> Json {
+  match value {
+    Some(x) => @json.to_json(x)
+    None => @json.null
+  }
+}
+
+///|
 priv struct Aggregate {
   mut groups : Int32
   mut samples : Int32
@@ -153,18 +164,35 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     runs.push(load_run(dir))
   }
   let base = runs[0]
-  let keys = base.series.keys().to_array()
+  let required = fn(run : Run) {
+    let ids = run.series
+      .keys()
+      .filter(k => !k.has_prefix("relative_"))
+      .to_array()
+    ids.sort()
+    ids
+  }
+  let ids = required(base)
+  // Reports from before v0.3 may have no directed pose metrics.
+  let keys = base.series
+    .keys()
+    .filter(k => runs.iter().all(r => r.series.contains(k)))
+    .to_array()
   keys.sort()
   for run in runs {
-    if run.contract != base.contract ||
-      keys.length() != run.series.length() ||
-      keys.iter().any(k => !run.series.contains(k)) {
+    if run.contract != base.contract || required(run) != ids {
       fail("incompatible sources, timing, template or IDs")
     }
   }
   let aggregates : Map[String, Array[Aggregate]] = Map([])
   let rows : Array[Json] = []
+  let pair_rows : Array[Json] = []
   for key in keys {
+    let is_pair = key.has_prefix("relative_")
+    if is_pair && runs.iter().all(r => r.series[key].is_empty()) {
+      continue
+    }
+    let angular = key.has_prefix("relative_rotation_deg:")
     let mode = key.split(":").to_array()[0].to_owned()
     let totals = aggregates.get_or_init(mode, fn() {
       runs.map(_ => Aggregate::{
@@ -224,13 +252,21 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
           @json.to_json(times.length().to_double() / available.to_double())
         },
         "available": r.series[key].length(),
-        "rmse_m": match stats.rmse {
-          Some(v) => @json.to_json(v)
-          None => @json.null
+        "rmse_m": if angular {
+          @json.null
+        } else {
+          nullable_score(stats.rmse)
         },
+        "rmse": nullable_score(stats.rmse),
       })
     }
-    rows.push({
+    let dest = if is_pair { pair_rows } else { rows }
+    dest.push({
+      "unit": if angular {
+        Json::string("deg")
+      } else {
+        Json::string("m")
+      },
       "metric": key,
       "union_frames": axis.length(),
       "common_segments": @json.to_json(common_segments(axis, times)),
@@ -247,6 +283,7 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     groups[mode] = @json.to_json(totals.map(a => a.json()))
   }
   let summary : Json = {
+    "pair_rows": @json.to_json(pair_rows),
     "aggregates": @json.to_json(groups),
     "schema_version": 1,
     "labels": @json.to_json(runs.map(r => r.label)),
@@ -274,26 +311,28 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #|@media(max-width:640px){.summary{grid-template-columns:1fr 1fr;gap:7px}.stat:last-child{grid-column:span 2}.stat{padding:10px}.stat b{font-size:20px}td,th{padding:10px}.brand{font-size:17px}h1{font-size:21px}}
     #|</style>
     #|<main><header>__BRAND__</div><span class="tag">离线对比</span></header>
-    #|<div class="row between"><h1>多实验对比</h1><nav><button id="raw">目标跟踪</button><button id="holdout">仿射留出</button></nav></div>
-    #|<p>每架飞机仅比较各实验共同有效的时间戳。请确认任务、坐标系和时间原点一致。</p>
+    #|<div class="row between"><h1>多实验对比</h1><nav style="flex-wrap:wrap"><button id="raw">位置误差</button><button id="holdout">仿射留出</button><button id="relative_position_m">机间位置</button><button id="relative_rotation_deg">机间旋转</button></nav></div>
+    #|<p>每条序列只比较共同有效的时间戳。机对按观察方向匹配，缺少姿态时相应选项不可用。请确认任务、坐标系和时间原点一致。</p>
     #|<div class="summary">
     #|<div class="stat">实验数量<b id="runs"></b></div>
-    #|<div class="stat">可比较飞机<b id="count"></b></div>
-    #|<div class="stat">最大 RMSE · cm<b id="max"></b></div>
+    #|<div class="stat">可比序列<b id="count"></b></div>
+    #|<div class="stat">最大 RMSE · <span id="unit">cm</span><b id="max"></b></div>
     #|</div>
     #|<style>summary{cursor:pointer;color:#9dd9fa;font:12px system-ui}details{font:12px/1.7 var(--mono);white-space:nowrap}td:nth-child(2){min-width:116px}td small{display:block}td:nth-child(n+3){min-width:245px}</style>
-    #|<style>#summaryPanel{padding:14px 20px;margin-bottom:14px}#sumValues{display:flex;flex-wrap:wrap;gap:12px 36px;margin-top:12px}#sumValues strong{font:600 19px var(--mono);color:var(--blue)}#sumValues div{overflow-wrap:anywhere}</style>
+    #|<style>#summaryPanel{padding:14px 20px;margin-bottom:14px}#sumValues{display:flex;flex-wrap:wrap;gap:12px 36px;margin-top:12px}#sumValues strong{display:block;margin:3px 0 6px;font:600 19px var(--mono);color:var(--blue)}#sumValues div{overflow-wrap:anywhere}</style>
     #|<article class="card" id="summaryPanel"><div class="row between"><h2>整体 RMSE</h2><select aria-label="聚合方式" id="weight"><option value="equal_series">每条序列等权</option><option value="equal_samples">每个样本等权</option></select></div>
     #|<div id="sumValues"></div><small id="sumNote"></small></article>
     #|<div class="card scroll"><table><thead></thead><tbody></tbody></table></div>
-    #|<p>参与比例为共同帧占本次有效帧的百分比。展开段数可查看首末时间戳。全表条形共用同一刻度，单位为厘米。箭头显示相对首列实验的 RMSE 变化，↓ 表示误差减少。缺少共同帧时不计算差值。</p></main>
+    #|<p>参与比例为共同帧占本次有效帧的百分比。展开段数可查看首末时间戳。同一指标共用刻度，位置以厘米、旋转以度显示。箭头显示相对首列实验的 RMSE 变化，↓ 表示误差减少。缺少共同帧时不计算差值。</p></main>
     #|<script>
     #|const data=__COMPARISON__,head=document.querySelector('thead').insertRow(),body=document.querySelector('tbody')
     #|document.getElementById('runs').textContent=data.labels.length
-    #|for(const label of ['飞机','共同帧',...data.labels.map((x,i)=>(i?'实验 '+(i+1):'基准')+' · '+x)]){
+    #|for(const label of ['序列','共同帧',...data.labels.map((x,i)=>(i?'实验 '+(i+1):'基准')+' · '+x)]){
     #| const th=document.createElement('th');th.textContent=label;head.appendChild(th)
     #|}
     #|const weight=document.getElementById('weight')
+    #|const factor=m=>m==='relative_rotation_deg'?1:100
+    #|const suffix=m=>factor(m)===1?'°':' cm'
     #|function totals(mode){
     #| const list=document.getElementById('sumValues'),group=data.aggregates[mode]
     #| list.replaceChildren()
@@ -301,7 +340,7 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #|  const card=document.createElement('div'),score=document.createElement('strong'),name=document.createElement('small')
     #|  name.textContent=(i===0?'基准':'实验 '+(i+1))+' · '+data.labels[i]
     #|  const v=item[weight.value]
-    #|  score.textContent=v==null?'无共同帧':(100*v).toFixed(3)+' cm'
+    #|  score.textContent=v==null?'无共同帧':(factor(mode)*v).toFixed(3)+suffix(mode)
     #|  card.append(name,score);list.append(card)
     #| }
     #| document.getElementById('sumNote').textContent=group[0].series+' 条可比序列 · 每次实验 '+group[0].samples+' 个共同样本 · '+(weight.value==='equal_series'?'各序列均方误差等权后开方':'所有共同样本的平方误差等权后开方')
@@ -310,14 +349,16 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #| totals(mode);weight.onchange=()=>totals(mode)
     #| body.replaceChildren()
     #| for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',mode===b.id)
-    #| const rows=data.rows.filter(r=>r.metric.startsWith(mode+':'))
+    #| const scale=factor(mode)
+    #| document.getElementById('unit').textContent=suffix(mode)
+    #| const rows=data.rows.concat(data.pair_rows).filter(r=>r.metric.startsWith(mode+':'))
     #| const valid=rows.filter(r=>r.common>0)
-    #| const max=Math.max(0,...valid.flatMap(r=>r.runs.map(x=>x.rmse_m)))
+    #| const max=Math.max(0,...valid.flatMap(r=>r.runs.map(x=>x.rmse)))
     #| document.getElementById('count').textContent=valid.length+' / '+rows.length
-    #| document.getElementById('max').textContent=valid.length?(max*100).toFixed(2):'—'
+    #| document.getElementById('max').textContent=valid.length?(max*scale).toFixed(2):'—'
     #| for(const r of rows){
     #|  const tr=body.insertRow()
-    #|  tr.insertCell().textContent='# '+r.metric.split(':')[1];tr.insertCell().textContent=r.common
+    #|  tr.insertCell().textContent='# '+r.metric.split(':')[1].replace('|',' → ');tr.insertCell().textContent=r.common
     #|  const periods=document.createElement('details'),label=document.createElement('summary')
     #|  label.textContent=r.common_segments.length+' 段 / 并集 '+r.union_frames+' 帧'
     #|  periods.append(label)
@@ -329,9 +370,9 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #|  tr.cells[1].append(periods)
     #|  for(const [i,x] of r.runs.entries()){
     #|   const td=tr.insertCell()
-    #|   td.textContent=x.rmse_m==null?'无共同帧':(100*x.rmse_m).toFixed(2)+' cm'
-    #|   if(i&&x.rmse_m!=null&&r.runs[0].rmse_m!=null){
-    #|    const delta=(x.rmse_m-r.runs[0].rmse_m)*100
+    #|   td.textContent=x.rmse==null?'无共同帧':(scale*x.rmse).toFixed(2)+suffix(mode)
+    #|   if(i&&x.rmse!=null&&r.runs[0].rmse!=null){
+    #|    const delta=(x.rmse-r.runs[0].rmse)*scale
     #|    const badge=document.createElement('span')
     #|    const same=Math.abs(delta)<.005
     #|    badge.textContent=same?'≈ 0.00':(delta<0?'↓ ':'↑ ')+Math.abs(delta).toFixed(2)
@@ -340,7 +381,7 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #|   }
     #|   const track=document.createElement('div');track.className='track'
     #|   const bar=document.createElement('i')
-    #|   bar.style.width=(max>=.00005&&x.rmse_m!=null?100*x.rmse_m/max:0)+'%'
+    #|   bar.style.width=(max*scale>=.005&&x.rmse!=null?100*x.rmse/max:0)+'%'
     #|   track.append(bar);td.append(track)
     #|   const pct=v=>v==null?'—':(100*v).toFixed(1)+'%'
     #|   const n=document.createElement('small')
@@ -370,5 +411,7 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
       new=summary.stringify().replace_all(old="<", new="\\u003c"),
     ),
   )
-  println("Compared \{runs.length()} runs over \{rows.length()} series")
+  println(
+    "Compared \{runs.length()} runs over \{rows.length()+pair_rows.length()} series",
+  )
 }

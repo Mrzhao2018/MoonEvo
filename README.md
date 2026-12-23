@@ -52,6 +52,9 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 ### 多实验对比
 
+v0.4 新增机间位置与旋转对比。选择每条序列等权或每个样本等权，查看整体 RMSE 的计算分母。点击共同帧列的段数、各实验无效帧数可查看时间范围和排除原因。位置与旋转分别显示厘米和度，未提供姿态时对应按钮禁用。
+
+
 ```powershell
 # 用参考轨迹本身作为理想对照，保留模板和时间轴
 $cfg = Get-Content out/tetra/config.json -Raw | ConvertFrom-Json
@@ -61,7 +64,7 @@ $cfg | ConvertTo-Json -Depth 12 | Set-Content out/tetra/ideal.json -Encoding utf
 & $exe compare --out out/compare out/tetra out/ideal
 ```
 
-在 PowerShell 7 中运行上述命令。打开 `out/compare/studio.html`，切换目标跟踪与仿射留出。可以追加更多结果目录。首个目录作为基准，箭头表示相对基准的误差变化（厘米），全表条形共用同一刻度。按每个机器人、每项指标分别取完全相同的纳秒时间戳交集，计算原始位置误差或留出误差的 RMSE，同时显示各自可用帧数。无共同帧时结果为空。共同时间戳和米制数值保存在 `comparison.json`。
+在 PowerShell 7 中运行上述命令。打开 `out/compare/studio.html`，可追加更多结果目录。首个目录作为基准，箭头表示相对基准的误差变化，同一指标共用刻度。每条序列取各实验纳秒时间戳交集，无共同帧时结果为空。共同时间戳与原始单位（米或度）的数值保存在 `comparison.json`。
 
 仅比较同一任务及时间原点的实验。程序核对来源标签、坐标系、时钟、锚机、时间容差、模板及机器人集合，但不能自动证明任务相同。不同元数据布局可能被拒绝。比较不重新配准，不做时钟漂移校正。
 

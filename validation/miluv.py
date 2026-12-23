@@ -99,6 +99,13 @@ def main(exe, cache, out):
                         "--interpolate-ns", "300000000"], check=True)
         results[label] = check(out/label, tracks, reduced, ticks)
     subprocess.run([exe, "compare", "--out", out/"compare", out/"stride-10", out/"stride-20"], check=True)
+    comparison = json.loads((out / "compare/comparison.json").read_text())
+    combined = comparison["rows"] + comparison["pair_rows"]
+    assert len(combined) == 9
+    for row in combined:
+        assert row["common"] == len(ticks)
+        for run, stride in zip(row["runs"], (10, 20)):
+            np.testing.assert_allclose(run["rmse"], results[f"stride-{stride}"][row["metric"]], atol=1e-8)
     report = json.dumps(results, indent=2)
     (out/"validation.json").write_text(report)
     print(report)

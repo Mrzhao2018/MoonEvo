@@ -227,6 +227,19 @@ with tempfile.TemporaryDirectory() as work:
     compare("relative position", body["relative_position_m:A|B"], np.linalg.norm(vectors[1]-vectors[0], axis=1))
     compare("relative rotation", body["relative_rotation_deg:A|B"], np.degrees((turns[0].inv()*turns[1]).magnitude()))
 
+    run("compare", "--out", tmp / "body_compare", tmp / "body", tmp / "body")
+    paired = json.loads((tmp / "body_compare/comparison.json").read_text())
+    assert len(paired["pair_rows"]) == 2
+    for row in paired["pair_rows"]:
+        key = row["metric"]
+        angular = key.startswith("relative_rotation_deg:")
+        assert row["unit"] == ("deg" if angular else "m")
+        assert row["common"] == 32
+        assert (row["runs"][0]["rmse_m"] is None) == angular
+        expected = np.sqrt(np.mean(np.square(body[key])))
+        compare("pair comparison", row["runs"][0]["rmse"], expected)
+        compare("pair aggregate", paired["aggregates"][key.split(":")[0]][1]["equal_samples"], expected)
+
     # Compare interpolated body attitude to SciPy on irregular rotations.
     axis = np.arange(0, 61, 4)
     seq = Rotation.random(len(axis), random_state=rng)
