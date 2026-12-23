@@ -95,6 +95,7 @@ function selectTab(){
 }
 function changePanel(name,key){
   if(!data)return
+  if(workspace)workspaceTab('')
   panel=name;selectTab()
   if(name==='compare'){stop();showComparison();return}
   if(panel==='matrix'){selectPair();return}

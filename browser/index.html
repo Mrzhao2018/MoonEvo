@@ -184,7 +184,7 @@ dialog aside{padding:0}
 #driftRaw{color:var(--gold)}#driftFit{color:var(--teal)}
 #driftPlot{height:155px;background:#091624;border-radius:10px;cursor:crosshair;margin-bottom:8px}
 </style></head><body><main>
-<header>__BRAND__<span class="title">编队实验室</span></div>
+<header>__BRAND__<span class="title">轨迹与协同分析</span></div>
 <div class="row wrap"><span class="tag">本地计算</span><button id="tour" hidden>▶ 演示导览</button>
 <select aria-label="实验" id="experiment"><option value="corridor">十机 · 穿越窄道</option><option value="slam">单机 · 回环漂移</option><option value="timing">单机 · 异步变道</option><option value="tetra">退化实验 · 压平</option><option value="direction">双机 · 等距转向</option><option value="pair">双机 · 间距偏差</option></select>
 <button id="import">＋ 导入轨迹</button><button id="export">导出 ↓</button></div></header>
@@ -216,7 +216,8 @@ dialog aside{padding:0}
 <dialog id="downloads"><div class="row between"><h1>导出本次结果</h1><button data-close>关闭</button></div><p class="muted">包含轨迹标识和数据来源，请妥善保管。</p>
 <div class="row wrap"><button id="md">↓ 报告 Markdown</button><button id="tex">↓ 指标 LaTeX</button><button id="svg">↓ 概览 SVG</button><button id="eventCsv">↓ 事件 CSV</button><button id="json" disabled>↓ 报告 JSON</button><button id="csv" disabled>↓ 明细 CSV</button></div></dialog>
 <div class="row between wrap" id="bar"><nav class="wrap" id="tabs">
-<button data-panel="formation">编队分析</button><button data-panel="matrix">机间矩阵</button><button data-panel="path">空间轨迹</button><button data-panel="compare">实验对比</button>
+<button data-work="overview">实验总览</button><button data-panel="path">轨迹分析</button><button data-panel="formation">编队分析</button><button data-work="paper">科研报告</button>
+<button data-panel="matrix">机间矩阵</button><button data-panel="compare">实验对比</button>
 </nav><div role="status" id="status">正在加载 MoonBit 计算模块…</div></div>
 <section id="guide" hidden aria-label="十机窄道演示">
 <nav aria-label="演示步骤"><button data-step="1">01　看收拢</button><button data-step="2">02　查机对</button><button data-step="3">03　比实验</button></nav>
@@ -230,6 +231,12 @@ dialog aside{padding:0}
 <p class="muted">延迟为预设条件。仅分析质点轨迹，不能据此判断实飞安全。</p>
 <div class="row wrap"><button id="brief">↓ 导出演示摘要</button><button id="evidence">↓ 对比数据 JSON</button><button id="finish">结束导览</button></div>
 </dialog>
+<section id="overview" hidden>
+<div class="ovHero card"><div><small class="kicker">01　/　EXPERIMENT</small><h1 id="ovTitle"></h1><div id="ovMeta"></div></div>
+<div class="row"><b id="ovRate"></b>完整帧占比</div><div>原始位置 RMSE<b id="ovRaw"></b></div><div>超限事件<b id="ovAlerts"></b><small id="ovLimit"></small></div><div>缺测事件<b id="ovBreaks"></b></div></div>
+<article class="card pad"><div class="row between wrap"><h2>各成员原始位置误差</h2><small>统一纵轴 · 按帧排列 · 选择成员定位峰值</small></div><div id="profiles"></div></article></section>
+<section id="paper" hidden><div class="card pad"><small class="kicker">REPORT　/　研究记录</small><h1 id="reportTitle"></h1><div id="paperFiles" class="row wrap"></div></div>
+<article class="card pad"><h2>Markdown 预览 · 包含当前实验来源</h2><pre id="paperText"></pre></article></section>
 <div id="results" hidden>
 <article id="comparison" class="card pad" hidden>
 <div class="row wrap between"><h2>多实验对比</h2><div class="row wrap">

@@ -25,6 +25,8 @@ function stop(){
 }
 function cancel(){
   if(tourState)endTour(false)
+  workspaceTab('')
+  for(const b of document.querySelectorAll('[data-work]'))b.disabled=true
   el('tour').hidden=true
   el("curveTip").hidden=true;clearEvents();cancelComparison();version++;worker?.terminate();stop()
   el('experiment').value=''
@@ -137,6 +139,7 @@ el('json').onclick=()=>download('summary.json',JSON.stringify(data.summary,null,
 el('csv').onclick=()=>download('samples.csv',data.csv)
 
 function render(){
+  for(const b of document.querySelectorAll('[data-work]'))b.disabled=false
   frame=0;slider.max=data.time.length-1
   seconds=data.time.map(t=>Number(BigInt(t)-BigInt(data.time[0]))/1e9)
   const {metrics,frames,complete}=data.summary
@@ -318,7 +321,7 @@ el('orbit').onclick=()=>{
 }
 el('flat').onclick=()=>{yaw=0;pitch=Math.PI/2;scene()}
 function draw(){
-  if(!data||panel==='compare')return
+  if(!data||workspace||panel==='compare')return
   if(panel==='matrix')heatmap();else{scene();insight()}
   if(slamView)drawAxes()
   el('eventCursor').style.left=(seconds[frame]/(seconds.at(-1)||1)*100)+'%'
