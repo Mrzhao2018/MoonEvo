@@ -155,6 +155,7 @@ function selectSeries(){
   draw()
 }
 metric.onchange=()=>{
+  if(panel==='matrix'){changePanel('path',metric.value);return}
   const id=metric.value.split(':')[1]
   if(robot.value && robot.value!==id){
     robot.value=data.ids.includes(id)?id:''
@@ -246,11 +247,12 @@ el('reset').onclick=el('orbit').onclick=()=>{resetView();scene()}
 el('flat').onclick=()=>{yaw=0;pitch=Math.PI/2;scene()}
 function draw(){
   if(!data)return
-  scene();insight();slider.value=frame
+  if(panel==='matrix')heatmap();else{scene();insight()}
+  slider.value=frame
   const item=series[frame],value=item?.value
   set('time',fmt(seconds[frame])+' s · '+(frame+1)+' / '+seconds.length)
   set('source',data.time[frame]+' ns · '+(item?.reason||'')+' '+(item?.lines||'无对应样本'))
-  set('current',value==null?'不可用':fmt(value,4)+' '+unit(metric.value))
+  set('current',value==null?'不可用':panel==='matrix'?fmt(value,2)+(pairType.value==='angle'?'°':' cm'):fmt(value,4)+' '+unit(metric.value))
   const [g,w,h]=canvas('curve'),max=Math.max(.0001,peak<0?0:series[peak].value)
   const x=i=>65+(w-85)*seconds[i]/(seconds.at(-1)||1),y=v=>h-23-v/max*(h-35)
   g.fillStyle=dim

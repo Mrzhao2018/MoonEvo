@@ -20,6 +20,11 @@ async function main(){
     } : {demo}
     const result = await evaluate(wasm,request)
     assert.equal(result.error,undefined)
+    if(demo==='direction'){
+      const gap=key=>{const [p,q]=result.vectors[key][120];return Math.hypot(...p.map((v,j)=>v-q[j]))}
+      assert.ok(Math.abs(gap('A|B')-Math.SQRT2)<1e-9 && gap('B|A')<1e-9)
+    }
+    if(demo==='tetra')assert.equal(result.vectors['1|4'][0],null)
     const base = out+'/'+demo+'/'
     assert.equal(result.time.length,result.summary.frames)
     for(const id of result.ids)assert.equal(result.tracks[id].length,result.time.length)

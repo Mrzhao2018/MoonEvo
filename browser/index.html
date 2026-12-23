@@ -72,6 +72,17 @@ dialog aside{padding:0}
 @media(max-width:1030px){#dashboard{grid-template-columns:1fr 380px}header .title,.tag{display:none}}
 @media(max-width:880px){#dashboard{grid-template-columns:minmax(0,1fr)}header{height:auto;flex-wrap:wrap;padding:12px 0}#chapters{grid-template-columns:repeat(5,minmax(115px,1fr));overflow:auto}#insights{gap:8px}#map{height:315px;min-height:275px}#detail{min-height:0}#stats{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:580px){#stats{grid-template-columns:1fr 1fr}.pad{padding:10px 12px}.stat b{font-size:18px}#tabs{gap:9px}#tabs button{font-size:13px}#bar{gap:0}#story{padding:12px 15px 4px}#series{max-width:45%}#time{text-align:right}#controls input{order:2;flex-basis:100%}#controls .row{gap:5px}#controls button,#controls select{padding:5px 7px}#rate{max-width:54px}#experiment{max-width:140px}#chapters{grid-template-columns:repeat(2,1fr)}#chapters button{padding:7px 10px}#chapters button:last-child{grid-column:span 2}}
+#grid{overflow:auto;margin:10px 0;max-height:490px}
+#grid td,#grid th{text-align:center;padding:2px;border:0;font:13px var(--mono)}
+#grid th{color:var(--dim);background:#121f30;min-width:24px;z-index:1}
+#grid th:first-child{position:sticky;left:0}
+#grid button{font:13px var(--mono);height:clamp(29px,3.9vh,44px);min-width:43px;padding:2px;width:100%;border:1px solid transparent;color:white}
+#grid button:hover,#grid button[aria-pressed=true]{border-color:white;box-shadow:0 0 0 1px white}
+#grid.small button{height:75px;font-size:18px}
+#ramp{width:120px;height:7px;border-radius:4px;background:linear-gradient(90deg,#165669,#283590,#843a8c,#9a2833)}
+#vectors{height:clamp(185px,26vh,300px);cursor:grab;touch-action:none}
+#pairNote{font:14px var(--mono);color:#c5d8ef}
+#vectorCard{overflow-wrap:anywhere}#matrix{min-width:0}
 </style></head><body><main>
 <header>__BRAND__<span class="title">编队实验室</span></div>
 <div class="row wrap"><span class="tag">本地计算</span>
@@ -100,7 +111,7 @@ dialog aside{padding:0}
 <dialog id="downloads"><div class="row between"><h1>导出本次结果</h1><button data-close>关闭</button></div><p class="muted">包含轨迹标识和数据来源，请妥善保管。</p>
 <div class="row wrap"><button id="json" disabled>↓ 报告 JSON</button><button id="csv" disabled>↓ 明细 CSV</button></div></dialog>
 <div class="row between wrap" id="bar"><nav class="wrap" id="tabs">
-<button data-panel="formation">编队分析</button><button data-panel="path">空间轨迹</button>
+<button data-panel="formation">编队分析</button><button data-panel="matrix">机间矩阵</button><button data-panel="path">空间轨迹</button>
 </nav><div role="status" id="status">正在加载 MoonBit 计算模块…</div></div>
 <div id="results" hidden>
 <div id="dashboard">
@@ -110,10 +121,21 @@ dialog aside{padding:0}
 <canvas id="map" aria-label="空间轨迹，拖动旋转，滚轮缩放"></canvas>
 <div class="row between wrap pad"><div id="legend"></div><small id="scale"></small></div>
 </article>
+<article id="matrix" class="card pad" hidden>
+<div class="row between wrap"><h2>机间热力矩阵</h2><select id="pairType" aria-label="矩阵指标"><option value="distance">间距绝对误差 · cm</option><option value="position">相对位置误差 · cm</option><option value="angle">相对旋转误差 · °</option></select></div>
+<p class="muted">行 → 列　·　点击色块切换机对，缺少观察者姿态时向量用世界系表示。</p>
+<div id="grid"></div>
+<div class="row wrap"><span id="ramp"></span><small id="scaleNote"></small><small>— 无可用数据</small></div>
+</article>
 <article class="card" id="insights">
+<div id="vectorCard" class="pad" hidden>
+<div class="row between"><h2 id="pairName"></h2><button id="swap">⇄ 交换方向</button></div>
+<canvas id="vectors" aria-label="相对向量，拖动旋转，双击复位"></canvas>
+<div class="row wrap"><small style="color:var(--gold)">━ 参考</small><small style="color:var(--teal)">━ 估计</small><small style="color:var(--pink)">┅ 偏差</small><small>拖动旋转 · 双击复位</small></div>
+<p id="pairNote"></p></div>
 <div id="story" class="pad"><div class="row between"><b id="phase"></b><small id="stamp"></small></div><h1 id="headline"></h1><div id="detail"></div></div>
 <div id="stats"></div>
-<div class="row between wrap pad"><select id="series" aria-label="误差序列"></select><output id="current"></output><button id="peak">定位峰值</button></div>
+<div class="row between wrap pad"><select id="series" aria-label="误差序列"></select><small id="pairSize" hidden></small><output id="current"></output><button id="peak">定位峰值</button></div>
 <canvas id="curve" aria-label="误差曲线，点击定位"></canvas>
 </article></div>
 <article class="card" id="transport">

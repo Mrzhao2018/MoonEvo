@@ -55,14 +55,17 @@ function setupPanel(){
   }
   if(![...el('experiment').options].some(o=>o.value===''))el('experiment').add(new Option('本地文件',''))
   el('experiment').value=demoName
-  selectTab()
+  grid();selectTab()
 }
 function selectTab(){
   for(const b of document.querySelectorAll('[data-panel]')){
-    b.disabled=!data||(b.dataset.panel==='formation'&&!formationReady())
+    b.disabled=!data||(b.dataset.panel==='matrix'&&!pairKey)||(b.dataset.panel==='formation'&&!formationReady())
     b.setAttribute('aria-pressed',b.dataset.panel===panel)
   }
   const forming=panel==='formation'
+  const pairs=panel==='matrix'
+  for(const id of ['matrix','vectorCard','pairSize'])el(id).hidden=!pairs
+  for(const id of ['scene','story','stats','series'])el(id).hidden=pairs
   el('robot').hidden=forming
   el('analysis').hidden=!forming
   el('chapters').hidden=!forming
@@ -72,6 +75,7 @@ function selectTab(){
 function changePanel(name,key){
   if(!data)return
   panel=name;selectTab()
+  if(panel==='matrix'){selectPair();return}
   robot.value=''
   metric.value=key||'raw:'+selected
   resetView();selectSeries()

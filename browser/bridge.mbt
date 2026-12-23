@@ -146,6 +146,7 @@ fn run(text : String) -> Json raise {
       None => @json.null
     }
   }
+  let vectors : Map[String, Array[Json]] = Map([])
   let csv = StringBuilder()
   let report = @e.evaluate(
     cfg,
@@ -154,6 +155,22 @@ fn run(text : String) -> Json raise {
     @e.trace("", ""),
     fn(row) { csv.write_string(row) },
     interpolate_ns?=bound,
+    on_pair=fn(a, b, r, s, x, y) {
+      for
+        (id, p, q, u, v) in [
+          (a + "|" + b, r, s, x, y),
+          (b + "|" + a, s, r, y, x),
+        ] {
+        let rows = vectors.get_or_init(id, fn() { [] })
+        if (p, q, u, v) is (Some(m), Some(n), Some(o), Some(z)) &&
+          @e.body_vector(m, n) is Some(target) &&
+          @e.body_vector(o, z) is Some(actual) {
+          rows.push(@json.to_json([point(Some(target)), point(Some(actual))]))
+        } else {
+          rows.push(@json.null)
+        }
+      }
+    },
     on_pose=fn(t, id, r, x) {
       if id == cfg.anchor {
         times.push(t.to_string())
@@ -164,6 +181,7 @@ fn run(text : String) -> Json raise {
     },
   )
   {
+    "vectors": @json.to_json(vectors),
     "time": @json.to_json(times),
     "tracks": @json.to_json(tracks),
     "summary": report.summary,

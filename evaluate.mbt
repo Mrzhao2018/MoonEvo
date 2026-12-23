@@ -245,6 +245,7 @@ pub fn evaluate(
   tr : Trace,
   emit : (String) -> Unit,
   interpolate_ns? : Int64,
+  on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
   on_pose? : (Int64, String, V?, V?) -> Unit,
 ) -> Report raise {
   let ids = reference.keys().to_array()
@@ -577,6 +578,13 @@ pub fn evaluate(
         "missing_or_span",
       )
       // The orientation of the first ID defines the body frame.
+      if on_pair is Some(visit) {
+        if valid {
+          visit(a, b, f.y.get(a), f.y.get(b), f.x.get(a), f.x.get(b))
+        } else {
+          visit(a, b, None, None, None, None)
+        }
+      }
       let (pos, angle) = if valid {
         relative_errors(f.y[a], f.y[b], f.x[a], f.x[b])
       } else {
