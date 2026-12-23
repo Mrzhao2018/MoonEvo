@@ -16,6 +16,22 @@ test "downward step uses signed overshoot and a sustained two percent band" {
 }
 
 ///|
+test "a shift longer than the reference motion is flagged" {
+  let r : Array[Double] = []
+  let x : Array[Double] = []
+  let ids = []
+  for i in 0..<60 {
+    r.push(ease(i, 15, 22))
+    x.push(ease(i, 24, 31))
+    ids.push(i)
+  }
+  assert_true(
+    motion_lag(r, x, 0.05, indices=ids)
+    is { "long_shift": true, "support": 7, .. },
+  )
+}
+
+///|
 test "interpolated spike with insufficient observed support is not a delay" {
   let x : Array[Double] = [0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 8, 8]
   assert_true(

@@ -89,6 +89,8 @@ async function main(){
       assert.equal(sampling.last,179)
       assert.equal(sampling.grid_count,179)
       assert.equal(axes.x.lag,null)
+      assert.equal(axes.y.lag.long_shift,false)
+      assert.equal(axes.y.lag.support,57)
       compare(axes.y.lag.seconds,.4,'lane change')
     }
     if(demo==='direction'){

@@ -28,7 +28,11 @@ function setupEvents(){
     }
     const lag=row.insertCell(),response=row.insertCell()
     for(const [axis,{lag:l,step:s}] of Object.entries(c.axes)){
-      if(l)part(lag,'button',axis.toUpperCase()+' '+fmt(l.seconds)+' ('+fmt(seconds[l.from],2)+'–'+fmt(seconds[l.to],2)+' s)').onclick=()=>jumpEvent({id},l.from)
+      if(l){
+        const b=part(lag,'button',axis.toUpperCase()+' '+fmt(l.seconds)+' ('+fmt(seconds[l.from],2)+'–'+fmt(seconds[l.to],2)+' s) · '+l.support+' 个间隔'+(l.long_shift?' · 时移超过运动段，需复核':''))
+        if(l.long_shift)b.style.color=gold
+        b.onclick=()=>jumpEvent({id},l.from)
+      }
       if(s)part(response,'button',axis.toUpperCase()+' '+fmt(s.overshoot_pct,1)+'% / '+(s.settling_s==null?'—':fmt(s.settling_s)+' s')).onclick=()=>jumpEvent({id},s.start)
     }
     for(const [i,name] of ['成员','速度 RMSE · m/s','加速度 RMSE · m/s²','时移 · s（参考时段）','超调 / 稳定时间'].entries())row.cells[i].dataset.name=name

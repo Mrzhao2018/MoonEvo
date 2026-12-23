@@ -158,6 +158,13 @@ pub fn publications(r : Report) -> Map[String, String] raise {
             field(lag["from"]) +
             "–" +
             field(lag["to"]) +
+            "，有效间隔 " +
+            field(lag["support"]) +
+            (if lag["long_shift"] is True {
+              "，时移超过运动段，需复核"
+            } else {
+              ""
+            }) +
             "\n",
           )
         }

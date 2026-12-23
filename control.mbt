@@ -86,6 +86,7 @@ fn motion_lag(
   }
   {
     "seconds": lag.to_double() * dt,
+    "long_shift": lag.abs() > b - a + 1,
     "from": if indices is Some(ids) {
       ids[a - 1]
     } else {
