@@ -70,7 +70,7 @@ fn render_page(data : Json) -> String {
     #| el('label').textContent='当前帧可用位置'
     #| el('modes').hidden=true
     #| el('metric').textContent='测量覆盖'
-    #| el('legend').innerHTML='<span style="color:#ffae6c">◆ 领机</span><span style="color:#5ce3c3">● 跟随机</span>虚线目标 / 实线测量'
+    #| el('legend').innerHTML='<span style="color:#ffae6c">◆ 领机</span><span style="color:#5ce3c3">● 跟随机</span>虚线目标 / 实线测量 · 短引线指向位置'
     #|
     #|}
     #|function project(p){
@@ -90,6 +90,29 @@ fn render_page(data : Json) -> String {
     #| c.stroke();c.setLineDash([])
     #|}
     #|function dot(c,p,color,r){c.beginPath();c.arc(p[0],p[1],r,0,Math.PI*2);c.fillStyle=color;c.fill()}
+    #|// Keep the measured coordinates fixed. Move only the numbered labels.
+    #|function placeLabels(markers){
+    #| const placed=[]
+    #| for(const marker of markers){
+    #|  const [x,y]=marker.p
+    #|  let tag=[x,y]
+    #|  const clear=p=>placed.every(m=>Math.hypot(p[0]-m.tag[0],p[1]-m.tag[1])>=62)
+    #|  if(!clear(tag)){
+    #|   search:for(let radius=70;radius<=350;radius+=35){
+    #|    for(let n=0;n<12;n++){
+    #|     const angle=n*Math.PI/6
+    #|     const p=[x+radius*Math.cos(angle),y+radius*Math.sin(angle)]
+    #|     if(p[0]<32||p[0]>1368||p[1]<32||p[1]>808)continue
+    #|     if(clear(p)&&markers.every(m=>Math.hypot(p[0]-m.p[0],p[1]-m.p[1])>=48)){
+    #|      tag=p;break search
+    #|     }
+    #|    }
+    #|   }
+    #|  }
+    #|  placed.push({...marker,tag})
+    #| }
+    #| return placed
+    #|}
     #|function scene(){
     #| if(fleet){
     #|  const points=ids.map(id=>d['ref'+id][frame])
@@ -136,20 +159,22 @@ fn render_page(data : Json) -> String {
     #|  markers.push({p,id,ink})
     #| })
     #| if(!fleet&&markers.length===2)path(ctx,markers.map(m=>m.p),'#9fb5bc')
-    #| hits=markers
-    #| const groups=[]
-    #| for(const m of markers.sort((a,b)=>a.p[2]-b.p[2])){
-    #|  const near=groups.find(group=>Math.hypot(group[0].p[0]-m.p[0],group[0].p[1]-m.p[1])<38)
-    #|  if(near)near.push(m);else groups.push([m])
+    #| hits=placeLabels(markers.sort((a,b)=>a.p[2]-b.p[2]))
+    #| for(const {p,tag,ink} of hits){
+    #|  if(tag[0]!==p[0]||tag[1]!==p[1]){
+    #|   path(ctx,[p,tag],ink,3,[5,4]);dot(ctx,p,ink,7)
+    #|  }
     #| }
-    #| for(const group of groups){
-    #|  const {p,id,ink}=group.find(m=>m.id===selected)||group[group.length-1]
-    #|  if(fleet&&selected===id)dot(ctx,p,'white',26)
-    #|  dot(ctx,p,ink+'33',33);dot(ctx,p,'#102531',21)
-    #|  if(leader(id)){ctx.save();ctx.translate(p[0],p[1]);ctx.rotate(Math.PI/4);ctx.fillStyle=ink;ctx.fillRect(-12,-12,24,24);ctx.restore()}
-    #|  else dot(ctx,p,ink,15)
-    #|  ctx.fillStyle='#fff';ctx.fillText(group.map(m=>m.id).join(' / '),p[0]+24,p[1]-16)
+    #| ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 22px system-ui'
+    #| for(const {tag:p,id,ink} of hits){
+    #|  dot(ctx,p,ink+'33',32)
+    #|  if(fleet&&selected===id)dot(ctx,p,'white',30)
+    #|  dot(ctx,p,'#102531',26)
+    #|  if(leader(id)){ctx.save();ctx.translate(p[0],p[1]);ctx.rotate(Math.PI/4);ctx.fillStyle=ink;ctx.fillRect(-18,-18,36,36);ctx.restore()}
+    #|  else dot(ctx,p,ink,21)
+    #|  ctx.fillStyle='#102531';ctx.fillText(id,p[0],p[1])
     #| }
+    #| ctx.restore()
     #| el('top').setAttribute('aria-pressed',pitch===Math.PI/2)
     #| el('orbit').setAttribute('aria-pressed',pitch!==Math.PI/2)
     #|}
@@ -158,7 +183,7 @@ fn render_page(data : Json) -> String {
     #|map.onpointerup=e=>{
     #| if(!fleet||!drag||Math.hypot(e.clientX-drag[0],e.clientY-drag[1])>5)return
     #| const x=e.offsetX*1400/map.clientWidth,y=e.offsetY*840/map.clientHeight
-    #| const hit=hits.slice().reverse().find(m=>Math.hypot(m.p[0]-x,m.p[1]-y)<36)
+    #| const hit=hits.slice().reverse().find(m=>Math.hypot(m.tag[0]-x,m.tag[1]-y)<30)
     #| if(hit)choose(hit.id)
     #|}
     #|map.onlostpointercapture=()=>drag=null

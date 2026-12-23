@@ -11,6 +11,7 @@ jobs:
       - run: moon update
       - run: moon fmt --check
       - run: ./scripts/check.ps1 -Out out/ci
+      - run: node validation/labels.cjs out/ci/tetra/studio.html
   reference:
     runs-on: windows-latest
     steps:
