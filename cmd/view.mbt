@@ -1,0 +1,158 @@
+///|
+fn render_page(data : Json) -> String {
+  let html =
+    #|<!doctype html>
+    #|<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    #|<link rel="icon" href="data:,"><title>MoonEvo Studio · 轨迹回放</title>
+    #|<style>
+    #|*{box-sizing:border-box}body{margin:0;background:#edf1f2;color:#163140;font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+    #|main{max-width:1300px;padding:22px 26px;margin:auto}header,.row,nav,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    #|header,.between{justify-content:space-between}header{margin-bottom:20px}header b{font-size:22px;letter-spacing:-.8px}b i{font-weight:400;color:#4e737e}
+    #|small,.sub{font-size:12px;color:#57717d}button,select{border:1px solid #d1dfe3;border-radius:7px;background:#fff;color:inherit;font:inherit;cursor:pointer;padding:7px 12px}
+    #|button:hover,select:hover{border-color:#11a095}button[aria-pressed=true],#play{background:#116960;color:white;border-color:#116960}
+    #|section{display:grid;grid-template-columns:1.85fr 1fr;gap:15px}
+    #|article,footer{border-radius:15px;background:white;border:1px solid #dce5e8;padding:20px;min-width:0}
+    #|.scene{background:#102531;color:#d7ebee;display:flex;flex-direction:column;justify-content:space-between;border:0}
+    #|.scene button{color:#afc8d1;background:transparent;border-color:#36505c;font-size:12px}.scene button[aria-pressed=true]{background:#335665;color:white}
+    #|canvas{width:100%;display:block}#map{cursor:grab;touch-action:none}#map:active{cursor:grabbing}#chart{cursor:crosshair}
+    #|footer{margin-top:14px}input[type=range]{flex:1;min-width:90px;accent-color:#116960}
+    #|h2{font-size:16px;margin:0}strong{display:block;font:600 32px/1.5 system-ui}hr{border:0;border-top:1px solid #e1e8ea;margin:16px 0}
+    #|#note{color:#506774;margin:4px 0}#legend{font-size:13px}.scene small{color:#98b4c2}
+    #|@media(max-width:850px){section{grid-template-columns:1fr}main,article,footer{padding:12px}button{padding:6px 9px}}
+    #|</style>
+    #|<main><header><b>◒ MoonEvo <i>Studio</i></b><span id="title">双机轨迹 · 合成实验</span></header>
+    #|<section><article class="scene">
+    #|<div class="row between"><h2>空间轨迹 <small> / m</small></h2><nav id="camera"><button id="orbit">3D</button><button id="top">俯视 XY</button><button id="reset">复位</button></nav></div>
+    #|<canvas width="1400" height="840" id="map" aria-label="三维轨迹，拖动旋转，滚轮缩放"></canvas>
+    #|<div class="row between"><span id="legend">● 飞机 A　● 飞机 B　┄ 参考</span><small>拖动旋转 · 滚轮缩放</small></div>
+    #|</article><article>
+    #|<nav id="modes"><button data-mode="raw">原始</button><button data-mode="individual">逐机对齐</button><button data-mode="shared">共享对齐</button></nav>
+    #|<hr><small id="label">全时段位置 RMSE</small><strong id="rmse"></strong><p id="note"></p>
+    #|<hr><div class="row between"><h2 id="metric">原始间距误差</h2><b id="gap"></b></div>
+    #|<canvas id="chart" width="800" height="290" aria-label="点击曲线跳转"></canvas>
+    #|<small id="source"></small>
+    #|</article></section>
+    #|<footer><button id="play">播放</button><button id="back" aria-label="上一帧">◀</button><button id="next" aria-label="下一帧">▶</button>
+    #|<input id="slider" aria-label="时间轴" type="range" min="0" step="1" value="0">
+    #|<output id="time"></output><select id="rate" aria-label="播放速度"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></footer></main>
+    #|<script>
+    #|const d=__DATA__, el=id=>document.getElementById(id), slider=el('slider'), last=d.time.length-1
+    #|const ctx=el('map').getContext('2d'), g=el('chart').getContext('2d')
+    #|let frame=0,mode='shared',yaw=-.55,pitch=.78,zoom=1,drag=null,playing=false,prev=0,clock=0
+    #|slider.max=last
+    #|const colors=['#5ce3c3','#ffae6c'], ids=d.ids
+    #|let center=[0,0,0],scale=320
+    #|function project(p){
+    #| const x=p[0]-center[0],y=p[1]-center[1],z=p[2]-center[2]
+    #| const u=x*Math.cos(yaw)-y*Math.sin(yaw),v=x*Math.sin(yaw)+y*Math.cos(yaw)
+    #| const h=v*Math.sin(pitch)+z*Math.cos(pitch)
+    #| return [700+scale*zoom*u,420-scale*zoom*h,z*Math.sin(pitch)-v*Math.cos(pitch)]
+    #|}
+    #|function path(c,points,color,width=3,dash=[]){
+    #| c.beginPath();c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash)
+    #| let pen=false
+    #| for(const p of points){
+    #|  if(!p){pen=false;continue}
+    #|  if(pen)c.lineTo(p[0],p[1]);else c.moveTo(p[0],p[1])
+    #|  pen=true
+    #| }
+    #| c.stroke();c.setLineDash([])
+    #|}
+    #|function dot(c,p,color,r){c.beginPath();c.arc(p[0],p[1],r,0,Math.PI*2);c.fillStyle=color;c.fill()}
+    #|function scene(){
+    #| ctx.clearRect(0,0,1400,840)
+    #| ctx.font='23px system-ui'
+    #| const floor=-.32
+    #| for(let k=-2;k<=2;k+=.5){
+    #|  for(const swap of [false,true]){
+    #|   path(ctx,[-2,2].map(v=>project(swap?[v,k,floor]:[k,v,floor])),k===0?'#496878':'#243f4d',1.6)
+    #|  }
+    #| }
+    #| const origin=project([0,0,0])
+    #| for(const [i,axis] of ['X','Y','Z'].entries()){
+    #|  if(i===2 && pitch===Math.PI/2)continue
+    #|  const a=[0,0,0];a[i]=i===2?.8:1.32
+    #|  const p=project(a);path(ctx,[origin,p],'#7897a4',2,[4,6]);ctx.fillStyle='#bbd0d7';ctx.fillText(axis,p[0]+6,p[1]-5)
+    #| }
+    #| const markers=[]
+    #| ids.forEach((id,j)=>{
+    #|  const ink=colors[j%colors.length],track=d[mode+id],ref=d['ref'+id]
+    #|  path(ctx,ref.map(project),'#a4bbc5',3,[9,10])
+    #|  path(ctx,track.map(p=>p&&project(p)),ink+'77',3)
+    #|  path(ctx,track.slice(Math.max(0,frame-32),frame+1).map(p=>p&&project(p)),ink,6)
+    #|  if(!track[frame])return
+    #|  const p=project(track[frame]),q=project(ref[frame])
+    #|  dot(ctx,q,'#d5e7ec',7);path(ctx,[p,q],'#e0edf1',2)
+    #|  markers.push({p,id,ink})
+    #| })
+    #| if(markers.length===2)path(ctx,markers.map(m=>m.p),'#9fb5bc')
+    #| for(const {p,id,ink} of markers.sort((a,b)=>a.p[2]-b.p[2])){
+    #|  dot(ctx,p,ink+'33',33);dot(ctx,p,'#102531',21);dot(ctx,p,ink,15)
+    #|  ctx.fillStyle='#fff';ctx.fillText(id,p[0]+24,p[1]-16)
+    #| }
+    #| el('top').setAttribute('aria-pressed',pitch===Math.PI/2)
+    #| el('orbit').setAttribute('aria-pressed',pitch!==Math.PI/2)
+    #|}
+    #|const map=el('map')
+    #|map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]}
+    #|map.onlostpointercapture=()=>drag=null
+    #|map.onpointermove=e=>{
+    #| if(!drag)return
+    #| yaw=drag[2]+(e.clientX-drag[0])*.009
+    #| pitch=Math.max(.02,Math.min(1.56,drag[3]+(e.clientY-drag[1])*.009));scene()
+    #|}
+    #|map.onwheel=e=>{e.preventDefault();zoom=Math.max(.45,Math.min(4,zoom*Math.exp(-e.deltaY*.001)));scene()}
+    #|el('top').onclick=()=>{yaw=0;pitch=Math.PI/2;zoom=1;scene()}
+    #|el('reset').onclick=el('orbit').onclick=()=>{yaw=-.55;pitch=.78;zoom=1;scene()}
+    #|const X=t=>40+710*(t-d.time[0])/(d.time[last]-d.time[0])
+    #|function details(){
+    #| el('rmse').textContent=(d.rmse[mode]*100).toFixed(2)+' cm'
+    #| el('note').textContent=mode==='individual'?'分别平移后，位置误差消失，原始间距仍然偏大。':'两机向相反方向偏移，共同刚体变换无法消除间距偏差。'
+    #| el('gap').textContent=((d.measured[frame]-d.target[frame])*100).toFixed(1)+' cm'
+    #| el('source').textContent='estimate.csv · A 第 '+d.rows[frame][0]+' 行，B 第 '+d.rows[frame][1]+' 行'
+    #| for(const [a,color,label] of [[d.measured,'#137d79','测量'],[d.target,'#be5921','参考']]){
+    #|  const y=v=>225-440*(v-.9)
+    #|  path(g,a.map((v,j)=>[X(d.time[j]),y(v)]),color,4)
+    #|  dot(g,[X(d.time[frame]),y(a[frame])],color,9);g.fillStyle=color;g.fillText(label+' '+a[frame].toFixed(2)+' m',40,y(a[frame])-18)
+    #| }
+    #|}
+    #|function draw(i){
+    #| frame=Math.max(0,Math.min(last,i));slider.value=frame
+    #| el('time').textContent=d.time[frame].toFixed(2)+' s · '+(frame+1)+' / '+(last+1)
+    #| scene();g.clearRect(0,0,800,290);g.font='25px system-ui'
+    #| const x=X(d.time[frame]);path(g,[[x,25],[x,230]],'#95adb6',2)
+    #| details()
+    #| g.fillStyle='#587381';g.fillText(d.time[0]+' s',40,270);g.fillText(d.time[last].toFixed(1)+' s',663,270)
+    #|}
+    #|function stop(){playing=false;cancelAnimationFrame(timer);el('play').textContent='播放'}
+    #|let timer=0
+    #|function tick(now){
+    #| if(!playing)return
+    #| clock+=(now-prev)*Number(el('rate').value)/1000;prev=now
+    #| let i=frame
+    #| while(i<last&&d.time[i+1]<=clock)i++
+    #| if(frame!==i)draw(i)
+    #| if(i===last)stop();else timer=requestAnimationFrame(tick)
+    #|}
+    #|function seek(i){stop();draw(i)}
+    #|el('play').onclick=()=>{
+    #| if(playing)return stop()
+    #| if(frame===last)draw(0)
+    #| playing=true;clock=d.time[frame];prev=performance.now();el('play').textContent='暂停';timer=requestAnimationFrame(tick)
+    #|}
+    #|el('back').onclick=()=>seek(frame-1);el('next').onclick=()=>seek(frame+1)
+    #|slider.oninput=()=>seek(Number(slider.value))
+    #|el('chart').onclick=e=>{
+    #| const x=800*e.offsetX/e.target.clientWidth
+    #| seek(d.time.reduce((best,t,i)=>Math.abs(X(t)-x)<Math.abs(X(d.time[best])-x)?i:best,0))
+    #|}
+    #|function switchMode(name){
+    #| mode=name
+    #| for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===mode)
+    #| draw(frame)
+    #|}
+    #|for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>switchMode(b.dataset.mode)
+    #|switchMode(mode)
+    #|</script></html>
+  html.replace_all(old="__DATA__", new=data.stringify())
+}

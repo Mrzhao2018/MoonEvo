@@ -97,6 +97,7 @@ pub(all) struct Pose {
 }
 
 pub(all) struct Report {
+  transforms : Map[String, Transform?]
   summary : @json.Json
   alignment : @json.Json
   metrics : Map[String, Stats]

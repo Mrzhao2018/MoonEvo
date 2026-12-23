@@ -39,6 +39,7 @@ pub fn trace(lines : String, checks : String) -> Trace raise {
 
 ///|
 pub(all) struct Report {
+  transforms : Map[String, Transform?]
   summary : Json
   alignment : Json
   metrics : Map[String, Stats]
@@ -676,5 +677,5 @@ pub fn evaluate(
     "leader_gaps": @json.to_json(gaps),
     "shapes": @json.to_json(shapes),
   }
-  { summary, alignment, metrics, plots: c.plots, }
+  { summary, alignment, metrics, transforms, plots: c.plots, }
 }

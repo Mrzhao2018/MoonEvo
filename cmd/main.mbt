@@ -147,7 +147,7 @@ fn execute(args : Array[String]) -> Unit raise {
   save(out + "alignment.json", result.alignment.stringify(indent=2))
   save(out + "samples.csv", csv.to_string())
   if op == "demo" && name == "pair" {
-    save(out + "studio.html", studio(result, b))
+    save(out + "studio.html", studio(result, a, b))
   }
   save(out + "overview.svg", @e.overview(result, cfg))
   for

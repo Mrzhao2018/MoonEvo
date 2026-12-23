@@ -164,6 +164,8 @@ with tempfile.TemporaryDirectory() as work:
     replay = json.JSONDecoder().raw_decode(html.split("const d=", 1)[1])[0]
     assert replay["rows"][0] == [2, 3] and replay["rows"][-1] == [402, 403]
     assert len(replay["time"]) == 201 and replay["time"][-1] == 10
+    assert np.shape(replay["rawA"]) == (201, 3)
+    compare("studio altitude", np.array(replay["rawA"])[:,2], .2*np.sin(2*np.array(replay["time"])))
     compare("studio spacing", np.subtract(replay["measured"], replay["target"]), data["distance:A|B"])
     compare("studio shared", replay["rmse"]["shared"], .1)
     compare("studio individual", replay["individualA"], replay["refA"])
