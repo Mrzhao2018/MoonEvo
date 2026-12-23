@@ -47,3 +47,9 @@
 #raceInsight{overflow-wrap:anywhere}
 #raceAnalytics h2,.labSections h2{font-size:15px}
 @media(max-width:880px){#raceAnalytics{grid-template-columns:minmax(0,1fr)}}
+
+.labCurve{position:relative}
+#rangeTools{color:var(--dim);margin-top:5px;min-height:30px}
+#rangeBack{color:var(--teal);padding:4px 9px}
+#raceHint{position:absolute;top:100px;pointer-events:none;background:#081220f5;box-shadow:0 5px 25px #02050b80;border:1px solid #47607c;padding:9px 13px;border-radius:9px;font:13px/1.7 var(--mono);max-width:43%;overflow-wrap:anywhere}
+#raceSeries{touch-action:pan-y}

@@ -44,9 +44,9 @@ function raceSVG(m,unit,key){
     const y=434-62*i
     svg.push('<path stroke="#dce3ef" d="M80 '+y+'h940"/>',
       '<text x="69" text-anchor="end" y="'+(y+5)+'">'+(i*top/5).toPrecision(3)+'</text>',
-      '<text x="'+(80+188*i)+'" text-anchor="middle" y="463">'+fmt(end*i/5,2)+'</text>')
+      '<text x="'+(80+188*i)+'" text-anchor="middle" y="463">'+fmt(race.offset+end*i/5,2)+'</text>')
   }
-  svg.push('<text x="550" y="494" text-anchor="middle">Time (s)</text>')
+  svg.push('<text x="550" y="494" text-anchor="middle">Time from start (s)</text>')
   m.runs.forEach((s,j)=>{
     const color=['#00786c','#7251b3','#be4058','#2267b5'][j]
     svg.push('<text fill="'+color+'" x="'+(80+480*(j%2))+'" y="'+(72+26*Math.floor(j/2))+'">'+esc(s.label.slice(0,39))+'</text>')

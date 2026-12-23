@@ -19,6 +19,11 @@ async function main(){
     algorithms:['full','partial'].map(label=>({label,text:tum(label)}))}
   const tracks=await evaluate(wasm,request)
   assert.equal(tracks.error,undefined)
+  const slice=await evaluate(wasm,{...request,eval_ns:['2000000000','5000000000']})
+  assert.deepEqual(slice.truth,tracks.truth.slice(2,5))
+  assert.deepEqual(slice.race.transforms,tracks.race.transforms)
+  assert.deepEqual(slice.positions,tracks.positions.map(t=>t.slice(2,5)))
+  assert.deepEqual(slice.race.metrics.rpe_m.common_indices,[])
   assert.equal(tracks.positions[1][3],null)
   assert.equal(tracks.race.fit_times_ns.length,6)
   assert.deepEqual(tracks.race.metrics.rpe_m.common_indices,[1,2,5,6])

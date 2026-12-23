@@ -48,16 +48,22 @@ el('raceLoad').onclick=async()=>{
 function raceStop(){
   cancelAnimationFrame(raceAnimation);raceAnimation=0;set('racePlay','▶ 播放')
 }
-function leaveRace(){raceStop();raceWorker?.terminate();raceWorker=null}
+function leaveRace(){hint.hidden=true;if(race)race.brush=null;raceStop();raceWorker?.terminate();raceWorker=null}
 function enterRace(){if(!race)startRace();else paintRace()}
-function startRace(){
+function startRace(selection){
   leaveRace()
   const source=raceExample.value,alignment=raceFit.value
-  const keep=race?.source===source&&(source!=='local'||race.local===raceLocal)?race.i:null
+  const same=race?.source===source&&(source!=='local'||race.local===raceLocal)
+  const range=Array.isArray(selection)?selection:same?race.range:[]
+  const keep=same&&range===race.range?race.i:null
+  const scroll=same?window.scrollY:0
+  const origin=same?race.origin:null
+  const metricKey=same?raceMetric.value:null
+  el('raceHint').hidden=true
   race=null
   el('raceView').hidden=true;el('raceSave').disabled=true
   set('raceTitle',source==='kitti'?'KITTI 00  /  ORB 与 S-PTAM':source==='local'?'本地轨迹对比':'回环漂移与跟踪中断')
-  const request={...raceInputs(source),alignment}
+  const request={...raceInputs(source),alignment,eval_ns:range}
   const requestLocal=raceLocal
   const w=raceWorker=new Worker(workerUrl)
   const state=el('raceState')
@@ -76,11 +82,16 @@ function startRace(){
     }
     const {race:r,truth,positions}=result
     const times=r.times_ns.map(t=>Number(BigInt(t)-BigInt(r.times_ns[0]))/1e9)
-    race={source,local:source==='local'?requestLocal:null,r,times,n:times.length,i:keep??0,tracks:[truth,...positions],visible:[true,...positions.map(()=>true)]}
+    const epoch=origin??r.times_ns[0]
+    const offset=Number(BigInt(r.times_ns[0])-BigInt(epoch))/1e9
+    race={source,range,origin:epoch,offset,local:source==='local'?requestLocal:null,r,times,n:times.length,i:keep??0,tracks:[truth,...positions],visible:[true,...positions.map(()=>true)]}
     el('raceView').hidden=false;el('raceSave').disabled=false
     el('raceSeek').max=times.length-1
     const info=source==='kitti'||request.format==='kitti'?'名义 10 Hz · 按行配对':source==='loop'?'20 Hz · B 在回环附近缺测 45 帧':'参考轴一对一 · 容差 '+r.tolerance_ns+' ns'
     state.textContent=info+'　/　'+r.times_ns.length.toLocaleString()+' 参考帧　/　'+(alignment==='none'?'未配准':r.fit_times_ns.length.toLocaleString()+' 个共同拟合点')
+    el('rangeBack').hidden=!range.length
+    if(range.length)state.textContent+='　/　选区 '+fmt(offset,3)+'–'+fmt(offset+times.at(-1),3)+' s · 全程配准参数不变'
+    set('rangeNote',range.length?'已放大选区 · 可继续拖选 · 各项统计仅覆盖当前区间':'悬停预览 · 单击定位 · 横向拖选路段')
     set('raceGeometry','轨迹叠加 · '+raceFit.selectedOptions[0].text.split(' · ')[0])
     const legend=el('raceLegend')
     legend.replaceChildren()
@@ -97,12 +108,14 @@ function startRace(){
       raceMetric.add(option)
     }
     raceMetric.value=alignment==='none'?'raw_m':'ape_m'
+    if(r.metrics[metricKey]?.runs.some(s=>s.available.valid))raceMetric.value=metricKey
     raceCamera();raceScore(keep===null)
+    if(scroll)window.scrollTo(0,scroll)
   }
 }
 raceFit.onchange=raceExample.onchange=startRace
 raceMetric.onchange=()=>raceScore(false)
-el('raceSave').onclick=()=>download('comparison-tracks.json',JSON.stringify({...race.r,analysis:{metric:raceMetric.value,segments:race.segments,quartiles:race.quartiles}}))
+el('raceSave').onclick=()=>download('comparison-tracks.json',JSON.stringify({...race.r,eval_ns:race.range,analysis:{metric:raceMetric.value,segments:race.segments,quartiles:race.quartiles}}))
 function raceScore(jump){
   raceStop()
   const {r}=race,m=r.metrics[raceMetric.value]
@@ -202,7 +215,7 @@ function paintRace(){
     }
     const ticks=w<500?3:6
     for(let i=0;i<=ticks;i++){
-      g.fillText(fmt(times.at(-1)*i/ticks,1)+'s',40+(w-93)*i/ticks,h-5)
+      g.fillText(fmt(race.offset+times.at(-1)*i/ticks,times.at(-1)<1?3:1)+'s',40+(w-93)*i/ticks,h-5)
     }
     for(const [j,s] of m.runs.entries()){
       const pts=s.values.map((v,i)=>v==null?null:[race.cx(i),race.cy(v)])
@@ -256,16 +269,72 @@ function raceDraw(){
   }
   el('raceSeek').value=i
   race.sectionUpdate()
-  set('raceTime',fmt(times[i],2)+' s · '+(i+1)+' / '+race.n)
+  set('raceTime',fmt(race.offset+times[i],2)+' s · '+(i+1)+' / '+race.n)
 }
 function raceJump(i){raceStop();race.i=i;raceDraw()}
 el('raceSeek').oninput=e=>raceJump(Number(e.target.value))
 el('racePeak').onclick=()=>raceJump(race.peak)
-el('raceSeries').onclick=e=>{
-  let best=0
-  for(let i=1;i<race.n;i++)if(Math.abs(e.offsetX-race.cx(i))<Math.abs(e.offsetX-race.cx(best)))best=i
-  raceJump(best)
+const chart=el('raceSeries'),hint=el('raceHint')
+function raceIndex(x){
+  let a=0,b=race.n-1
+  while(a<b){
+    const mid=(a+b)>>1
+    if(race.cx(mid)<x)a=mid+1
+    else b=mid
+  }
+  return a&&x-race.cx(a-1)<race.cx(a)-x?a-1:a
 }
+function clearPreview(){
+  hint.hidden=true
+  if(race?.curve&&workspace==='race'){race.brush=null;raceDraw()}
+}
+chart.onpointerdown=e=>{
+  if(!race||e.button!==0)return
+  raceStop()
+  chart.setPointerCapture(e.pointerId)
+  race.brush=raceIndex(e.offsetX)
+}
+chart.onpointermove=e=>{
+  if(!race||raceAnimation)return
+  const i=raceIndex(e.offsetX),x=race.cx(i)
+  const {brush,times,offset}=race
+  raceDraw()
+  const ctx=chart.getContext('2d')
+  if(brush!=null){
+    ctx.fillStyle='#48e5cb30'
+    ctx.fillRect(race.cx(brush),6,x-race.cx(brush),chart.clientHeight-32)
+  }
+  line(ctx,[[x,6],[x,chart.clientHeight-26]],gold,1,[4,3])
+  const scene=raceMap.getContext('2d')
+  hint.replaceChildren()
+  const stamp=k=>fmt(offset+times[k],3)+' s'
+  part(hint,'b',brush==null?stamp(i)+' · #'+(i+1):stamp(Math.min(i,brush))+' – '+stamp(Math.max(i,brush)))
+  race.points.forEach((pts,j)=>{
+    if(!pts[i]||!race.visible[j])return
+    const color=racePalette[j]
+    dot(scene,...pts[i],10,color+'50')
+    dot(scene,...pts[i],4,color)
+  })
+  race.m.runs.forEach((s,j)=>{
+    const v=s.values[i],color=racePalette[j+1]
+    if(v!=null)dot(ctx,x,race.cy(v),4,color)
+    part(hint,'div',s.label+'  '+(v==null?'缺测':fmt(v,4)+' '+race.unit)).style.color=color
+  })
+  hint.hidden=false
+  hint.style.left=Math.max(4,chart.offsetLeft+x+(x>chart.clientWidth/2?-hint.offsetWidth-12:12))+'px'
+}
+chart.onpointerleave=()=>{if(race?.brush==null)clearPreview()}
+chart.onpointercancel=clearPreview
+chart.onpointerup=e=>{
+  if(race?.brush==null)return
+  const i=raceIndex(e.offsetX),lo=Math.min(i,race.brush),hi=Math.max(i,race.brush)
+  clearPreview()
+  if(hi-lo<2)return raceJump(i)
+  const t=race.r.times_ns,end=BigInt(t[hi])+1n
+  if(end>9223372036854775807n){set('rangeNote','最后一帧超出半开区间上限，请缩短选择。');return}
+  startRace([t[lo],String(end)])
+}
+el('rangeBack').onclick=()=>startRace([])
 const raceMap=el('raceMap')
 raceMap.onpointerdown=e=>{
   raceMap.setPointerCapture(e.pointerId)

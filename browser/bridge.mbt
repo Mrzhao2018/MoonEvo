@@ -84,11 +84,20 @@ fn run(text : String) -> Json raise {
     } else {
       @e.ns(get("tolerance_ns"))
     }
+    let window : Array[String] = match o.get("eval_ns") {
+      Some(value) => @json.from_json(value)
+      None => []
+    }
+    let selected = match @e.interval(window) {
+      None => reference
+      Some((lo, hi)) => reference.filter(p => p.t >= lo && p.t < hi)
+    }
     let report = @e.compare_tracks(
       reference,
       inputs,
       alignment=get("alignment"),
       tolerance_ns=tol,
+      eval_ns=window,
       on_position=fn(j, p) {
         positions[j].push(
           match p {
@@ -101,7 +110,7 @@ fn run(text : String) -> Json raise {
     return {
       "race": report,
       "positions": @json.to_json(positions),
-      "truth": @json.to_json(reference.map(p => point(p.p))),
+      "truth": @json.to_json(selected.map(p => point(p.p))),
     }
   }
   if o.get("compare") is Some(Array(entries)) {
