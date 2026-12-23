@@ -6,7 +6,8 @@ const files=new Map(),demos={pair:'双机间距',direction:'等距转向',tetra:
 let worker,version=0,data,frame=0,seconds=[],playing=0,series=[],peak=-1,paths=[]
 const robot=el('robot'),metric=el('series'),slider=el('slider'),group=el('group')
 const labels={raw:'原始位置',individual:'逐机配准',shared:'共享配准',rpe:'相对位移',distance_abs:'间距绝对误差',relative_position_m:'机间位置',relative_rotation_deg:'机间旋转',holdout:'仿射留出'}
-const unit=key=>key.startsWith('relative_rotation_deg:')?'°':'m'
+Object.assign(labels,{actual_volume:'实测体积比',target_volume:'目标体积比',actual_rank:'实测秩',target_rank:'目标秩'})
+const unit=key=>/^(actual|target)_/.test(key)?'':key.startsWith('relative_rotation_deg:')?'°':'m'
 const fmt=(v,d=3)=>v==null?'—':v.toFixed(d)
 function status(text,error=false){statusBar.textContent=text;statusBar.classList.toggle('error',error)}
 function stop(){
@@ -14,8 +15,10 @@ function stop(){
 }
 function cancel(){
   version++;worker?.terminate();stop()
+  el('experiment').value=''
+  for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
   data=null;paths=[];series=[];seconds=[]
-  document.querySelector('tbody').replaceChildren()
+  el('table').querySelector('tbody').replaceChildren()
   robot.replaceChildren();metric.replaceChildren();group.replaceChildren()
   set('source','')
   el('results').hidden=true;el('start').disabled=false
@@ -57,6 +60,7 @@ async function run(demo=''){
     cancel();status('分析失败 · '+message,true)
   }
   try{
+    if(el('inputs').open)el('inputs').close()
     el('start').disabled=true
     status('正在计算 · '+name)
     if(!demo){
@@ -75,7 +79,7 @@ async function run(demo=''){
       worker.terminate()
       if(report.error)return fail(report.error)
       try{
-        data=report;render()
+        demoName=demo;data=report;render()
         const messages={actual_dimension_loss:'实测队形降维',raw_components_in_different_frames:'世界坐标系不同，请核对原始误差',reconstructed_plan_vs_onboard_estimate:'重建目标与机载估计'}
         const warnings=report.summary.warnings.map(w=>messages[w]||(w.startsWith('degenerate:')?'配准退化 '+w.slice(11):w))
         status(name+' · '+report.ids.length+' 台 · '+report.time.length+' 帧 · 计算完成'+
@@ -87,6 +91,13 @@ async function run(demo=''){
   }catch(e){fail(e.message)}
 }
 el('start').onclick=()=>run()
+el('import').onclick=()=>el('inputs').showModal()
+el('export').onclick=()=>el('downloads').showModal()
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close()
+el('experiment').onchange=e=>{
+  if(e.target.value)run(e.target.value)
+  else{el('inputs').showModal();e.target.value=demoName}
+}
 for(const btn of document.querySelectorAll('[data-demo]'))btn.onclick=()=>run(btn.dataset.demo)
 function download(name,text){
   const a=document.createElement('a')
@@ -113,14 +124,14 @@ function render(){
     const keys=[...data.series.keys()].filter(k=>k.startsWith(type+':'))
     if(!keys.length)continue
     group.add(new Option(name,type))
-    for(const k of keys)metric.add(new Option(name+' · '+k.slice(type.length+1).replace('|',' → '),k))
+    for(const k of keys)metric.add(new Option(name+' · '+(k.endsWith(':team')?'全队':k.slice(type.length+1).replace('|',' → ')),k))
   }
   metric.value='raw:'+data.ids[0]
   el('results').hidden=false
-  resetView();table();selectSeries()
+  setupPanel();resetView();table();selectSeries()
 }
 function table(){
-  const body=document.querySelector('tbody')
+  const body=el('table').querySelector('tbody')
   body.replaceChildren()
   for(const [key,m] of Object.entries(data.summary.metrics)){
     if(!key.startsWith(group.value+':'))continue
@@ -179,7 +190,7 @@ function dot(g,x,y,r,color){
 let yaw,pitch,zoom,center,radius,drag=null
 const map=el('map')
 function resetView(){
-  yaw=-.53;pitch=.78;zoom=1;paths=[]
+  yaw=panel==='formation'?-.85:-.53;pitch=panel==='formation' ? .56 : .78;zoom=1;paths=[]
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity)
   for(const id of robot.value?[robot.value]:data.ids){
     for(const side of [0,1]){
@@ -196,6 +207,7 @@ function resetView(){
 }
 function scene(){
   if(!data)return
+  if(panel==='formation')return formationScene()
   const [g,w,h]=canvas('map'),s=.42*Math.min(w,h)*zoom/radius
   const project=([a,b,c])=>{
     const x=a-center[0],y=b-center[1],z=c-center[2]
@@ -234,7 +246,7 @@ el('reset').onclick=el('orbit').onclick=()=>{resetView();scene()}
 el('flat').onclick=()=>{yaw=0;pitch=Math.PI/2;scene()}
 function draw(){
   if(!data)return
-  scene();slider.value=frame
+  scene();insight();slider.value=frame
   const item=series[frame],value=item?.value
   set('time',fmt(seconds[frame])+' s · '+(frame+1)+' / '+seconds.length)
   set('source',data.time[frame]+' ns · '+(item?.reason||'')+' '+(item?.lines||'无对应样本'))
@@ -262,14 +274,13 @@ el('curve').onclick=e=>{
 el('play').onclick=()=>{
   if(playing)return stop()
   if(frame===seconds.length-1)seek(0)
-  const start=performance.now()-1000*seconds[frame]
+  const start=performance.now()-1000*seconds[frame]/Number(el('rate').value)
   function tick(now){
     const last=frame
-    while(frame+1<seconds.length&&seconds[frame+1]<=(now-start)/1000)frame++
+    while(frame+1<seconds.length&&seconds[frame+1]<=(now-start)*Number(el('rate').value)/1000)frame++
     if(frame!==last)draw()
     if(frame===seconds.length-1)stop();else playing=requestAnimationFrame(tick)
   }
   set('play','暂停');playing=requestAnimationFrame(tick)
 }
 new ResizeObserver(draw).observe(map)
-run('pair')
