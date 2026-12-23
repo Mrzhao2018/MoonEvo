@@ -1,7 +1,7 @@
 ///|
 /// Vector from observer to target expressed in the observer's body frame.
 pub fn body_vector(observer : Pose, target : Pose) -> V? {
-  observer.rot.map(r => mv(transpose(r), target.p.sub(observer.p)))
+  observer.rot.map(r => inverse_rotate(r, target.p.sub(observer.p)))
 }
 
 ///|

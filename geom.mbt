@@ -1,4 +1,5 @@
 ///|
+#valtype
 #derive(ToJson, FromJson, Eq)
 pub(all) struct V {
   x : Double

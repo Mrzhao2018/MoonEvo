@@ -32,7 +32,9 @@ fn paired(folder : String) -> Unit raise {
   guard @e.fit(x.map(p => p.p), r.map(p => p.p)) is Some(tf) else {
     fail("degenerate")
   }
-  let aligned = ape(x.map(p => tf.pose(p)))
+  // Still transform full poses, but only retain the scalar APE samples.
+  let errors = Array::makei(n, i => tf.pose(x[i]).p.sub(r[i].p).norm())
+  let aligned = @e.stats(errors, n).rmse.unwrap()
   let finish = @env.now()
   println(
     "\{n},\{ready-start},\{a-ready},\{b-a},\{finish-b},\{raw},\{rpe},\{aligned}",

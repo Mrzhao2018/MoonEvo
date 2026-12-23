@@ -15,6 +15,12 @@ fn transpose(a : Array[V]) -> Array[V] {
 }
 
 ///|
+// Multiply by the transpose without allocating three temporary rows per pose.
+fn inverse_rotate(a : Array[V], p : V) -> V {
+  a[0].scale(p.x).add(a[1].scale(p.y)).add(a[2].scale(p.z))
+}
+
+///|
 pub fn mv(a : Array[V], p : V) -> V {
   v(a[0].dot(p), a[1].dot(p), a[2].dot(p))
 }
@@ -166,8 +172,8 @@ pub fn rpe(a : Pose, b : Pose, c : Pose, d : Pose) -> Double? {
   match (a.rot, b.rot, c.rot, d.rot) {
     (Some(r), Some(_), Some(s), Some(_)) =>
       Some(
-        mv(transpose(r), b.p.sub(a.p))
-        .sub(mv(transpose(s), d.p.sub(c.p)))
+        inverse_rotate(r, b.p.sub(a.p))
+        .sub(inverse_rotate(s, d.p.sub(c.p)))
         .norm(),
       )
     _ => None
