@@ -45,6 +45,9 @@ async function main(){
   assert.equal(pass.summary.events.length,1)
   const event=pass.summary.events[0]
   assert.deepEqual([event.first,event.peak,event.return_ns,event.end],[59,92,'6300000000','recovered'])
+  assert.equal(event.evidence.pattern,'isolated')
+  compare(event.timing_hint_s.y,1.2,'lag clue')
+  assert.equal(pass.summary.stability.valid,18000)
   compare(event.peak_m,maxError,'event peak')
   assert.ok((await evaluate(wasm,{demo:'pair',threshold_m:'-1'})).error)
   assert.ok(minWall>=.39999&&minPair>=.74999)
@@ -80,6 +83,9 @@ async function main(){
       assert.ok(Math.abs(gap('A|B')-Math.SQRT2)<1e-9 && gap('B|A')<1e-9)
     }
     if(demo==='tetra'){
+      assert.deepEqual([...new Set(result.summary.events.map(e=>e.evidence.pattern))].sort(),
+        ['common_shift','isolated','leader_missing','rank_loss'])
+      assert.equal(result.summary.stability.valid,17820)
       const ideal=await evaluate(wasm,{demo:'ideal'})
       const item=(label,r)=>({label,summary:r.summary,csv:r.csv})
       const reports=[item('tetra',result),item('ideal',ideal)]

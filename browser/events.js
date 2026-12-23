@@ -41,20 +41,23 @@ function jumpEvent(e,i){
   }
   el('dashboard').scrollIntoView({block:'nearest'})
 }
+const patterns={frame_mismatch:'坐标系不同',incomplete:'全队同步样本不足',tracking:'跟踪超限',rank_loss:'队形降维',leader:'单架领机超限',isolated:'单机超限',common_shift:'全队共同偏移',relative_change:'多机相对位置变化',leader_missing:'领机数据不可用',missing:'数据不可用'}
 function listEvents(){
   const root=el('eventList')
   root.replaceChildren()
   incidents=data.summary.events.filter(e=>!scope.value||e.id===scope.value).sort((a,b)=>a.first-b.first)
   set('eventTitle','异常时间轴 · '+incidents.length+' 段')
   const note=data.summary.warnings.includes('raw_components_in_different_frames')?'坐标系不同，请先核对原始误差。':''
-  set('eventNote',note+'粉色为原始位置误差超过 '+data.summary.threshold_m+' m，紫色为缺测或时间跨度超限。点击色带查看最近峰值。')
+  const stability=data.summary.stability
+  const pairs=stability.total?'机间距离 RMSE '+fmt(stability.pair_rmse_m,4)+' m（有效 '+stability.valid+'/'+stability.total+'）。':''
+  set('eventNote',note+pairs+'粉色为原始位置误差超过 '+data.summary.threshold_m+' m，紫色为缺测或时间跨度超限。点击色带查看最近峰值。')
   let n=0
   function more(){
     const end=Math.min(n+40,incidents.length)
     for(;n<end;n++){
       const e=incidents[n],lost=e.kind==='missing'
       const row=part(root,'div','');row.className='row between wrap'
-      const title=part(row,'b',e.id+' · '+(lost?'数据不可用':'跟踪超限'))
+      const title=part(row,'b',e.id+' · '+patterns[e.evidence.pattern])
       title.style.color=lost?lilac:coral
       const controls=part(row,'div','');controls.className='row wrap'
       const jump=(text,i)=>{part(controls,'button',text+' '+fmt(seconds[i])+' s').onclick=()=>jumpEvent(e,i)}
@@ -62,6 +65,10 @@ function listEvents(){
       if(!lost)jump('峰值 '+fmt(e.peak_m*100,1)+' cm ·',e.peak)
       if(e.return_ns!=null)jump(endNames[e.end],e.last+1)
       else part(controls,'span',endNames[e.end])
+      const evidence=e.evidence
+      const hints=Object.entries(e.timing_hint_s||{}).map(([axis,s])=>axis.toUpperCase()+' 轴'+(s>0?'滞后':'提前')+fmt(Math.abs(s))+' s，需核对时钟与响应')
+      if(evidence.affected!=null&&data.ids.length>1)hints.unshift('峰值时 '+evidence.affected+'/'+data.ids.length+' 台超限 · 平均偏移向量长度 '+fmt(evidence.mean_offset_m)+' m · 去平移 RMSE '+fmt(evidence.centered_rmse_m)+' m')
+      if(hints.length)part(row,'span',hints.join(' · ')).style.order='1'
       part(row,'span',(e.return_ns==null?'已观测跨度 ':'持续 ')+fmt(e.duration_s)+' s')
     }
     if(n<incidents.length){

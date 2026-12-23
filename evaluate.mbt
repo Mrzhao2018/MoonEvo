@@ -699,7 +699,11 @@ pub fn evaluate(
     events.append(detect_events(ticks, errors, id, threshold_m~))
     control[id] = dynamics(evals, id, span, ticks)
   }
+  let stability = team_review(
+    events, evals, ids, cfg, span, threshold_m, c, control,
+  )
   let summary : Json = {
+    "stability": stability,
     "threshold_m": threshold_m,
     "events": @json.to_json(events),
     "control": @json.to_json(control),
