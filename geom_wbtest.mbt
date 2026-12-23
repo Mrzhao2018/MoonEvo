@@ -26,3 +26,25 @@ test "proper planar fit, line, reflection and flat formation" {
   let mirrored = q.map(t => v(-t.x, t.y, t.z))
   assert_true(det(fit(q, mirrored).unwrap().r) > 0.9999999)
 }
+
+///|
+test "millimetre motion at large map coordinates stays collinear" {
+  let points = []
+  for i in 0..<10000 {
+    points.push(v(500000.0 + i.to_double() * 1.0e-7, 4000000.1, 0))
+  }
+  assert_true(fit(points, points) is None)
+}
+
+///|
+test "a small planar square still constrains rotation in a projected map" {
+  let o = v(500000, 4000000.1, 20)
+  let q = [v(0, 0, 0), v(0.001, 0, 0), v(0, 0.001, 0), v(0.001, 0.001, 0)]
+  let x = q.map(p => p.add(o))
+  let y = q.map(p => v(-p.y, p.x, 0).add(o))
+  let tf = fit(x, y).unwrap()
+  assert_eq(tf.rank, 2)
+  for i, p in x {
+    assert_true(tf.apply(p).sub(y[i]).norm() < 2.0e-9)
+  }
+}

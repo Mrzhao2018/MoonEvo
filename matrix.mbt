@@ -111,10 +111,16 @@ pub fn Transform::apply(self : Transform, p : V) -> V {
 }
 
 ///|
-fn center(points : Array[V]) -> V {
+// Keep the centroid relative to a real point until after the fit. Adding
+// the large world origin back before forming H can create a spurious axis.
+fn center_offset(points : Array[V]) -> V {
   let mut sum = v(0, 0, 0)
+  let mut correction = v(0, 0, 0)
   for p in points {
-    sum = sum.add(p)
+    let value = p.sub(points[0]).sub(correction)
+    let next = sum.add(value)
+    correction = next.sub(sum).sub(value)
+    sum = next
   }
   sum.scale(1.0 / points.length().to_double())
 }
@@ -127,12 +133,12 @@ pub fn fit(x : Array[V], y : Array[V]) -> Transform? raise {
   if x.length() < 3 {
     return None
   }
-  let a = center(x)
-  let b = center(y)
+  let a = center_offset(x)
+  let b = center_offset(y)
   let h = Array::make(3, v(0, 0, 0))
   for i, p in x {
-    let d = p.sub(a)
-    let e = y[i].sub(b)
+    let d = p.sub(x[0]).sub(a)
+    let e = y[i].sub(y[0]).sub(b)
     h[0] = h[0].add(e.scale(d.x))
     h[1] = h[1].add(e.scale(d.y))
     h[2] = h[2].add(e.scale(d.z))
@@ -150,7 +156,8 @@ pub fn fit(x : Array[V], y : Array[V]) -> Transform? raise {
     [0, 1, 2].iter().any(i => gram[i].sub(eye()[i]).norm() > 1.0e-8) {
     fail("invalid rotation")
   }
-  Some({ r, t: b.sub(mv(r, a)), count: x.length(), rank: s.rank, })
+  let t = y[0].sub(mv(r, x[0])).add(b.sub(mv(r, a)))
+  Some({ r, t, count: x.length(), rank: s.rank, })
 }
 
 ///|
