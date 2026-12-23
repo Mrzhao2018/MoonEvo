@@ -265,11 +265,19 @@ with tempfile.TemporaryDirectory() as work:
     assert matched["holdout:9"]["common"] == 40
     assert [x["available"] for x in matched["holdout:9"]["runs"]] == [380,60]
     assert matched["raw:1"]["runs"][1]["rmse_m"] == 0
+    row = matched["raw:4"]
+    assert [p["frames"] for p in row["common_segments"]] == [20, 20]
+    assert row["union_frames"] == 400
+    first, second = row["runs"]
+    assert first["coverage"] == .95 and first["longest_invalid_frames"] == 20
+    assert first["invalid_reasons"] == {"missing_or_span": 20}
+    assert second["invalid"] == 0 and second["common_fraction"] == 40/60
     config["eval_ns"] = ["0","1000000000"]
     job.write_text(json.dumps(config))
     run("eval","--config",job,"--out",tmp/"early")
     run("compare","--out",tmp/"disjoint",tmp/"tetra",tmp/"partial",tmp/"early")
     for row in json.loads((tmp/"disjoint/comparison.json").read_text())["rows"]:
+        assert row["common_segments"] == []
         assert row["common"] == 0 and all(x["rmse_m"] is None for x in row["runs"])
     run("compare","--out",tmp/"mismatch",tmp/"tetra",tmp/"pair",status=1)
     if flight:

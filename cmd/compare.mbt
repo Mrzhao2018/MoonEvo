@@ -3,6 +3,8 @@ priv struct Run {
   label : String
   contract : String
   series : Map[String, Map[Int64, Double]]
+  ticks : Map[String, Array[Int64]]
+  rejected : Map[String, Map[String, Int32]]
 }
 
 ///|
@@ -34,6 +36,8 @@ fn load_run(folder : String) -> Run raise {
     "span": cfg.max_span_ns,
   }
   let series : Map[String, Map[Int64, Double]] = Map([])
+  let ticks : Map[String, Array[Int64]] = Map([])
+  let rejected : Map[String, Map[String, Int32]] = Map([])
   let mut header = true
   for row in read(path + "/samples.csv").split("\n") {
     if row.trim().is_empty() {
@@ -55,10 +59,18 @@ fn load_run(folder : String) -> Run raise {
     }
     let k = f[2].to_owned() + ":" + f[1].to_owned()
     let values = series.get_or_init(k, fn() { Map([]) })
+    let t = @e.ns(f[0].to_owned())
+    let axis = ticks.get_or_init(k, fn() { [] })
+    if !axis.is_empty() && axis[axis.length() - 1] >= t {
+      fail("unordered comparison samples")
+    }
+    axis.push(t)
+    let counts = rejected.get_or_init(k, fn() { Map([]) })
     if f[4] == "0" {
+      let reason = f[5].to_owned()
+      counts[reason] = counts.get_or_default(reason, 0) + 1
       continue
     }
-    let t = @e.ns(f[0].to_owned())
     let v = @string.parse_double(f[3])
     if f[4] != "1" ||
       values.contains(t) ||
@@ -69,7 +81,35 @@ fn load_run(folder : String) -> Run raise {
     }
     values[t] = v
   }
-  { label, contract: meta.stringify(), series, }
+  { label, contract: meta.stringify(), series, ticks, rejected, }
+}
+
+///|
+/// Maximal runs on the union of observed ticks. Never infer a sampling rate.
+fn common_segments(axis : Array[Int64], common : Array[Int64]) -> Array[Json] {
+  let parts : Array[Json] = []
+  let mut j = 0
+  let mut start = 0
+  for t in axis {
+    if j < common.length() && t == common[j] {
+      j += 1
+    } else if j > start {
+      parts.push({
+        "first_ns": common[start].to_string(),
+        "last_ns": common[j - 1].to_string(),
+        "frames": j - start,
+      })
+      start = j
+    }
+  }
+  if j > start {
+    parts.push({
+      "first_ns": common[start].to_string(),
+      "last_ns": common[j - 1].to_string(),
+      "frames": j - start,
+    })
+  }
+  parts
 }
 
 ///|
@@ -103,11 +143,43 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
       .filter(t => runs.iter().all(r => r.series[key].contains(t)))
       .to_array()
     times.sort()
+    let union : Map[Int64, Bool] = Map([])
+    for run in runs {
+      for t in run.ticks[key] {
+        union[t] = true
+      }
+    }
+    let axis = union.keys().to_array()
+    axis.sort()
     let values : Array[Json] = []
     for r in runs {
       let samples = times.map(t => r.series[key][t])
       let stats = @e.stats(samples, times.length())
+      let ticks = r.ticks[key]
+      let mut longest = 0
+      let mut streak = 0
+      for t in ticks {
+        if r.series[key].contains(t) {
+          streak = 0
+        } else {
+          streak += 1
+          if streak > longest {
+            longest = streak
+          }
+        }
+      }
+      let available = r.series[key].length()
       values.push({
+        "total": ticks.length(),
+        "invalid": ticks.length() - available,
+        "invalid_reasons": @json.to_json(r.rejected[key]),
+        "longest_invalid_frames": longest,
+        "coverage": available.to_double() / ticks.length().to_double(),
+        "common_fraction": if available == 0 {
+          @json.null
+        } else {
+          @json.to_json(times.length().to_double() / available.to_double())
+        },
         "available": r.series[key].length(),
         "rmse_m": match stats.rmse {
           Some(v) => @json.to_json(v)
@@ -117,6 +189,8 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     }
     rows.push({
       "metric": key,
+      "union_frames": axis.length(),
+      "common_segments": @json.to_json(common_segments(axis, times)),
       "common": times.length(),
       "times_ns": @json.to_json(times.map(t => t.to_string())),
       "runs": @json.to_json(values),
@@ -159,8 +233,9 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #|<div class="stat">可比较飞机<b id="count"></b></div>
     #|<div class="stat">最大 RMSE · cm<b id="max"></b></div>
     #|</div>
+    #|<style>summary{cursor:pointer;color:#9dd9fa;font:12px system-ui}details{font:12px/1.7 var(--mono);white-space:nowrap}td:nth-child(2){min-width:116px}td small{display:block}td:nth-child(n+3){min-width:245px}</style>
     #|<div class="card scroll"><table><thead></thead><tbody></tbody></table></div>
-    #|<p>全表条形共用同一刻度，单位为厘米。箭头显示相对首列实验的 RMSE 变化，↓ 表示误差减少。缺少共同帧时不计算差值。</p></main>
+    #|<p>参与比例为共同帧占本次有效帧的百分比。展开段数可查看首末时间戳。全表条形共用同一刻度，单位为厘米。箭头显示相对首列实验的 RMSE 变化，↓ 表示误差减少。缺少共同帧时不计算差值。</p></main>
     #|<script>
     #|const data=__COMPARISON__,head=document.querySelector('thead').insertRow(),body=document.querySelector('tbody')
     #|document.getElementById('runs').textContent=data.labels.length
@@ -178,6 +253,15 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #| for(const r of rows){
     #|  const tr=body.insertRow()
     #|  tr.insertCell().textContent='# '+r.metric.split(':')[1];tr.insertCell().textContent=r.common
+    #|  const periods=document.createElement('details'),label=document.createElement('summary')
+    #|  label.textContent=r.common_segments.length+' 段 / 并集 '+r.union_frames+' 帧'
+    #|  periods.append(label)
+    #|  for(const seg of r.common_segments){
+    #|   const line=document.createElement('div')
+    #|   line.textContent=seg.first_ns+' – '+seg.last_ns+' ns · '+seg.frames+' 帧'
+    #|   periods.append(line)
+    #|  }
+    #|  tr.cells[1].append(periods)
     #|  for(const [i,x] of r.runs.entries()){
     #|   const td=tr.insertCell()
     #|   td.textContent=x.rmse_m==null?'无共同帧':(100*x.rmse_m).toFixed(2)+' cm'
@@ -193,7 +277,16 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #|   const bar=document.createElement('i')
     #|   bar.style.width=(max>=.00005&&x.rmse_m!=null?100*x.rmse_m/max:0)+'%'
     #|   track.append(bar);td.append(track)
-    #|   const n=document.createElement('small');n.textContent='本次有效 '+x.available+' 帧';td.append(n)
+    #|   const pct=v=>v==null?'—':(100*v).toFixed(1)+'%'
+    #|   const n=document.createElement('small')
+    #|   n.textContent='有效 '+x.available+'/'+x.total+' ('+pct(x.coverage)+') · 参与 '+pct(x.common_fraction)
+    #|   td.append(n)
+    #|   if(x.invalid){
+    #|    const info=document.createElement('details'),title=document.createElement('summary')
+    #|    title.textContent='无效 '+x.invalid+' 帧 · 最长连续 '+x.longest_invalid_frames+' 帧'
+    #|    info.append(title,document.createTextNode(Object.entries(x.invalid_reasons).map(([k,v])=>k+' × '+v).join(' / ')))
+    #|    td.append(info)
+    #|   }
     #|  }
     #| }
     #|}
