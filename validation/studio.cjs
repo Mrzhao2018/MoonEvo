@@ -27,6 +27,8 @@ async function main(){
     await p.selectOption('#rate','1')
     assert.equal(await p.inputValue('#slider'),paused)
     assert.match(await p.innerText('#play'),/播放/)
+    await p.click('[data-panel=compare]')
+    await p.getByText(/4000 个共同样本/).waitFor()
     await p.click('#import')
     const locked = async expected=>{
       for(const id of ['format','tolerance_ns','offset_ns']){

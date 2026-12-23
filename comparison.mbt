@@ -76,6 +76,47 @@ fn load_run(label : String, summary : Json, csv : String) -> Run raise {
     }
     values[t] = v
   }
+  // Validate each run independently before intersecting evaluation windows.
+  guard obj.get("metrics") is Some(Object(metrics)) &&
+    ticks.get("raw:" + cfg.anchor) is Some(axis) &&
+    obj.get("frames") == Some(@json.to_json(axis.length())) else {
+    fail("missing or incomplete comparison samples")
+  }
+  let mut expected = 0
+  for k, metric in metrics {
+    if !k.has_prefix("raw:") &&
+      !k.has_prefix("holdout:") &&
+      !k.has_prefix("relative_position_m:") &&
+      !k.has_prefix("relative_rotation_deg:") {
+      continue
+    }
+    if ["raw:team", "raw:leaders", "raw:followers"].contains(k) {
+      continue
+    }
+    expected += 1
+    guard metric is Object(m) &&
+      series.get(k) is Some(values) &&
+      ticks[k] == axis &&
+      m.get("total") == Some(@json.to_json(axis.length())) &&
+      m.get("valid") == Some(@json.to_json(values.length())) else {
+      fail("incomplete or inconsistent samples for " + k)
+    }
+    if !values.is_empty() {
+      guard m.get("rmse") is Some(j) else { fail("missing RMSE for " + k) }
+      let expected_rmse : Double = @json.from_json(j)
+      let mut sum = 0.0
+      for _, v in values {
+        sum += v * v
+      }
+      let actual = (sum / values.length().to_double()).sqrt()
+      if (actual - expected_rmse).abs() > 1.0e-9 * (1.0 + actual) {
+        fail("sample RMSE disagrees with summary for " + k)
+      }
+    }
+  }
+  if expected != series.length() {
+    fail("unexpected comparison series")
+  }
   { label, contract: meta.stringify(), series, ticks, rejected, }
 }
 

@@ -124,3 +124,30 @@ test "invalid settings never call the samples sink" {
     assert_eq(rows, 0)
   }
 }
+
+///|
+test "comparison rejects incomplete or mismatched samples" {
+  let track = "t_ns,robot_id,x,y,z\n0,A,0,0,0\n1,A,1,0,0\n"
+  let buf = StringBuilder()
+  let r = @moonevo.evaluate_text(track, track, emit=fn(s) {
+    buf.write_string(s)
+  })
+  let csv = buf.to_string()
+  let first = ("base", r.summary, csv)
+  ignore(@moonevo.compare_reports([first, first]))
+  let header = csv.split("\n").to_array()[0].to_owned()
+  for
+    text in [
+      "",
+      header,
+      csv.split("1,A,raw").to_array()[0].to_owned(),
+      csv.replace_all(old="1,A,raw,0,", new="1,A,raw,9,"),
+    ] {
+    let result = Some(
+      @moonevo.compare_reports([first, ("bad", r.summary, text)]),
+    ) catch {
+      _ => None
+    }
+    assert_true(result is None)
+  }
+}
