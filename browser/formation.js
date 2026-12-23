@@ -1,5 +1,12 @@
 let panel='path',demoName='',selected='',hits=[],nearest=[],leaders=[],roster=[]
 const coral='#ff8297',sky='#7ec3ff',lilac='#bd9aff'
+const mission=[
+ [0,'巡航接近',mint,'4 米宽的队形，怎样过窄道？','十架飞机沿直线前进。前方通道只有 2.4 米宽，需要在入口前收窄。','holdout:9'],
+ [40,'开始收拢',sky,'横向收拢，高度保持','四架领机开始向中线靠拢。9 号机的横向动作会比计划晚 1.2 秒。','holdout:9'],
+ [92,'9 号滞后峰值',coral,'9 号机晚收拢 1.2 秒','收拢延迟是预设条件。9 号机向外偏了 63.6 cm，切到机间矩阵看哪些机对受影响。','holdout:9'],
+ [200,'穿过窄道',gold,'队形变窄，误差回到零','十架飞机已同步。队宽从 4 米缩到 1.6 米，左右各留 40 cm。这里按机体中心计算。','holdout:9'],
+ [360,'恢复巡航',mint,'通过出口，恢复 4 米队宽','全队已重新展开。打开实验对比，检查这次滞后对各架飞机的影响。','holdout:9']
+]
 const chapters=[
  [0,'正常飞行',mint,'四架领机撑起立体队形','先看目标与实测重合的状态，再依次检查后面四个时刻。','raw:9'],
  [100,'9 号机偏离',coral,'9 号机高出了 12 cm','其余成员仍在目标位置。选中 9 号机，看它与领机预测位置的偏差。','holdout:9'],
@@ -12,7 +19,7 @@ const sample=(key,i=frame)=>data.series.get(key)?.[i]?.value??null
 function setupPanel(){
   camera=null;hits=[]
   leaders=data.summary.config.leaders
-  selected=demoName==='tetra'?'9':data.ids[0]
+  selected=['corridor','tetra'].includes(demoName)?'9':data.ids[0]
   panel=formationReady()?'formation':'path'
   el('chapters').replaceChildren();el('members').replaceChildren()
   el('limit').value=''
@@ -43,15 +50,16 @@ function setupPanel(){
       return {id,b,s}
     })
   }
-  if(demoName==='tetra'){
-    for(const [i,label,color,,,key] of chapters){
+  if(['tetra','corridor'].includes(demoName)){
+    const pass=demoName==='corridor'
+    for(const [i,label,color,,,key] of pass?mission:chapters){
       const btn=document.createElement('button'),time=document.createElement('b')
       time.textContent=fmt(seconds[i],2)+' s';btn.style.setProperty('--tone',color)
       btn.append(time,label)
       btn.onclick=()=>{stop();frame=i;selected=i===340?'4':'9';changePanel('formation',key)}
       el('chapters').append(btn)
     }
-    frame=240;metric.value='actual_volume:team'
+    frame=pass?92:240;metric.value=pass?'holdout:9':'actual_volume:team'
   }else if(demoName==='direction'){
     frame=120;metric.value='relative_position_m:A|B'
   }
@@ -71,12 +79,13 @@ function selectTab(){
   const pairs=panel==='matrix'
   for(const id of ['matrix','vectorCard','pairSize'])el(id).hidden=!pairs
   for(const id of ['scene','story','stats','series'])el(id).hidden=pairs
+  el('route').hidden=!forming||demoName!=='corridor'
   el('tags').hidden=!forming
   el('robot').hidden=forming
   el('analysis').hidden=!forming
   el('chapters').hidden=!forming
-  set('sceneName',forming?'三维队形':'空间轨迹')
-  el('legend').innerHTML=forming?'<i style="color:var(--gold)">◆ 领机</i><i style="color:var(--teal)">● 跟随机</i><i style="color:var(--blue)">┅ 目标</i><i>━ 实测</i>':'<i style="color:var(--gold)">┅ 参考</i><i style="color:var(--teal)">━ 原始估计</i>'
+  set('sceneName',forming&&demoName==='corridor'?'窄道 · 2.4 m':forming?'三维队形':'空间轨迹')
+  el('legend').innerHTML=forming&&demoName==='corridor'?'<i style="color:var(--gold)">◆ 领机</i><i style="color:var(--teal)">● 跟随机</i><i style="color:var(--blue)">● 目标</i><i style="color:var(--pink)">┅ 滞后</i>':forming?'<i style="color:var(--gold)">◆ 领机</i><i style="color:var(--teal)">● 跟随机</i><i style="color:var(--blue)">┅ 目标</i><i>━ 实测</i>':'<i style="color:var(--gold)">┅ 参考</i><i style="color:var(--teal)">━ 原始估计</i>'
 }
 function changePanel(name,key){
   if(!data)return
@@ -97,7 +106,14 @@ function insight(){
   const vals=data.ids.map(id=>sample('holdout:'+id)).filter(v=>v!=null)
   const err=vals.length?fmt(100*Math.max(...vals),2)+' cm':'—'
   const {metrics,frames,complete}=data.summary
-  const stats=forming?[
+  const pass=forming&&demoName==='corridor'
+  const points=pass?data.ids.map(id=>data.tracks[id][frame][1]):[]
+  const lateral=points.map(p=>p[1])
+  const walls=points.map(([x,y])=>Math.hypot(Math.max(0,Math.abs(x)-1.5),Math.max(0,1.2-Math.abs(y))))
+  const stats=pass?[
+    ['9 号留出残差',fmt(sample('holdout:9')*100,1)+' cm'],['实测队宽',fmt(Math.max(...lateral)-Math.min(...lateral),2)+' m'],
+    ['最近机间距',fmt(nearest[frame].d,2)+' m'],['中心至侧墙',fmt(Math.min(...walls),2)+' m']
+  ]:forming?[
     ['最大留出残差',err],['实测 / 目标秩',fmt(rank,0)+' / '+fmt(sample('target_rank:team'),0)],
     ['体积比 · 实测 / 目标',fmt(vol,2)+' / '+fmt(goal,2)],['最小奇异值 σ₃',fmt(sample('actual_sigma3:team'))]
   ]:[['完整帧',complete+' / '+frames],['评估时长',fmt(seconds.at(-1),2)+' s'],['原始 RMSE',fmt(metrics['raw:team']?.rmse)+' m'],['共享 RMSE',metrics['shared:team']?.rmse==null?'—':fmt(metrics['shared:team'].rmse)+' m']]
@@ -110,6 +126,17 @@ function insight(){
   if(forming){
     if(rank==null)title='领机数据不完整'
     else if(rank<sample('target_rank:team'))title='实测队形发生降维'
+    if(pass){
+      const index=mission.findLastIndex(([i])=>frame>=i)
+      ;[,,ink,title,desc]=mission[index]
+      if(frame>=64&&frame<92){title='9 号机开始收拢';desc='9 号机沿相同路线收拢，但比领机晚了 1.2 秒。粉色虚线表示横向偏差。'}
+      if(frame>92&&frame<144){title='9 号机正在追上队形';desc='横向偏差正在减小。第 7.2 秒，9 号机回到目标位置。'}
+      if(frame>=144&&frame<200){title='9 号机已回到队形';desc='前排已进入窄道。留出残差回到零，侧墙间隙按机体中心计算。';ink=mint}
+      if(frame>200&&frame<280){title='保持窄队形通过';desc='前排逐渐离开通道，等最后一排过出口后再展开。'}
+      if(frame>=280&&frame<360){title='后排通过出口，开始展开';desc='十架飞机同步增大横向间距，跟随机仍在各自的目标位置。';ink=sky}
+      caption='任务 0'+(index+1)+' / 05'
+      for(const [j,b] of [...el('chapters').children].entries())b.setAttribute('aria-pressed',index===j)
+    }
     if(demoName==='tetra'){
       const index=chapters.findLastIndex(([i])=>frame>=i)
       ;[,,ink,title,desc]=chapters[index]
@@ -196,6 +223,58 @@ function cameraFit(w,h){
   return Math.min((w-60)/(2*camera.radius),(h-64)/camera.height)*zoom
 }
 el('tags').onchange=scene
+// Fixed world coordinates make the passage slide past the tracking camera.
+function passage(g,project,cx){
+  const path=(pts,c,width=1,dash=[])=>line(g,pts.map(project),c,width,dash)
+  function face(pts,c){
+    g.beginPath()
+    for(const p of pts)g.lineTo(...project(p))
+    g.closePath();g.fillStyle=c;g.fill()
+  }
+  for(let x=Math.floor(cx)-11;x<=Math.ceil(cx)+11;x++){
+    path([[x,-6,0],[x,6,0]],'#78a7d431')
+    path([[x-.15,-.12,.01],[x,.0,.01],[x-.15,.12,.01]],'#71f1dd99',2)
+  }
+  for(let y=-6;y<=6;y++)path([[cx-12,y,0],[cx+12,y,0]],'#78a7d431')
+  face([[-1.5,-1.2,0],[1.5,-1.2,0],[1.5,1.2,0],[-1.5,1.2,0]],'#4ce6d31c')
+  for(const sign of [-1,1]){
+    const y=sign*1.2,b=sign*2.5
+    face([[-1.5,y,0],[1.5,y,0],[1.5,y,3.25],[-1.5,y,3.25]],'#edaa5018')
+    face([[-1.5,y,3.25],[1.5,y,3.25],[1.5,b,3.25],[-1.5,b,3.25]],'#f6aa4524')
+    for(const z of [0,3.25])path([[-1.5,y,z],[1.5,y,z]],'#ffc274cc',2)
+    for(const x of [-1.5,1.5]){
+      face([[x,y,0],[x,b,0],[x,b,3.25],[x,y,3.25]],'#ffbd6512')
+      path([[x,b,0],[x,y,0],[x,y,3.25],[x,b,3.25]],'#ffbc6abb',1.5)
+      path([[x,y,0],[x,y,3.25]],'#fbe3b7',2,[5,7])
+    }
+    for(let i=0;i<12;i++){
+      const x=-1.5+i*.25
+      path([[x,y,3.25],[x+.22,y+sign*.25,3.25]],'#ffbe6ca3',2)
+    }
+  }
+}
+// Fixed overview of the full route. Height is deliberately omitted here.
+function routeView(get,cx){
+  const [g,w,h]=canvas('route')
+  const x=v=>w*(.5+v/20),y=v=>h/2-v*12
+  for(const top of [0,y(-1.2)]){
+    g.fillStyle='#49382a';g.fillRect(x(-1.5),top,w*.15,y(1.2))
+  }
+  for(const sign of [-1,1])line(g,[[x(-1.5),y(1.2*sign)],[x(1.5),y(1.2*sign)]],gold,1.5)
+  line(g,[[0,h/2],[w,h/2]],'#577694',1,[4,6])
+  line(g,[[0,h-2],[x(cx),h-2]],mint,2)
+  g.fillStyle='#ffd196';g.textAlign='center'
+  g.fillText(w>630?'入口 → 出口':'通道 →',w/2,15)
+  g.fillStyle=dim;g.fillText('俯视',w/2,h-7)
+  for(const id of data.ids){
+    const [a,b]=get(id,1)
+    if(id==='6')continue // 5 and 6 share XY at different altitudes.
+    const focus=id===selected||(id==='5'&&selected==='6')
+    dot(g,x(a),y(b),focus?4.4:3.5,leaders.includes(id)?gold:id==='9'&&sample('holdout:9')>.001?coral:mint)
+    if(id==='5')dot(g,x(a),y(b),1.8,'#081727')
+  }
+}
+el('route').onclick=e=>seek(Math.max(0,Math.min(seconds.length-1,Math.round(((e.offsetX/e.target.clientWidth-.5)*20/.75+10)*20))))
 function formationScene(){
   const [g,w,h]=canvas('map')
   function between(p,q){
@@ -212,17 +291,28 @@ function formationScene(){
     return [u,-v*Math.sin(pitch)-z*Math.cos(pitch)]
   }
   if(w<=60||h<=64)return
-  const s=cameraFit(w,h)
+  const pass=demoName==='corridor'
+  const s=pass?Math.min(w/9,h/6.2)*zoom:cameraFit(w,h)
   function project(p){
     const [x,y]=rotate(p)
+    if(pass)return [w*(w<540?.435:.40)+s*x,h*.47+s*y]
     return [w/2+s*x,h/2+s*(y-camera.mid)]
   }
   const floor=center[2]+camera.low-.05
   const step=10**Math.floor(Math.log10(95/s))
-  for(let k=-22;k<=22;k++)for(const swap of [false,true]){
+  if(pass){
+    routeView(get,center[0])
+    passage(g,project,center[0])
+    for(const id of data.ids){
+      const trail=data.tracks[id].slice(Math.max(0,frame-20),frame+1).map(t=>project(t[1]))
+      trail.push(project(get(id,1)))
+      line(g,trail,id==='9'&&sample('holdout:9')>.001?coral+'aa':mint+'52',id==='9'?2:1.5)
+    }
+  }else for(let k=-22;k<=22;k++)for(const swap of [false,true]){
     line(g,[-22,22].map(n=>project([center[0]+step*(swap?n:k),center[1]+step*(swap?k:n),floor])),k%5?'#5e89aa30':'#80aed950',1)
   }
   for(const side of [0,1]){
+    if(pass&&!side)continue
     const four=leaders.map(id=>get(id,side))
     if(!four.every(Boolean))continue
     const p=four.map(project)
@@ -237,7 +327,7 @@ function formationScene(){
     if(r)dot(g,...project(r),4,sky)
     if(!m)continue
     const [x,y]=project(m)
-    if(r)line(g,[project(r),[x,y]],coral,1.8,[4,4])
+    if(r)line(g,[project(r),[x,y]],coral,pass?3:1.8,[4,4])
     // Only merge coincident 3D positions. Never displace a marker to fit text.
     let hit=hits.find(t=>t.point.every((v,j)=>v===m[j]))
     if(!hit){hit={x,y,point:m,ids:[]};hits.push(hit)}
@@ -247,7 +337,8 @@ function formationScene(){
   g.textBaseline='middle';g.textAlign='center';g.font='bold 13px Consolas, monospace'
   hits.sort((a,b)=>Number(a.ids.includes(selected))-Number(b.ids.includes(selected)))
   for(const {ids,x,y} of hits){
-    const leader=ids.some(id=>leaders.includes(id)),color=leader?gold:mint
+    const leader=ids.some(id=>leaders.includes(id))
+    const color=leader?gold:pass&&ids.includes('9')&&sample('holdout:9')>.001?coral:mint
     const focus=ids.includes(selected)
     if(focus||ids.length>1){
       g.strokeStyle=focus?'white':mint;g.lineWidth=1.6
@@ -264,9 +355,11 @@ function formationScene(){
     if(mode==='none'||(mode==='focus'&&!ids.includes(selected)))continue
     const label=mode==='focus'?selected:ids.join('·')
     g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#091322';g.fillStyle='#f3faff'
-    g.strokeText(label,x,y-22,72);g.fillText(label,x,y-22,72)
+    const offset=pass&&ids.includes('9')?22:-22
+    g.strokeText(label,x,y+offset,72);g.fillText(label,x,y+offset,72)
   }
   const groups=hits.filter(t=>t.ids.length>1).map(t=>t.ids.join('·'))
+  if(pass){set('scale','俯视空心点为 5、6 号 · 点击航线跳转');return}
   set('scale','网格 '+step.toPrecision(2)+' m'+(groups.length?' · 同位 '+groups.join(' / '):''))
 }
 map.onpointerup=e=>{

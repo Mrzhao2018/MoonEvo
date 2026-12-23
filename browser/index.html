@@ -99,10 +99,12 @@ dialog aside{padding:0}
 #compareTable small{display:block;color:var(--dim);font-size:12px}
 #runName{width:150px;padding:7px;background:#0b1628;border:1px solid var(--border);border-radius:6px}
 @media(max-width:580px){#tabs{width:100%;justify-content:space-between;gap:0}#tabs button{padding-inline:2px}}
+#route{height:76px;cursor:crosshair;background:#081727;border-block:1px solid #233b55}
+#scene:has(#route:not([hidden])) #map{height:clamp(290px,36vh,460px);min-height:275px}
 </style></head><body><main>
 <header>__BRAND__<span class="title">编队实验室</span></div>
 <div class="row wrap"><span class="tag">本地计算</span>
-<select aria-label="实验" id="experiment"><option value="tetra">十机 · 队形压平</option><option value="direction">双机 · 等距转向</option><option value="pair">双机 · 间距偏差</option></select>
+<select aria-label="实验" id="experiment"><option value="corridor">十机 · 穿越窄道</option><option value="tetra">退化实验 · 压平</option><option value="direction">双机 · 等距转向</option><option value="pair">双机 · 间距偏差</option></select>
 <button id="import">＋ 导入轨迹</button><button id="export">导出 ↓</button></div></header>
 <dialog id="inputs"><aside>
 <div class="row between"><h1>导入本地轨迹</h1><button id="clear">清空输入和对比</button><button data-close>关闭</button></div>
@@ -149,6 +151,7 @@ dialog aside{padding:0}
 <div class="row between wrap pad"><div class="row"><h2 id="sceneName">空间轨迹</h2><select id="robot" aria-label="机器人" class="picker"></select></div>
 <div class="row"><select id="tags" aria-label="队形编号"><option value="focus">选中编号</option><option value="all">全部编号</option><option value="none">隐藏编号</option></select><button id="orbit">3D</button><button id="flat">俯视 XY</button><button id="reset">复位</button></div></div>
 <canvas id="map" aria-label="空间轨迹，拖动旋转，滚轮缩放"></canvas>
+<canvas id="route" hidden aria-label="航线俯视图，点击按编队中心跳转"></canvas>
 <div class="row between wrap pad"><div id="legend"></div><small id="scale"></small></div>
 </article>
 <article id="matrix" class="card pad" hidden>

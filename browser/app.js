@@ -2,7 +2,7 @@
 const el=id=>document.getElementById(id),set=(id,v)=>el(id).textContent=v
 const mint='#48e5cb',gold='#ffbf70',dim='#9cb6d3',statusBar=el('status')
 const workerUrl=URL.createObjectURL(new Blob([el('worker').textContent],{type:'text/javascript'}))
-const files=new Map(),demos={pair:'双机间距',direction:'等距转向',tetra:'十机编队'}
+const files=new Map(),demos={corridor:'十机穿越窄道',pair:'双机间距',direction:'等距转向',tetra:'十机编队'}
 let blend=0
 let worker,version=0,data,frame=0,seconds=[],playing=0,series=[],peak=-1,paths=[]
 const robot=el('robot'),metric=el('series'),slider=el('slider'),group=el('group')
@@ -197,6 +197,7 @@ function dot(g,x,y,r,color){
 let yaw,pitch,zoom,center,radius,drag=null
 const map=el('map')
 function resetView(){
+  if(panel==='formation'&&demoName==='corridor'){yaw=.27;pitch=1.19;zoom=1;paths=[];return}
   yaw=panel==='formation'?-.85:-.53;pitch=panel==='formation' ? .56 : .78;zoom=1;paths=[]
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity)
   for(const id of robot.value?[robot.value]:data.ids){

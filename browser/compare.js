@@ -36,15 +36,16 @@ function showComparison(){
   comparison=null;el('bench').hidden=true
   el('pin').disabled=pinned.length>=4
   el('runName').value=(demos[demoName]||'本地实验')+' '+(pinned.length+1)
-  if(!pinned.length&&preset&&demoName==='tetra'){
+  if(!pinned.length&&preset&&['tetra','corridor'].includes(demoName)){
     set('compareState','正在生成理想基准…')
-    computeComparison({demo:'ideal'},ideal=>{
-      pinned=[snapshotRun('理想参考',ideal),snapshotRun('十机扰动',data)]
+    const pass=demoName==='corridor'
+    computeComparison({demo:pass?'nominal':'ideal'},ideal=>{
+      pinned=[snapshotRun(pass?'同步收拢':'理想参考',ideal),snapshotRun(pass?'9 号滞后 1.2 s':'十机扰动',data)]
       showComparison()
     })
     return
   }
-  set('compareHelp',preset&&pinned.length?'合成对照 · 理想组把参考轨迹当作实测。切换到「仿射留出」，比较跟随机偏离与整体形变。导入其他轨迹时自动退出示例。':'先加入当前结果，再导入下一次实验并加入。最多 4 组，仅保存在本页内存中，刷新即清空。')
+  set('compareHelp',preset&&pinned.length&&demoName==='corridor'?'同一条通道，同一套参考轨迹。只有 9 号机的收拢时间不同。切换到「仿射留出」查看六架跟随机。':preset&&pinned.length?'合成对照 · 理想组把参考轨迹当作实测。切换到「仿射留出」，比较跟随机偏离与整体形变。导入其他轨迹时自动退出示例。':'先加入当前结果，再导入下一次实验并加入。最多 4 组，仅保存在本页内存中，刷新即清空。')
   scoreCards()
   if(pinned.length<2){set('compareState','还需加入 '+(2-pinned.length)+' 组实验。');return}
   set('compareState','正在求各序列的共同有效时间戳…')
