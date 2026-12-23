@@ -32,3 +32,32 @@
 .paperTable tr:hover{background:#1d3147}
 .paperTable tr:nth-child(odd){background-color:#7cbaff09}
 @media(max-width:1050px){.paperGrid{grid-template-columns:minmax(0,1fr)}#paperChart{position:static;order:-1}#figure{max-height:340px;object-fit:contain}}
+
+/* Common navigation and experiment launcher */
+main{--edge:#2a4057;--border:#243950;--dim:#adc0d5}
+body{background:radial-gradient(ellipse at 9% 0%,#102940,transparent 38%),#080f1c}
+header{border-bottom:1px solid #35506b66}
+#examples{color:#a2dbff;border-color:#3b6081;background:#142e46}
+.guided #examples{display:none}
+#tabs button{display:inline-flex;align-items:center;gap:7px;min-height:43px;padding:12px 4px}
+#tabs{gap:13px}
+#tabs button[aria-pressed=true]{background:linear-gradient(transparent,#50e6c910)}
+#tabs button:disabled{opacity:.42}
+#bar{margin:0 0 16px}
+#bar #status{padding:4px 0}
+#results>.card,#dashboard>.card,#raceView .card,#paper .card,#overview .card{box-shadow:0 6px 20px #0002;border-color:var(--edge);border-radius:14px}
+#dashboard #scene,#dashboard #insights{background:radial-gradient(ellipse at 70% 0%,#183048,transparent 80%),#0c1828}
+.raceHead h1,h2{letter-spacing:.02em}
+#gallery{width:min(960px,94vw);max-width:94vw;max-height:90vh;padding:24px;background:#0c1728}
+#gallery h1{font-size:25px;margin:4px 0}
+#galleryList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+#galleryList button{display:flex;flex-direction:column;text-align:left;white-space:normal;background:#102236;border:1px solid #2c445e;padding:15px;border-radius:12px}
+#galleryList button:hover{background:#163349;border-color:#4bd7ce}
+#galleryList button div{background:linear-gradient(90deg,#44678922 1px,transparent 1px),linear-gradient(#44678922 1px,transparent 1px),#0b1929;background-size:18px 18px;width:100%;border-radius:7px;padding:9px}
+#galleryList svg{height:62px;width:100%}
+#galleryList small{color:var(--teal);margin:13px 0 6px;font:12px var(--mono)}
+#galleryList strong{font-size:16px;margin-bottom:5px}
+#galleryList span{color:#b3c6d9;line-height:1.6}
+@media(max-width:1120px){header{height:auto;min-height:65px;flex-wrap:wrap;padding:8px 0}.brand .title,header .tag{display:none}#bar{gap:2px}#tabs{gap:8px}}
+@media(max-width:820px){#galleryList{grid-template-columns:repeat(2,minmax(0,1fr))}#tabs button svg{display:none}}
+@media(max-width:600px){#gallery{padding:15px}#galleryList{grid-template-columns:1fr}#tabs{width:100%;justify-content:flex-start;gap:1px 11px}#tabs button{min-height:34px;padding:6px 0;font-size:13px}#tabs [data-panel=matrix]{border:0;padding-left:0}#bar #status{padding:6px 0 10px}header .row{gap:6px}header button{padding-inline:7px}}

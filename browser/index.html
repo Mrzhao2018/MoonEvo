@@ -185,9 +185,11 @@ dialog aside{padding:0}
 #driftPlot{height:155px;background:#091624;border-radius:10px;cursor:crosshair;margin-bottom:8px}
 </style></head><body><main>
 <header>__BRAND__<span class="title">轨迹与协同分析</span></div>
-<div class="row wrap"><span class="tag">本地计算</span><button id="tour" hidden>▶ 演示导览</button>
+<div class="row wrap"><span class="tag">本地计算</span><button id="examples">案例库 ↗</button><button id="tour" hidden>▶ 演示导览</button>
 <select aria-label="实验" id="experiment"><option value="corridor">十机 · 穿越窄道</option><option value="slam">单机 · 回环漂移</option><option value="timing">单机 · 异步变道</option><option value="tetra">退化实验 · 压平</option><option value="direction">双机 · 等距转向</option><option value="pair">双机 · 间距偏差</option></select>
 <button id="import">＋ 导入轨迹</button><button id="export">导出 ↓</button></div></header>
+<dialog id="gallery" aria-labelledby="caseTitle"><div class="row between"><small class="kicker">MOONEVO　/　案例库</small><button data-close>关闭</button></div>
+<h1 id="caseTitle">从一个实验问题开始</h1><p class="muted">选择案例进入分析。虚线与实线为示意，所有计算均在本地完成。</p><div id="galleryList"></div></dialog>
 <dialog id="inputs"><aside>
 <div class="row between"><h1>导入本地轨迹</h1><button id="clear">清空输入和对比</button><button data-close>关闭</button></div>
 <p class="muted">数据只在当前页面处理，无需上传。</p>
