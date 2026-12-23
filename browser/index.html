@@ -135,7 +135,7 @@ dialog aside{padding:0}
 
 </aside></dialog>
 <dialog id="downloads"><div class="row between"><h1>导出本次结果</h1><button data-close>关闭</button></div><p class="muted">包含轨迹标识和数据来源，请妥善保管。</p>
-<div class="row wrap"><button id="json" disabled>↓ 报告 JSON</button><button id="csv" disabled>↓ 明细 CSV</button></div></dialog>
+<div class="row wrap"><button id="md">↓ 报告 Markdown</button><button id="tex">↓ 指标 LaTeX</button><button id="svg">↓ 概览 SVG</button><button id="eventCsv">↓ 事件 CSV</button><button id="json" disabled>↓ 报告 JSON</button><button id="csv" disabled>↓ 明细 CSV</button></div></dialog>
 <div class="row between wrap" id="bar"><nav class="wrap" id="tabs">
 <button data-panel="formation">编队分析</button><button data-panel="matrix">机间矩阵</button><button data-panel="path">空间轨迹</button><button data-panel="compare">实验对比</button>
 </nav><div role="status" id="status">正在加载 MoonBit 计算模块…</div></div>
@@ -150,7 +150,7 @@ dialog aside{padding:0}
 <div id="bench" hidden>
 <div class="row wrap between"><div class="row wrap"><select id="family" aria-label="对比指标"></select>
 <select id="weight" aria-label="RMSE 权重"><option value="equal_series">序列等权</option><option value="equal_samples">样本等权</option></select></div>
-<button id="saveCompare">↓ 对比 JSON</button></div>
+<div class="row wrap"><button id="tableMd">↓ 对比 Markdown</button><button id="saveCompare">↓ 对比 JSON</button></div></div>
 <div id="compareTable"><table><thead></thead><tbody></tbody></table></div>
 <p id="segment" class="muted"></p>
 </div></article>
@@ -200,6 +200,6 @@ dialog aside{padding:0}
 <details class="card pad" id="rows"><summary>误差统计与原始行</summary><p id="source" class="muted"></p><select id="group" aria-label="指标分类"></select>
 <div id="table"><table><thead><tr><th>序列</th><th>有效 / 总数</th><th>RMSE</th><th>P95</th><th>最大值</th></tr></thead><tbody></tbody></table></div></details>
 </div>
-<footer class="wrap"><span>MoonEvo Studio · v0.6</span><span>长度 m · 旋转 ° · 时间 s</span></footer></main>
+<footer class="wrap"><span>MoonEvo Studio · v0.7</span><span>长度 m · 旋转 ° · 时间 s</span></footer></main>
 <script type="text/plain" id="worker">__WORKER__</script>
 <script>__APP__</script></body></html>

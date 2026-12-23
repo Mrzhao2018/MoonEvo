@@ -232,6 +232,9 @@ fn execute(args : Array[String]) -> Unit raise {
   if (op == "demo" && name == "tetra") || op == "flight" {
     save(out + "studio.html", fleet_page(cfg, a, b, tr, result))
   }
+  for name, text in @e.publications(result) {
+    save(out + name, text)
+  }
   save(out + "overview.svg", @e.overview(result, cfg))
   for
     k in [

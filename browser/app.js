@@ -97,7 +97,7 @@ async function run(demo=''){
 }
 el('start').onclick=()=>run()
 el('import').onclick=()=>el('inputs').showModal()
-el('export').onclick=()=>el('downloads').showModal()
+el('export').onclick=()=>{if(data)el('downloads').showModal();else status('请先完成分析。')}
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close()
 el('experiment').onchange=e=>{
   if(e.target.value)run(e.target.value)
@@ -109,6 +109,10 @@ function download(name,text){
   a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}))
   a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
+for(const [id,name] of [['md','report.md'],['tex','metrics.tex'],['eventCsv','events.csv']]){
+  el(id).onclick=()=>download(name,data.documents[name])
+}
+el('svg').onclick=()=>download('overview.svg',data.overview)
 el('json').onclick=()=>download('summary.json',JSON.stringify(data.summary,null,2))
 el('csv').onclick=()=>download('samples.csv',data.csv)
 

@@ -55,7 +55,8 @@ fn run(text : String) -> Json raise {
       }
       inputs.push((name, summary, csv))
     }
-    return { "comparison": @e.compare_reports(inputs) }
+    let compared = @e.compare_reports(inputs)
+    return { "comparison": compared, "table": @e.comparison_table(compared) }
   }
   let demo = get("demo")
   let input = fn(key : String, estimated : Bool) {
@@ -216,6 +217,8 @@ fn run(text : String) -> Json raise {
     },
   )
   {
+    "documents": @json.to_json(@e.publications(report)),
+    "overview": @e.overview(report, cfg),
     "vectors": @json.to_json(vectors),
     "time": @json.to_json(times),
     "tracks": @json.to_json(tracks),

@@ -138,6 +138,7 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #|show('raw')
     #|</script></html>
   create(root)
+  save(root + "/comparison.md", @e.comparison_table(summary))
   save(root + "/comparison.json", summary.stringify())
   save(
     root + "/studio.html",

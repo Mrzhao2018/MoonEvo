@@ -1,0 +1,256 @@
+///|
+fn table_label(s : String) -> String {
+  let out = StringBuilder()
+  for c in s {
+    if c < ' ' {
+      out.write_char(' ')
+    } else if "\\|<>&*_~[]`".contains(c.to_string()) {
+      out.write_string("&#" + c.to_int().to_string() + ";")
+    } else {
+      out.write_char(c)
+    }
+  }
+  out.to_string()
+}
+
+///|
+fn tex_label(s : String) -> String {
+  let out = StringBuilder()
+  for c in s {
+    match c {
+      '\\' => out.write_string("\\textbackslash{}")
+      '^' => out.write_string("\\textasciicircum{}")
+      '~' => out.write_string("\\textasciitilde{}")
+      '&' | '%' | '$' | '#' | '_' | '{' | '}' => {
+        out.write_char('\\')
+        out.write_char(c)
+      }
+      _ => out.write_char(c)
+    }
+  }
+  out.to_string()
+}
+
+///|
+fn field(j : Json) -> String {
+  match j {
+    Null => ""
+    String(s) => s
+    _ => j.stringify()
+  }
+}
+
+///|
+fn decimal(j : Json) -> String {
+  if j is Null {
+    return "—"
+  }
+  let x : Double = @json.from_json(j) catch { _ => return "—" }
+  if x != 0 && x.abs() < 0.0005 {
+    return x.to_string()
+  }
+  short(x)
+}
+
+///|
+/// Render the same portable artifacts for CLI and offline Studio.
+pub fn publications(r : Report) -> Map[String, String] raise {
+  guard r.summary is Object(s) &&
+    s["control"] is Object(motion) &&
+    s["events"] is Array(events) &&
+    s["stability"] is Object(stable) &&
+    s["warnings"] is Array(warnings) else {
+    fail("invalid evaluation report")
+  }
+  let md = StringBuilder()
+  let tex = StringBuilder()
+  let csv = StringBuilder()
+  md.write_string("# MoonEvo 轨迹评估报告\n\n")
+  md.write_string(
+    "版本 " +
+    field(s["version"]) +
+    " · " +
+    field(s["frames"]) +
+    " 帧 · 完整帧 " +
+    field(s["complete"]) +
+    " · 原始跟踪阈值 " +
+    field(s["threshold_m"]) +
+    " m\n\n",
+  )
+  md.write_string(
+    "时间范围（ns） " +
+    field(s["evaluation_start_ns"]) +
+    " – " +
+    field(s["evaluation_last_ns"]) +
+    "\n\n",
+  )
+  for warning in warnings {
+    md.write_string("> " + table_label(field(warning)) + "\n\n")
+  }
+  md.write_string(
+    "机间距离 RMSE 为 " +
+    decimal(stable["pair_rmse_m"]) +
+    " m，有效样本 " +
+    field(stable["valid"]) +
+    "/" +
+    field(stable["total"]) +
+    "。无可用值以 — 标示。\n\n",
+  )
+  md.write_string(
+    "|成员|有效帧|位置 RMSE (m)|速度 RMSE (m/s)|加速度 RMSE (m/s²)|\n|---|---:|---:|---:|---:|\n",
+  )
+  tex.write_string(
+    "\\begin{tabular}{lrrrr}\n\\hline\nID & Valid & RMSE (m) & RMSE (m/s) & RMSE (m/s$^2$) \\\\ \n\\hline\n",
+  )
+  let ids = motion.keys().to_array()
+  ids.sort()
+  let response = StringBuilder()
+  for id in ids {
+    guard motion[id] is Object(m) && m["axes"] is Object(axes) else {
+      fail("invalid motion")
+    }
+    let raw = r.metrics["raw:" + id]
+    let numbers = [
+      "\{raw.valid}/\{raw.total}",
+      decimal(nullable(raw.rmse)),
+      decimal(m["velocity_rmse_m_s"]),
+      decimal(m["acceleration_rmse_m_s2"]),
+    ]
+    md.write_string("|" + table_label(id) + "|" + numbers.join("|") + "|\n")
+    tex.write_string(
+      tex_label(id) +
+      " & " +
+      numbers.join(" & ").replace_all(old="—", new="--") +
+      " \\\\ \n",
+    )
+    for axis in ["x", "y", "z"] {
+      if axes.get(axis) is Some(Object(a)) {
+        let label = "- " + table_label(id) + " / " + axis + " "
+        if a["lag"] is Object(lag) {
+          response.write_string(
+            label +
+            "运动时移 " +
+            decimal(lag["seconds"]) +
+            " s，参考帧索引 " +
+            field(lag["from"]) +
+            "–" +
+            field(lag["to"]) +
+            "\n",
+          )
+        }
+        if a["step"] is Object(step) {
+          response.write_string(
+            label +
+            "超调 " +
+            decimal(step["overshoot_pct"]) +
+            "%，2% 稳定时间 " +
+            decimal(step["settling_s"]) +
+            " s\n",
+          )
+        }
+      }
+    }
+  }
+  tex.write_string("\\hline\n\\end{tabular}\n")
+  md.write_string(
+    "\n## 控制响应\n\n只列出可估计的运动段或阶跃。正时移表示滞后，无法单凭时移区分时钟误差和系统响应。\n\n" +
+    response.to_string(),
+  )
+  csv.write_string(
+    "id,kind,first_ns,last_ns,peak_ns,peak_m,return_ns,end,duration_s,pattern,affected,mean_offset_m,centered_rmse_m,lag_x_s,lag_y_s,lag_z_s\n",
+  )
+  md.write_string(
+    "\n## 异常事件（" +
+    events.length().to_string() +
+    " 段）\n\n按成员列出前 30 段，完整记录见 events.csv。分类依据峰值帧，未确认恢复时持续时间仅计已观测跨度。\n\n|成员|开始 (ns)|峰值 (m)|持续 (s)|模式|结束状态|\n|---|---:|---:|---:|---|---|\n",
+  )
+  for i, e in events {
+    guard e is Object(v) && v["evidence"] is Object(d) else {
+      fail("invalid event")
+    }
+    let id = field(v["id"])
+    let row = [
+      if id.trim_start().has_prefix("=") ||
+        id.trim_start().has_prefix("+") ||
+        id.trim_start().has_prefix("-") ||
+        id.trim_start().has_prefix("@") {
+        "'" + id
+      } else {
+        id
+      },
+    ]
+    for
+      k in [
+        "kind", "first_ns", "last_ns", "peak_ns", "peak_m", "return_ns", "end", "duration_s",
+      ] {
+      row.push(field(v[k]))
+    }
+    for k in ["pattern", "affected", "mean_offset_m", "centered_rmse_m"] {
+      row.push(field(d.get_or_default(k, @json.null)))
+    }
+    for k in ["x", "y", "z"] {
+      row.push(
+        if v.get("timing_hint_s") is Some(Object(h)) {
+          field(h.get_or_default(k, @json.null))
+        } else {
+          ""
+        },
+      )
+    }
+    csv.write_string(row.join(",") + "\n")
+    if i < 30 {
+      md.write_string(
+        "|" +
+        [
+          table_label(id),
+          row[2],
+          decimal(v["peak_m"]),
+          decimal(v["duration_s"]),
+          row[9],
+          row[7],
+        ].join("|") +
+        "|\n",
+      )
+    }
+  }
+  {
+    "report.md": md.to_string(),
+    "metrics.tex": tex.to_string(),
+    "events.csv": csv.to_string(),
+  }
+}
+
+///|
+pub fn comparison_table(summary : Json) -> String raise {
+  guard summary is Object(o) &&
+    o["labels"] is Array(labels) &&
+    o["aggregates"] is Object(groups) else {
+    fail("invalid comparison")
+  }
+  let md = StringBuilder()
+  md.write_string(
+    "# MoonEvo 实验对比\n\n每条序列取共同有效时间戳。位置使用米，旋转使用度。第一组为基准。\n\n|实验|指标|序列数|样本数|序列等权 RMSE|样本等权 RMSE|\n|---|---|---:|---:|---:|---:|\n",
+  )
+  for mode in ["raw", "holdout", "relative_position_m", "relative_rotation_deg"] {
+    if groups.get(mode) is Some(Array(rows)) {
+      for i, row in rows {
+        guard row is Object(m) && i < labels.length() else {
+          fail("invalid comparison row")
+        }
+        md.write_string(
+          "|" +
+          [
+            table_label(field(labels[i])),
+            mode,
+            field(m["series"]),
+            field(m["samples"]),
+            decimal(m["equal_series"]),
+            decimal(m["equal_samples"]),
+          ].join("|") +
+          "|\n",
+        )
+      }
+    }
+  }
+  md.to_string()
+}

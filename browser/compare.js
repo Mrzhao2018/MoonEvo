@@ -1,4 +1,5 @@
 // Retain only comparison inputs, never the scene, file objects or indexes.
+let comparisonText=''
 let pinned=[],comparison,comparisonWorker,preset=true
 const family=el('family'),weight=el('weight')
 function snapshotRun(label,r){
@@ -8,7 +9,7 @@ function snapshotRun(label,r){
 function cancelComparison(){
   comparisonWorker?.terminate();comparisonWorker=null
   if(preset)pinned=[]
-  comparison=null
+  comparison=null;comparisonText=''
   for(const id of ['scores','segment','compareState'])set(id,'')
   el('runName').value=''
   for(const node of el('compareTable').querySelectorAll('thead,tbody'))node.replaceChildren()
@@ -50,7 +51,7 @@ function showComparison(){
   if(pinned.length<2){set('compareState','还需加入 '+(2-pinned.length)+' 组实验。');return}
   set('compareState','正在求各序列的共同有效时间戳…')
   computeComparison({compare:pinned},r=>{
-    comparison=r.comparison
+    comparison=r.comparison;comparisonText=r.table
     const prev=family.value
     family.replaceChildren()
     for(const k of Object.keys(comparison.aggregates))family.add(new Option(labels[k],k))
@@ -64,6 +65,7 @@ el('pin').onclick=()=>{
   preset=false;pinned.push(snapshotRun(name,data));showComparison()
 }
 el('unpin').onclick=()=>{clearComparison();showComparison()}
+el('tableMd').onclick=()=>download('comparison.md',comparisonText)
 el('saveCompare').onclick=()=>download('comparison.json',JSON.stringify(comparison))
 family.onchange=weight.onchange=renderComparison
 function part(parent,tag,text){

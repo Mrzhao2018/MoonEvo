@@ -17,6 +17,10 @@ async function main(){
   const pass=await evaluate(wasm,{demo:'corridor'})
   const nominal=await evaluate(wasm,{demo:'nominal'})
   assert.equal(pass.error,undefined)
+  assert.match(pass.documents['events.csv'],/9,tracking,2950000000,6250000000,4600000000,/)
+  assert.match(pass.documents['report.md'],/9 \/ y 运动时移 1\.2 s/)
+  assert.ok(pass.documents['metrics.tex'].includes('\\end{tabular}'))
+  assert.ok(pass.overview.startsWith('<svg'))
   assert.equal(pass.time.length,400)
   let minPair=Infinity,minWall=Infinity,maxError=0,peak=-1
   for(let i=0;i<400;i++){
@@ -89,8 +93,9 @@ async function main(){
       const ideal=await evaluate(wasm,{demo:'ideal'})
       const item=(label,r)=>({label,summary:r.summary,csv:r.csv})
       const reports=[item('tetra',result),item('ideal',ideal)]
-      const {comparison:c,error}=await evaluate(wasm,{compare:reports})
+      const {comparison:c,error,table}=await evaluate(wasm,{compare:reports})
       assert.equal(error,undefined)
+      assert.match(table,/tetra\|raw\|10\|3980/)
       assert.equal(c.rows.find(x=>x.metric==='raw:4').common,380)
       assert.equal(c.aggregates.raw[0].samples,3980)
       assert.equal(c.aggregates.raw[1].equal_series,0)
@@ -123,6 +128,11 @@ async function main(){
   assert.deepEqual(r.tracks['机🚁'][1],[[1,0,0],[1,0,0]])
   assert.equal(r.summary.metrics['raw:机🚁'].rmse,0)
   assert.equal(r.summary.evaluation_last_ns,'1700000000000000002')
+  const odd=reference.replaceAll('机🚁','=a_1&<b>')
+  const special=await evaluate(wasm,{reference:odd,estimate:odd.replaceAll(',0,0,0',',2,0,0')})
+  assert.match(special.documents['events.csv'],/\n'=a_1/)
+  assert.ok(special.documents['metrics.tex'].includes('a\\_1\\&'))
+  assert.ok(!special.documents['report.md'].includes('<b>'))
   const tum='0.000000001 1 2 3 0 0 0 1\n0.000000002 2 3 4 0 0 0 1'
   assert.equal((await evaluate(wasm,{reference:tum,estimate:tum,format:'tum'})).summary.metrics['raw:A'].valid,2)
   assert.ok((await evaluate(wasm,{reference,estimate:'bad'})).error)
