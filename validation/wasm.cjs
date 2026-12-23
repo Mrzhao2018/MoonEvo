@@ -13,6 +13,31 @@ function compare(a,b,label) {
   } else assert.equal(a,b,label)
 }
 async function main(){
+  // Check point geometry on the complete synthetic pass, not just the bookmarks.
+  const pass=await evaluate(wasm,{demo:'corridor'})
+  const nominal=await evaluate(wasm,{demo:'nominal'})
+  assert.equal(pass.error,undefined)
+  assert.equal(pass.time.length,400)
+  let minPair=Infinity,minWall=Infinity,maxError=0,peak=-1
+  for(let i=0;i<400;i++){
+    const points=[]
+    for(const id of pass.ids){
+      const [ref,p]=pass.tracks[id][i]
+      assert.deepEqual(nominal.tracks[id][i],[ref,ref])
+      if(id!=='9'||i<=40||i>=144)assert.deepEqual(p,ref)
+      const err=Math.abs(p[1]-ref[1])
+      if(err>maxError){maxError=err;peak=i}
+      for(const q of points)minPair=Math.min(minPair,Math.hypot(...p.map((x,k)=>x-q[k])))
+      points.push(p)
+      minWall=Math.min(minWall,Math.hypot(Math.max(0,Math.abs(p[0])-1.5),Math.max(0,1.2-Math.abs(p[1]))))
+    }
+  }
+  assert.equal(peak,92)
+  assert.ok(minWall>=.39999&&minPair>=.74999)
+  compare(maxError,.6355935,'delayed contraction')
+  compare(pass.summary.metrics['holdout:9'].maximum,maxError,'holdout isolates lag')
+  assert.ok(pass.summary.metrics['holdout:2'].maximum<1e-9)
+  console.log('corridor min pair, wall, peak (m)',minPair,minWall,maxError)
   // The Studio flight eases into the same five checkpoints as the step fixture.
   const flight=await evaluate(wasm,{demo:'flight'})
   assert.equal(flight.error,undefined)

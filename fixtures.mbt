@@ -61,6 +61,26 @@ pub fn example(name : String) -> Config {
   }
 }
 
+///|
+/// Synthetic corridor pass at 20 Hz. Robot 9 follows the same lateral
+/// contraction profile 24 ticks late, then expands on schedule.
+pub fn corridor(delayed : Bool) -> String {
+  let out = StringBuilder()
+  out.write_string("t_ns,robot_id,x,y,z\n")
+  let q = example("tetra").template
+  for i in 0..<400 {
+    for id, p in q {
+      let tick = if delayed && id == "9" { i - 24 } else { i }
+      let half = 2.0 - 1.2 * (ease(tick, 40, 120) - ease(i, 280, 360))
+      let x = 0.75 * (i.to_double() * 0.05 - 10.0) + 1.5 - 3.0 * (p.y + p.z)
+      let y = half * (1.0 - 2.0 * (p.x + p.z))
+      let z = 2.75 - 1.5 * (p.x + p.y)
+      out.write_string("\{i.to_int64()*50000000L},\{id},\{x},\{y},\{z}\n")
+    }
+  }
+  out.to_string()
+}
+
 // Five consecutive 80-frame windows at 20 Hz. The disturbance lasts [5,7).
 
 ///|
