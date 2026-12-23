@@ -52,3 +52,5 @@ jobs:
           python validation/evo_perf.py out/evo-smoke 1 1000
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python validation/evo_report.py out/evo-smoke 1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python validation/pose_suite.py --smoke _build/native/release/build/bench/bench.exe out/evo-smoke/1000

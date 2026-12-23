@@ -1,6 +1,10 @@
 ///|
 fn bench() -> Unit raise {
   let args = @env.args()
+  if args is [_, "--accuracy", folder] {
+    accuracy(folder)
+    return
+  }
   if args is [_, "--paired", folder] {
     paired(folder)
     return
