@@ -1,0 +1,20 @@
+// Build a portable HTML file with no network or runtime dependencies.
+const fs = require('node:fs')
+const path = require('node:path')
+const read = file => fs.readFileSync(file,'utf8')
+const shared = read('cmd/view.mbt')
+function fragment(name){
+  const chunk=shared.split('fn studio_'+name+'()')[1].split('///|')[0]
+  const lines=chunk.split(/\r?\n/).filter(l=>l.includes('#|'))
+  if(!lines.length)throw Error('Missing '+name)
+  return lines.map(l=>l.slice(l.indexOf('#|')+2)).join('\n')
+}
+const wasm=fs.readFileSync('_build/wasm-gc/release/build/browser/browser.wasm')
+const worker=read('browser/engine.js')+'\n'+read('browser/worker.js').replace('__WASM__',wasm.toString('base64'))
+const html=read('browser/index.html')
+  .replace('__THEME__',()=>fragment('theme')).replace('__BRAND__',()=>fragment('brand'))
+  .replace('__WORKER__',()=>worker).replace('__APP__',()=>read('browser/app.js'))
+const dest=process.argv[2]||'out/MoonEvo-Studio.html'
+fs.mkdirSync(path.dirname(dest),{recursive:true})
+fs.writeFileSync(dest,html)
+console.log('Built',dest,Buffer.byteLength(html),'bytes')

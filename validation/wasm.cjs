@@ -21,6 +21,9 @@ async function main(){
     const result = await evaluate(wasm,request)
     assert.equal(result.error,undefined)
     const base = out+'/'+demo+'/'
+    assert.equal(result.time.length,result.summary.frames)
+    for(const id of result.ids)assert.equal(result.tracks[id].length,result.time.length)
+    if(demo==='tetra')assert.equal(result.tracks['4'][345][1],null)
     const rows = read(base+'samples.csv').trimEnd().split(/\r?\n/)
     const actual = result.csv.trimEnd().split('\n')
     assert.equal(actual.length,rows.length)
@@ -38,6 +41,7 @@ async function main(){
   const reference='t_ns,robot_id,x,y,z\n1700000000000000001,机🚁,0,0,0\n1700000000000000002,机🚁,1,0,0'
   const estimate=reference.replace('000000002,','000000003,').replace(',1,0,0',',2,0,0')
   const r=await evaluate(wasm,{reference,estimate,interpolate_ns:'2'})
+  assert.deepEqual(r.tracks['机🚁'][1],[[1,0,0],[1,0,0]])
   assert.equal(r.summary.metrics['raw:机🚁'].rmse,0)
   assert.equal(r.summary.evaluation_last_ns,'1700000000000000002')
   const tum='0.000000001 1 2 3 0 0 0 1\n0.000000002 2 3 4 0 0 0 1'

@@ -138,6 +138,14 @@ fn run(text : String) -> Json raise {
   } else {
     Some(@e.ns(get("interpolate_ns")))
   }
+  let times : Array[String] = []
+  let tracks : Map[String, Array[Json]] = Map([])
+  let point = fn(p : @e.V?) {
+    match p {
+      Some(u) => @json.to_json([u.x, u.y, u.z])
+      None => @json.null
+    }
+  }
   let csv = StringBuilder()
   let report = @e.evaluate(
     cfg,
@@ -146,8 +154,18 @@ fn run(text : String) -> Json raise {
     @e.trace("", ""),
     fn(row) { csv.write_string(row) },
     interpolate_ns?=bound,
+    on_pose=fn(t, id, r, x) {
+      if id == cfg.anchor {
+        times.push(t.to_string())
+      }
+      tracks
+      .get_or_init(id, fn() { [] })
+      .push(@json.to_json([point(r), point(x)]))
+    },
   )
   {
+    "time": @json.to_json(times),
+    "tracks": @json.to_json(tracks),
     "summary": report.summary,
     "csv": csv.to_string(),
     "ids": @json.to_json(ids),

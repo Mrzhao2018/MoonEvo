@@ -15,6 +15,12 @@ jobs:
       - run: moon test . --target wasm-gc
       - run: moon build browser --target wasm-gc --release
       - run: node validation/wasm.cjs out/ci
+      - run: node browser/build.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoonEvo-Studio
+          path: out/MoonEvo-Studio.html
+          if-no-files-found: error
   reference:
     runs-on: windows-latest
     steps:

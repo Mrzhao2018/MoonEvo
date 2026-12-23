@@ -245,6 +245,7 @@ pub fn evaluate(
   tr : Trace,
   emit : (String) -> Unit,
   interpolate_ns? : Int64,
+  on_pose? : (Int64, String, V?, V?) -> Unit,
 ) -> Report raise {
   let ids = reference.keys().to_array()
   ids.sort()
@@ -438,6 +439,9 @@ pub fn evaluate(
     }
     for id in ids {
       let valid = complete(f, [id], span)
+      if on_pose is Some(visit) {
+        visit(t, id, f.y.get(id).map(p => p.p), f.x.get(id).map(p => p.p))
+      }
       let lines = refs(f, id)
       let delta = if valid { Some(f.x[id].p.sub(f.y[id].p)) } else { None }
       let why = "missing_or_span"
@@ -680,7 +684,7 @@ pub fn evaluate(
   ]
   let summary : Json = {
     "schema_version": 1,
-    "version": "0.4.0",
+    "version": "0.5.0",
     "config": @json.to_json(cfg),
     "units": "m, ns, deg; shape diagnostics dimensionless",
     "frames": evals.length(),

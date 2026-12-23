@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>MoonEvo Studio · 本地轨迹分析</title><link rel="icon" href="data:,">
+<style>
+__THEME__
+main{max-width:1540px}h1{font-size:18px;margin:0}header .tag{color:var(--teal)}
+.wrap{flex-wrap:wrap}.layout{display:grid;grid-template-columns:295px minmax(0,1fr);gap:16px}
+aside{padding:19px;align-self:start}.drop{display:grid;text-align:center;padding:17px 8px;border:1px dashed #46637e;border-radius:10px;background:#0b1524;margin:12px 0;cursor:pointer;overflow-wrap:anywhere}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop:hover,.drop.over,.drop:focus-within{border-color:var(--teal);background:#10343d}
+.drop strong{color:var(--blue);margin-bottom:4px}.drop b{font-size:19px;margin-right:6px}
+.field{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:11px 0;font-size:13px}
+.field input,.field select{width:135px;padding:6px;background:#0d1929;border:1px solid #36506c;border-radius:6px}
+#start{width:100%;padding:10px;color:#06211e;background:var(--teal);font-weight:bold;font-size:15px;margin:12px 0}
+summary{font-size:13px;color:var(--blue);cursor:pointer}code{overflow-wrap:anywhere;color:#c9e3ff}
+p{margin:8px 0}hr{border:0;border-top:1px solid var(--border);margin:16px 0}
+#status{margin:0 0 14px;padding:9px 14px;color:#bfdaee;background:#112436;border-radius:9px;overflow-wrap:anywhere}
+#status.error{background:#381c2a;color:#ffbdc5}
+#results{min-width:0}#results[aria-busy=true]{opacity:.5}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{padding:11px 15px;min-width:0}.stat b{font:600 23px var(--mono);display:block;color:var(--teal);margin-top:4px;overflow-wrap:anywhere}
+#scene{margin:12px 0;background:radial-gradient(ellipse at 50% 35%,#163452,#0c1728 73%);overflow:hidden}
+.pad{padding:12px 16px}canvas{display:block;width:100%}#map{height:clamp(235px,34vh,420px);cursor:grab;touch-action:none}
+#curve{height:120px;cursor:crosshair}#slider{flex:1;min-width:100px}#time{font:14px var(--mono)}
+#legend{display:flex;gap:15px;font-size:12px;color:var(--dim)}
+#controls{background:#0b1524;padding:12px 16px}.picker{max-width:45%}
+#series{max-width:66%}#current{color:var(--teal);font:600 19px var(--mono)}
+#source{overflow-wrap:anywhere}#table{overflow:auto;max-height:350px}table{width:100%;text-align:right;white-space:nowrap;border-collapse:collapse}
+td,th{padding:8px 16px;border-bottom:1px solid #23344a}td{font:14px var(--mono)}th{background:#1a2b43;position:sticky;top:0}
+td:first-child,th:first-child{text-align:left}#table button{padding:2px 8px}select{max-width:100%}
+footer{padding:14px;color:var(--dim);font-size:12px;justify-content:space-between}
+@media(max-width:1000px){.layout{grid-template-columns:250px minmax(0,1fr)}#stats{grid-template-columns:repeat(2,1fr)}aside{padding:12px}.stat b{font-size:20px}}
+@media(max-width:790px){.layout{grid-template-columns:minmax(0,1fr)}.brand{font-size:17px}.logo{width:29px}header{height:55px}.title{display:none}.drop{padding:10px}#legend{gap:7px}.pad{padding:10px}.stat{padding:8px}#series{max-width:100%}#time{font-size:12px}.field input,.field select{width:55%}}
+</style></head>
+<body><main><header>__BRAND__<span class="title">轨迹工作台</span></div><span class="tag">离线 · WasmGC</span></header>
+<div role="status" id="status">正在加载 MoonBit 计算模块…</div>
+<div class="layout">
+<aside class="card">
+<div class="row between"><h1>本地分析</h1><button id="clear">清空</button></div>
+<p class="muted">数据只在当前页面处理，无需上传。</p>
+<label class="drop"><strong><b>＋</b>参考轨迹</strong><small>点击选择或拖入文件</small><input id="reference" aria-label="参考轨迹" type="file" accept=".csv,.txt,.tum"></label>
+<label class="drop"><strong><b>＋</b>估计轨迹</strong><small>点击选择或拖入文件</small><input id="estimate" aria-label="估计轨迹" type="file" accept=".csv,.txt,.tum"></label>
+<label class="field">输入格式<select id="format"><option value="csv">多机 CSV</option><option value="tum">单机 TUM</option></select></label>
+<details><summary>时间关联与配置</summary>
+<label class="field">估计偏移 ns<input id="offset_ns" value="0"></label>
+<label class="field">近邻容差 ns<input id="tolerance_ns" value="0"></label>
+<label class="field">插值上限 ns<input id="interpolate_ns" placeholder="留空关闭"></label>
+<small>开启插值后替代近邻匹配，不外推。配置文件优先于格式、偏移与容差。</small>
+<label class="drop"><strong>配置 JSON（可选）</strong><small>每侧一个文件，忽略路径</small><input id="config" type="file" aria-label="配置 JSON" accept=".json"></label>
+</details>
+<button id="start">开始分析 →</button>
+<details><summary>文件格式与限制</summary>
+<p class="muted">CSV 首行<br><code>t_ns,robot_id,x,y,z</code><br>可追加 <code>,qx,qy,qz,qw</code>。时间为整数纳秒，位置单位为米。每机时间严格递增。</p>
+<p class="muted">TUM 每行以空格分隔，时间单位为秒<br><code>time x y z qx qy qz qw</code></p>
+<p class="muted">每侧一个 UTF-8 文件，每个 ≤ 16 MiB。默认按 ID 排序取第一台为时间轴，偏移、容差均为 0。使用同一坐标系和时钟。大规模实验请使用 CLI。</p></details>
+<hr><h3>内置实验</h3><p class="muted">点击示例，直接在本机计算。</p>
+<div class="row wrap"><button data-demo="pair">双机间距</button><button data-demo="direction">等距转向</button><button data-demo="tetra">十机编队</button></div>
+<hr><h3>导出本次结果</h3><p class="muted">包含轨迹标识与数据来源，请妥善保管。</p>
+<div class="row wrap"><button id="json" disabled>↓ 报告 JSON</button><button id="csv" disabled>↓ 明细 CSV</button></div>
+</aside>
+<div id="results" hidden>
+<div id="stats"></div>
+<div class="card" id="scene">
+<div class="row between wrap pad"><div class="row"><h2>空间轨迹</h2><select id="robot" aria-label="机器人" class="picker"></select></div>
+<div class="row"><button id="orbit">3D</button><button id="flat">俯视 XY</button><button id="reset">复位</button></div></div>
+<canvas id="map" aria-label="空间轨迹，拖动旋转，滚轮缩放"></canvas>
+<div class="row between wrap pad"><div id="legend"><span style="color:var(--gold)">┅ 参考</span><span style="color:var(--teal)">━ 原始估计</span><span>拖动旋转 · 滚轮缩放</span></div><small id="scale"></small></div>
+<div class="row between wrap pad"><select id="series" aria-label="误差序列"></select><output id="current"></output><button id="peak">定位峰值</button></div>
+<canvas id="curve" aria-label="误差曲线，点击定位"></canvas>
+<div id="controls"><div class="row wrap"><button id="play">▶ 播放</button><input type="range" min="0" value="0" id="slider" aria-label="时间轴"><output id="time"></output></div><small id="source"></small></div>
+</div>
+<article class="card"><div class="row between wrap pad"><h2>误差统计</h2><select id="group" aria-label="指标分类"></select></div>
+<div id="table"><table><thead><tr><th>序列</th><th>有效 / 总数</th><th>RMSE</th><th>P95</th><th>最大值</th></tr></thead><tbody></tbody></table></div></article>
+</div></div><footer class="wrap"><span>MoonEvo Studio · v0.5</span><span>长度 m · 旋转 ° · 时间 s</span></footer></main>
+<script type="text/plain" id="worker">__WORKER__</script>
+<script>__APP__</script></body></html>
