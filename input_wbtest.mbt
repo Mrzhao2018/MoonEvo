@@ -1,0 +1,47 @@
+///|
+test "TUM decimal seconds preserve the entire signed nanosecond range" {
+  assert_eq(seconds("-9223372036.854775808"), @int64.MIN_VALUE)
+  assert_eq(seconds("+9223372036.854775807"), @int64.MAX_VALUE)
+  assert_eq(seconds("000000000000000000000000001.02"), 1020000000L)
+  assert_eq(seconds("-0.000000001"), -1L)
+  assert_eq(seconds("1700000000.123456789"), 1700000000123456789L)
+  for
+    s in [
+      "", "+", "-", ".1", "+-1", "--1", "1.2.3", "1.2e1", "1.0000000000", "9223372036.854775808",
+      "-9223372036.854775809", "9223372037", "99999999999999999999999999999",
+    ] {
+    assert_true((Some(seconds(s[:])) catch { _ => None }) is None)
+  }
+}
+
+///|
+test "reuse field slots without carrying data across IDs or short rows" {
+  let header = "t_ns,robot_id,x,y,z\r\n"
+  let data = parse(
+    header +
+    "1,机🚁,1,2,3\r\n2,机🚁,4,5,6\r\n2,B,7,8,9\r\n3,机🚁,0,0,0\r\n",
+    "csv",
+    offset=2L,
+  )
+  assert_eq(data["机🚁"].length(), 3)
+  assert_eq(data["机🚁"][2].t, 5L)
+  assert_eq(data["B"][0].line, 4)
+  assert_eq(data["B"][0].p.y, 8.0)
+  for
+    row in [
+      "2,B,0,1", "2,B,0,1,", "2,B,0,,2", "2,B,0,1,2,", "2,,0,0,0", "2,\"B\",0,0,0",
+      "2,team,0,0,0", "1,A,0,0,0",
+    ] {
+    assert_true(
+      (Some(parse(header + "1,A,1,2,3\n" + row, "bad")) catch { _ => None })
+      is None,
+    )
+  }
+  let tum = "# comment\r\n \t1.02 \t 1\t2  3 0 0 0 1 \r\n"
+  assert_eq(parse(tum, "tum", tum_id="A")["A"][0].p.z, 3.0)
+  for row in ["2 0 0 0 0 0 0", "2 0 0 0 0 0 0 1 3"] {
+    assert_true(
+      (Some(parse(tum + row, "bad", tum_id="A")) catch { _ => None }) is None,
+    )
+  }
+}

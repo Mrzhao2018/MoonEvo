@@ -19,22 +19,92 @@ pub fn shift(t : Int64, d : Int64) -> Int64 raise {
 
 ///|
 pub fn seconds(s : StringView) -> Int64 raise {
-  let parts = s.split(".").to_array()
-  if parts.length() > 2 || parts[0].is_empty() {
+  // Parse decimal seconds directly. An unsigned magnitude accommodates
+  // the extra negative tick at Int64.MIN_VALUE without a float conversion.
+  let n = s.length()
+  let negative = n > 0 && s[0] == 45
+  let mut i = if negative || (n > 0 && s[0] == 43) { 1 } else { 0 }
+  let first = i
+  let mut whole = 0UL
+  while i < n && s[i] != 46 {
+    let digit = s[i].to_int() - 48
+    if digit < 0 || digit > 9 {
+      fail("bad seconds")
+    }
+    if whole > 922337203UL {
+      fail("timestamp overflow")
+    }
+    whole = whole * 10UL + digit.to_uint64()
+    i += 1
+  }
+  if i == first {
     fail("bad timestamp")
   }
-  let whole = parts[0].trim_start(chars="+-")
-  if whole.is_empty() || whole.iter().any(c => c < '0' || c > '9') {
-    fail("bad seconds")
+  if whole > 9223372036UL {
+    fail("timestamp overflow")
   }
-  let frac = if parts.length() == 2 { parts[1] } else { "" }
-  if frac.length() > 9 || frac.iter().any(c => c < '0' || c > '9') {
+  if i < n {
+    i += 1
+  }
+  let places = n - i
+  if places > 9 {
     fail("bad ns precision")
   }
-  let digits = parts[0].to_owned() +
-    frac.to_owned() +
-    "000000000"[:9 - frac.length()].to_owned()
-  @string.parse_int64(digits, radix=10)
+  let mut frac = 0UL
+  for j in i..<n {
+    let digit = s[j].to_int() - 48
+    if digit < 0 || digit > 9 {
+      fail("bad ns precision")
+    }
+    frac = frac * 10UL + digit.to_uint64()
+  }
+  for _ in places..<9 {
+    frac *= 10UL
+  }
+  let value = whole * 1000000000UL + frac
+  let max = if negative { 9223372036854775808UL } else { 9223372036854775807UL }
+  if value > max {
+    fail("timestamp overflow")
+  }
+  if value == 9223372036854775808UL {
+    @int64.MIN_VALUE
+  } else if negative {
+    -value.reinterpret_as_int64()
+  } else {
+    value.reinterpret_as_int64()
+  }
+}
+
+///|
+/// Keep borrowed slices in a reusable row. Only TUM collapses separators.
+fn split_row(
+  s : StringView,
+  tum : Bool,
+  fields : Array[StringView],
+  count : Int32,
+) -> Unit raise {
+  let mut first = 0
+  let mut k = 0
+  for i in 0..<s.length() {
+    let c = s[i]
+    if c == 34 {
+      fail("invalid fields")
+    }
+    if (if tum { c == 32 || c == 9 } else { c == 44 }) {
+      if !tum || first < i {
+        if k >= count {
+          fail("invalid fields")
+        }
+        fields[k] = s[first:i]
+        k += 1
+      }
+      first = i + 1
+    }
+  }
+  if k != count - 1 || first == s.length() {
+    fail("invalid fields")
+  }
+  fields[k] = s[first:]
 }
 
 ///|
@@ -87,6 +157,9 @@ pub fn parse(
   let result : Map[String, Array[Pose]] = Map([])
   let tum = tum_id != ""
   let mut cols = if tum { 8 } else { 0 }
+  let fields : Array[StringView] = Array::make(9, "")
+  let mut last_id = ""
+  let mut stream : Array[Pose] = []
   let mut line = 0
   for raw in document_text(text).split("\n") {
     line += 1
@@ -103,18 +176,7 @@ pub fn parse(
       continue
     }
     try {
-      let fields = if tum {
-        s
-        .replace_all(old="\t", new=" ")
-        .split(" ")
-        .filter(x => !x.is_empty())
-        .to_array()
-      } else {
-        s.split(",").to_array()
-      }
-      if fields.length() != cols || s.contains("\"") {
-        fail("invalid fields")
-      }
+      split_row(s, tum, fields, cols)
       let t = shift(
         if tum {
           seconds(fields[0])
@@ -123,12 +185,16 @@ pub fn parse(
         },
         offset,
       )
-      let id = if tum { tum_id } else { fields[1].to_owned() }
-      if ["team", "leaders", "followers"].contains(id) ||
-        id == "" ||
-        id.iter().any(c => c < ' ') ||
-        id.contains_any(chars=",\r\n\"|:") {
-        fail("invalid id")
+      if last_id == "" || (!tum && fields[1] != last_id[:]) {
+        let id = if tum { tum_id } else { fields[1].to_owned() }
+        if ["team", "leaders", "followers"].contains(id) ||
+          id == "" ||
+          id.iter().any(c => c < ' ') ||
+          id.contains_any(chars=",\r\n\"|:") {
+          fail("invalid id")
+        }
+        stream = result.get_or_init(id, fn() { [] })
+        last_id = id
       }
       let i = if tum { 1 } else { 2 }
       let p = v(number(fields[i]), number(fields[i + 1]), number(fields[i + 2]))
@@ -138,7 +204,6 @@ pub fn parse(
         let (q, b) = quaternion(fields, i + 3)
         (Some(q), b)
       }
-      let stream = result.get_or_init(id, fn() { [] })
       if !stream.is_empty() && stream[stream.length() - 1].t >= t {
         fail("non-increasing time")
       }
