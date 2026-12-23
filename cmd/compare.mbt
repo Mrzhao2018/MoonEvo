@@ -18,10 +18,18 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
       Some((_, n)) => n.to_owned()
       None => path
     }
+    let summary = read(path + "/summary.json")
     inputs.push(
       (
         label,
-        @json.parse(read(path + "/summary.json")),
+        @json.parse(
+          if summary.has_prefix("\u{FEFF}") {
+            summary[1:].to_owned()
+          } else {
+            summary
+          },
+          reject_duplicate_keys=true,
+        ),
         read(path + "/samples.csv"),
       ),
     )

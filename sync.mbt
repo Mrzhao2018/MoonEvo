@@ -245,7 +245,7 @@ pub(all) struct Config {
 
 ///|
 pub fn decode(text : String) -> Config raise {
-  let j = @json.parse(text, reject_duplicate_keys=true)
+  let j = @json.parse(document_text(text), reject_duplicate_keys=true)
   let c : Config = @json.from_json(j)
   validate_config(c)
   c

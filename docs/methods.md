@@ -20,6 +20,9 @@ fn pair_rmse() -> Double raise {
 
 ## 配置
 
+CSV、TUM 和配置 JSON 可带一个开头的 UTF-8 BOM。行号按原文件计数，文件内部的标记不会被剥除。
+
+
 以 [pair.json](../examples/pair.json) 为完整范本，保留所有字段。十机模板可从 `demo tetra` 生成的 config.json 获取。
 
 | 字段 | 规则 |

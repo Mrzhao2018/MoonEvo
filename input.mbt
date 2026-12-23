@@ -68,6 +68,16 @@ fn quaternion(a : Array[StringView], i : Int32) -> (Array[V], Bool) raise {
 }
 
 ///|
+/// Match the browser UTF-8 decoder. Strip one leading BOM, never a data row.
+fn document_text(text : String) -> String {
+  if text.has_prefix("\u{FEFF}") {
+    text[1:].to_owned()
+  } else {
+    text
+  }
+}
+
+///|
 pub fn parse(
   text : String,
   source : String,
@@ -78,7 +88,7 @@ pub fn parse(
   let tum = tum_id != ""
   let mut cols = if tum { 8 } else { 0 }
   let mut line = 0
-  for raw in text.split("\n") {
+  for raw in document_text(text).split("\n") {
     line += 1
     let s = raw.trim()
     if s.is_empty() || (tum && s.has_prefix("#")) {

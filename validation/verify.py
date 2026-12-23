@@ -169,6 +169,33 @@ with tempfile.TemporaryDirectory() as work:
     compare("studio spacing", np.subtract(replay["measured"], replay["target"]), data["distance:A|B"])
     compare("studio shared", replay["rmse"]["shared"], .1)
     compare("studio individual", replay["individualA"], replay["refA"])
+    # Map-coordinate fits on oblique planes and in 3D, with BOM-prefixed input.
+    projected = tmp / "projected"
+    projected.mkdir()
+    rng_map = np.random.default_rng(912)
+    cfg_map = dict(s["config"], alignment="shared")
+    job_map = projected / "pair.json"
+    job_map.write_text(json.dumps(cfg_map), encoding="utf-8-sig")
+    for rank in (2, 3):
+        x = rng_map.normal(size=(100, 3))
+        if rank == 2:
+            x[:, 2] = 0
+        x = Rotation.random(random_state=rng_map).apply(x)
+        rotation = Rotation.random(random_state=rng_map)
+        y = rotation.apply(x) + [500000., 4000000.2, 20.]
+        x += [500000., 4000000.1, 10.]
+        for name, points in (("reference", y), ("estimate", x)):
+            with (projected / (name + ".csv")).open("w", encoding="utf-8-sig", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow("t_ns,robot_id,x,y,z".split(","))
+                writer.writerows((i, "A", *point) for i, point in enumerate(points))
+        out_map = projected / str(rank)
+        run("eval", "--config", job_map, "--out", out_map)
+        summary, values = load(out_map)
+        fit = summary["alignment"]["transforms"]["shared"]
+        assert fit["rank"] == rank
+        compare("map rotation", [[v[k] for k in "xyz"] for v in fit["r"]], rotation.as_matrix())
+        compare("map residual", values["shared:A"], 0.)
     random_tum(tmp, s["config"])
     run("demo", "tetra", "--out", tmp / "tetra")
     formation(tmp / "tetra")

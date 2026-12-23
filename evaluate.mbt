@@ -11,7 +11,7 @@ pub(all) struct Trace {
 pub fn trace(lines : String, checks : String) -> Trace raise {
   let out : Trace = { lines: Map([]), fallback: Map([]), }
   for i, text in [lines, checks] {
-    for row in text.split("\n") {
+    for row in document_text(text).split("\n") {
       let a = row.trim().split(",").to_array()
       if row.trim().is_empty() || a[0] == "t_ns" || a[0] == "jsonl_line" {
         continue

@@ -31,7 +31,7 @@ fn load_run(label : String, summary : Json, csv : String) -> Run raise {
   let ticks : Map[String, Array[Int64]] = Map([])
   let rejected : Map[String, Map[String, Int32]] = Map([])
   let mut header = true
-  for row in csv.split("\n") {
+  for row in document_text(csv).split("\n") {
     if row.trim().is_empty() {
       continue
     }

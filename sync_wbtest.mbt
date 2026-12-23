@@ -51,3 +51,17 @@ test "finite extreme statistics and stable vector length" {
     assert_true((v(3 * n, 4 * n, 0).norm() / n - 5).abs() < 1.0e-12)
   }
 }
+
+///|
+test "a UTF-8 BOM at the start of a document preserves source lines" {
+  let bom = "\u{FEFF}"
+  let csv = "t_ns,robot_id,x,y,z\r\n1,A,2,0,0\r\n"
+  assert_eq(parse(bom + csv, "csv")["A"][0].line, 2)
+  let tum = "# stamp pose\r\n-0.000000001 1 2 3 0 0 0 1"
+  let p = parse(bom + tum, "tum", tum_id="A")["A"][0]
+  assert_eq(p.t, -1L)
+  assert_eq(p.line, 2)
+  let cfg = decode(bom + @json.to_json(example("pair")).stringify())
+  assert_eq(cfg.anchor, "A")
+  assert_true((Some(parse(bom + bom + csv, "bad")) catch { _ => None }) is None)
+}
