@@ -13,6 +13,20 @@ function compare(a,b,label) {
   } else assert.equal(a,b,label)
 }
 async function main(){
+  // The Studio flight eases into the same five checkpoints as the step fixture.
+  const flight=await evaluate(wasm,{demo:'flight'})
+  assert.equal(flight.error,undefined)
+  const altitude=(id,i)=>flight.tracks[id][i][1]?.[2]
+  assert.equal(altitude('9',100),.92)
+  assert.equal(altitude('8',240),.3)
+  assert.equal(altitude('4',340),undefined)
+  assert.ok(Math.abs(altitude('8',230)-.86)<1e-10)
+  for(const id of flight.ids){
+    for(let i=1;i<flight.time.length;i++){
+      const a=altitude(id,i-1),b=altitude(id,i)
+      if(a!=null&&b!=null)assert.ok(Math.abs(a-b)<.105,'unexpected jump at '+id+' '+i)
+    }
+  }
   for (const demo of ['pair','direction','tetra','custom']) {
     const request = demo === 'custom' ? {
       config:read('examples/pair.json'),reference:read('examples/reference.csv'),

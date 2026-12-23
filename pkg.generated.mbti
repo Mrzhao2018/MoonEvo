@@ -60,7 +60,7 @@ pub fn shift(Int64, Int64) -> Int64 raise
 
 pub fn stats(Array[Double], Int32, reason? : String) -> Stats
 
-pub fn tetra(Bool, count? : Int32) -> String
+pub fn tetra(Bool, count? : Int32, smooth? : Bool) -> String
 
 pub fn trace(String, String) -> Trace raise
 

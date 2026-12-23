@@ -64,7 +64,23 @@ pub fn example(name : String) -> Config {
 // Five consecutive 80-frame windows at 20 Hz. The disturbance lasts [5,7).
 
 ///|
-pub fn tetra(estimated : Bool, count~ : Int32 = 400) -> String {
+fn ease(i : Int32, start : Int32, end : Int32) -> Double {
+  if i <= start {
+    return 0.0
+  }
+  if i >= end {
+    return 1.0
+  }
+  let u = (i - start).to_double() / (end - start).to_double()
+  u * u * u * (10.0 + u * (6.0 * u - 15.0))
+}
+
+///|
+pub fn tetra(
+  estimated : Bool,
+  count~ : Int32 = 400,
+  smooth~ : Bool = false,
+) -> String {
   let out = StringBuilder()
   out.write_string("t_ns,robot_id,x,y,z\n")
   let q = example("tetra").template
@@ -80,7 +96,21 @@ pub fn tetra(estimated : Bool, count~ : Int32 = 400) -> String {
         0.15 * point.y * @math.cos(t)
       let y = point.y * (1.0 + 0.1 * @math.cos(t))
       let z = point.z + 0.3
-      let h = if estimated && i >= 240 && i < 320 {
+      let h = if estimated && smooth {
+        // Ease the synthetic motion itself so samples, charts and replay agree.
+        let single = if id == "9" {
+          ease(i, 88, 100) - ease(i, 128, 140)
+        } else {
+          0.0
+        }
+        let lift = ease(i, 148, 160) - ease(i, 220, 240)
+        let flat = ease(i, 220, 240) - ease(i, 300, 320)
+        if flat == 1.0 {
+          0.3
+        } else {
+          z + 0.12 * (single + lift) - point.z * flat
+        }
+      } else if estimated && i >= 240 && i < 320 {
         0.3
       } else if estimated &&
         ((i >= 100 && i < 140 && id == "9") || (i >= 160 && i < 240)) {

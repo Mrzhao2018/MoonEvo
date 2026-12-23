@@ -61,6 +61,7 @@ fn run(text : String) -> Json raise {
   let input = fn(key : String, estimated : Bool) {
     match demo {
       "ideal" => @e.tetra(false)
+      "flight" => @e.tetra(estimated, smooth=true)
       "tetra" => @e.tetra(estimated)
       "direction" => @e.direction(estimated)
       "pair" => @e.pair(estimated)
@@ -73,7 +74,7 @@ fn run(text : String) -> Json raise {
   let custom = get("config")
   let mut cfg = if custom == "" {
     @e.example(
-      if demo == "tetra" || demo == "ideal" {
+      if demo == "flight" || demo == "tetra" || demo == "ideal" {
         "tetra"
       } else {
         "pair"

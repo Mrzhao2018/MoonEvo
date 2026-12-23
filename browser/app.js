@@ -3,6 +3,7 @@ const el=id=>document.getElementById(id),set=(id,v)=>el(id).textContent=v
 const mint='#48e5cb',gold='#ffbf70',dim='#9cb6d3',statusBar=el('status')
 const workerUrl=URL.createObjectURL(new Blob([el('worker').textContent],{type:'text/javascript'}))
 const files=new Map(),demos={pair:'双机间距',direction:'等距转向',tetra:'十机编队'}
+let blend=0
 let worker,version=0,data,frame=0,seconds=[],playing=0,series=[],peak=-1,paths=[]
 const robot=el('robot'),metric=el('series'),slider=el('slider'),group=el('group')
 const labels={raw:'原始位置',individual:'逐机配准',shared:'共享配准',rpe:'相对位移',distance_abs:'间距绝对误差',relative_position_m:'机间位置',relative_rotation_deg:'机间旋转',holdout:'仿射留出'}
@@ -12,6 +13,9 @@ const fmt=(v,d=3)=>v==null?'—':v.toFixed(d)
 function status(text,error=false){statusBar.textContent=text;statusBar.classList.toggle('error',error)}
 function stop(){
   cancelAnimationFrame(playing);playing=0;set('play','▶ 播放')
+  const snap=blend>0
+  blend=0
+  if(snap&&panel==='formation'&&data)scene()
 }
 function cancel(){
   cancelComparison();version++;worker?.terminate();stop()
@@ -55,7 +59,7 @@ el('clear').onclick=()=>{
 }
 async function run(demo=''){
   cancel()
-  const id=version,request={demo},name=demo?'合成示例 · '+demos[demo]:'本地文件'
+  const id=version,request={demo:demo==='tetra'?'flight':demo},name=demo?'合成示例 · '+demos[demo]:'本地文件'
   function fail(message){
     if(id!==version)return
     cancel();status('分析失败 · '+message,true)
@@ -281,8 +285,13 @@ el('play').onclick=()=>{
   const start=performance.now()-1000*seconds[frame]/Number(el('rate').value)
   function tick(now){
     const last=frame
-    while(frame+1<seconds.length&&seconds[frame+1]<=(now-start)*Number(el('rate').value)/1000)frame++
+    const time=(now-start)*Number(el('rate').value)/1000
+    while(frame+1<seconds.length&&seconds[frame+1]<=time)frame++
+    const span=seconds[frame+1]-seconds[frame]
+    // Only interpolate the display between adjacent high-rate observations.
+    blend=panel==='formation'&&span>0&&span<=.100000001?Math.max(0,(time-seconds[frame])/span):0
     if(frame!==last)draw()
+    else if(blend)formationScene()
     if(frame===seconds.length-1)stop();else playing=requestAnimationFrame(tick)
   }
   set('play','暂停');playing=requestAnimationFrame(tick)

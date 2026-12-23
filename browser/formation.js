@@ -113,7 +113,12 @@ function insight(){
     if(demoName==='tetra'){
       const index=chapters.findLastIndex(([i])=>frame>=i)
       ;[,,ink,title,desc]=chapters[index]
-      if(frame>=140&&frame<160){title='9 号机回到目标位置';desc='偏离持续 2 秒，跟踪误差和留出残差都已恢复。';ink=mint}
+      if(frame>=88&&frame<100){title='9 号机正在升高';desc='只有 9 号机开始偏离，留出残差随之增大。';ink=coral}
+      if(frame>=128&&frame<140){title='9 号机正在回落';desc='跟踪误差和留出残差同时减小。'}
+      if(frame>=140&&frame<148){title='9 号机回到目标位置';desc='跟踪误差和留出残差都已恢复。';ink=mint}
+      if(frame>=148&&frame<160){title='全队同步上移';desc='各机一起升高，间距保持不变。';ink=sky}
+      if(frame>=220&&frame<240){title='队形正在压平';desc='四架领机逐渐靠近同一平面。观察体积比如何减小。';ink=gold}
+      if(frame>=300&&frame<320){title='队形正在展开';desc='8 号领机重新升起，跟随机随之恢复高度。';ink=mint}
       if(frame>=320&&frame<340){title='立体队形恢复';desc='领机重新撑起四面体，实测体积比回到目标值。';ink=mint}
       if(frame>=360){title='领机数据恢复';desc='4 号机重新出现，四面体结构恢复，队形评估继续。';ink=mint}
       caption='事件 0'+(index+1)+' / 05'
@@ -193,10 +198,14 @@ function cameraFit(w,h){
 el('tags').onchange=scene
 function formationScene(){
   const [g,w,h]=canvas('map')
-  const get=(id,k)=>data.tracks[id][frame][k]
+  function between(p,q){
+    if(!blend||!p||!q)return p
+    return p.map((v,j)=>v+(q[j]-v)*blend)
+  }
+  const get=(id,k)=>between(data.tracks[id][frame][k],data.tracks[id][frame+1]?.[k])
   hits=[]
   if(!camera.envelope.length){set('scale','无可用位置');return}
-  const center=camera.centers[frame]
+  const center=between(camera.centers[frame],camera.centers[frame+1])
   function rotate(p){
     const [x,y,z]=p.map((a,j)=>a-center[j])
     const u=x*Math.cos(yaw)-y*Math.sin(yaw),v=x*Math.sin(yaw)+y*Math.cos(yaw)
