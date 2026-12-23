@@ -10,6 +10,7 @@ pub fn compare_tracks(
   interpolate_ns? : Int64,
   fit_ns~ : Array[String] = [],
   eval_ns~ : Array[String] = [],
+  on_position? : (Int32, V?) -> Unit,
 ) -> Json raise {
   guard !reference.is_empty() &&
     estimates.length() >= 2 &&
@@ -95,6 +96,12 @@ pub fn compare_tracks(
     }
     let mut streak = 0
     for k, i in evaluation {
+      if on_position is Some(visit) {
+        visit(
+          j,
+          col[i].map(p => if tf is Some(t) { t.apply(p.p) } else { p.p }),
+        )
+      }
       guard col[i] is Some(x) else {
         streak = 0
         continue

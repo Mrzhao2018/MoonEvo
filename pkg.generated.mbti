@@ -18,7 +18,7 @@ pub fn closest_pair(Map[String, V]) -> Nearest?
 
 pub fn compare_reports(Array[(String, @json.Json, String)]) -> @json.Json raise
 
-pub fn compare_tracks(Array[Pose], Array[(String, Array[Pose])], alignment? : String, step? : Int32, tolerance_ns? : Int64, interpolate_ns? : Int64, fit_ns? : Array[String], eval_ns? : Array[String]) -> @json.Json raise
+pub fn compare_tracks(Array[Pose], Array[(String, Array[Pose])], alignment? : String, step? : Int32, tolerance_ns? : Int64, interpolate_ns? : Int64, fit_ns? : Array[String], eval_ns? : Array[String], on_position? : (Int32, V?) -> Unit) -> @json.Json raise
 
 pub fn comparison_table(@json.Json) -> String raise
 

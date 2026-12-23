@@ -13,6 +13,20 @@ function compare(a,b,label) {
   } else assert.equal(a,b,label)
 }
 async function main(){
+  {
+  const tum=name=>read('examples/tracks/'+name+'.tum')
+  const request={format:'tum',estimate_format:'tum',reference:tum('truth'),alignment:'sim3',
+    algorithms:['full','partial'].map(label=>({label,text:tum(label)}))}
+  const tracks=await evaluate(wasm,request)
+  assert.equal(tracks.error,undefined)
+  assert.equal(tracks.positions[1][3],null)
+  assert.equal(tracks.race.fit_times_ns.length,6)
+  assert.deepEqual(tracks.race.metrics.rpe_m.common_indices,[1,2,5,6])
+  for(const [j,points] of tracks.positions.entries())for(const [i,p] of points.entries()){
+    if(p)compare(Math.hypot(...p.map((v,k)=>v-tracks.truth[i][k])),tracks.race.metrics.ape_m.runs[j].values[i],'aligned geometry')
+  }
+  assert.match((await evaluate(wasm,{...request,algorithms:request.algorithms.slice(1)})).error,/estimates/)
+  }
   // Check point geometry on the complete synthetic pass, not just the bookmarks.
   const pass=await evaluate(wasm,{demo:'corridor'})
   const nominal=await evaluate(wasm,{demo:'nominal'})

@@ -44,6 +44,66 @@ fn run(text : String) -> Json raise {
       _ => ""
     }
   }
+  if o.get("algorithms") is Some(Array(entries)) {
+    guard entries.length() >= 2 && entries.length() <= 4 else {
+      fail("expected 2–4 estimates")
+    }
+    let load = fn(text : String, format : String) raise {
+      guard (format == "kitti") == (get("format") == "kitti") else {
+        fail("KITTI requires frame indices on both sides")
+      }
+      let src = {
+        ..@e.input("track", "local"),
+        format,
+        id: if format == "csv" {
+          ""
+        } else {
+          "A"
+        },
+      }
+      let rows = @e.load_sources([src], fn(_) { text })
+      guard rows.length() == 1 else { fail("one robot per file required") }
+      rows.values().to_array()[0]
+    }
+    let reference = load(get("reference"), get("format"))
+    guard reference.length() * entries.length() <= 40000 else {
+      fail("comparison sample budget exceeded; use CLI")
+    }
+    let inputs = []
+    let positions : Array[Array[Json]] = []
+    for entry in entries {
+      guard entry is { "label": String(label), "text": String(content), .. } else {
+        fail("invalid algorithm")
+      }
+      inputs.push((label, load(content, get("estimate_format"))))
+      positions.push([])
+    }
+    let point = fn(p : @e.V) { @json.to_json([p.x, p.y, p.z]) }
+    let tol = if get("tolerance_ns") == "" {
+      0L
+    } else {
+      @e.ns(get("tolerance_ns"))
+    }
+    let report = @e.compare_tracks(
+      reference,
+      inputs,
+      alignment=get("alignment"),
+      tolerance_ns=tol,
+      on_position=fn(j, p) {
+        positions[j].push(
+          match p {
+            None => @json.null
+            Some(v) => point(v)
+          },
+        )
+      },
+    )
+    return {
+      "race": report,
+      "positions": @json.to_json(positions),
+      "truth": @json.to_json(reference.map(p => point(p.p))),
+    }
+  }
   if o.get("compare") is Some(Array(entries)) {
     let inputs = []
     for entry in entries {
