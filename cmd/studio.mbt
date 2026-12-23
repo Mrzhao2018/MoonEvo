@@ -41,3 +41,51 @@ fn studio(
   )
   render_page(@json.to_json(data))
 }
+
+// Join on the same exact anchor ticks as the zero-tolerance built-in scenarios.
+
+///|
+fn fleet_page(
+  cfg : @e.Config,
+  refs : Map[String, Array[@e.Pose]],
+  measured : Map[String, Array[@e.Pose]],
+  trace : @e.Trace,
+) -> String raise {
+  let ids = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+  let axis = refs[cfg.anchor].map(p => p.t)
+  let data : Map[String, Json] = Map([])
+  data["ids"] = @json.to_json(ids)
+  data["time"] = @json.to_json(axis.map(t => t.to_double() / 1.0e9))
+  data["flight"] = @json.to_json(!trace.lines.is_empty())
+  data["original"] = @json.to_json(
+    axis.map(t => trace.lines.get_or_default(t, 0)),
+  )
+  let rows : Array[Array[Json]] = axis.map(_ => [])
+  for id in ids {
+    guard refs.get(id) is Some(r) && measured.get(id) is Some(m) else {
+      fail("unknown fleet")
+    }
+    let samples = @e.associate(axis, m, 0L).poses
+    let targets = @e.associate(axis, r, 0L).poses
+    let x : Array[Json] = []
+    let y : Array[Json] = []
+    for i, p in samples {
+      guard targets[i] is Some(q) else { fail("missing target") }
+      y.push(@json.to_json(xyz(q.p)))
+      match p {
+        Some(a) => {
+          rows[i].push(@json.to_json(a.line))
+          x.push(@json.to_json(xyz(a.p)))
+        }
+        None => {
+          rows[i].push(@json.null)
+          x.push(@json.null)
+        }
+      }
+    }
+    data["raw" + id] = @json.to_json(x)
+    data["ref" + id] = @json.to_json(y)
+  }
+  data["rows"] = @json.to_json(rows)
+  render_page(@json.to_json(data))
+}

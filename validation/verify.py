@@ -172,6 +172,13 @@ with tempfile.TemporaryDirectory() as work:
     random_tum(tmp, s["config"])
     run("demo", "tetra", "--out", tmp / "tetra")
     formation(tmp / "tetra")
+    def replay_data(folder):
+        page = (folder / "studio.html").read_text(encoding="utf8")
+        return json.JSONDecoder().raw_decode(page.split("const d=",1)[1])[0]
+    fleet = replay_data(tmp / "tetra")
+    assert len(fleet["time"]) == 400 and len(fleet["ids"]) == 10
+    assert fleet["raw4"][340:360] == [None]*20 and fleet["rows"][359][3] is None
+    assert fleet["raw4"][360] and fleet["raw7"][341]
     if flight:
         run("flight", "--data", flight, "--out", tmp / "flight")
         times = {r["t_ns"]: i for i, r in enumerate(read(flight / "trace.csv"))}
