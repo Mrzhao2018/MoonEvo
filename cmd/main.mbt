@@ -69,6 +69,11 @@ fn execute(args : Array[String]) -> Unit raise {
     compare_runs(args[3], args[4:].to_owned())
     return
   }
+  let (args, bound) = match args {
+    [_, "eval", "--config", _, "--out", _, "--interpolate-ns", n] =>
+      (args[:6].to_owned(), Some(@e.ns(n)))
+    _ => (args, None)
+  }
   let (op, name, folder) = match args {
     [_, "demo", n, "--out", path] if n == "pair" || n == "tetra" =>
       ("demo", n, path)
@@ -76,7 +81,7 @@ fn execute(args : Array[String]) -> Unit raise {
     [_, "eval", "--config", path, "--out", dest] => ("eval", path, dest)
     _ => {
       println(
-        "moonevo demo pair|tetra --out DIR | eval --config FILE --out DIR | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
+        "moonevo demo pair|tetra --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
       )
       @env.exit(2)
     }
@@ -142,7 +147,14 @@ fn execute(args : Array[String]) -> Unit raise {
     }
   }
   let csv = StringBuilder()
-  let result = @e.evaluate(cfg, a, b, tr, fn(s) { csv.write_string(s) })
+  let result = @e.evaluate(
+    cfg,
+    a,
+    b,
+    tr,
+    fn(s) { csv.write_string(s) },
+    interpolate_ns?=bound,
+  )
   if op == "demo" {
     @e.assert_demo(name, result)
   }

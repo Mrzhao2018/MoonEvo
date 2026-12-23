@@ -11,7 +11,7 @@ import evo
 from evo.core import metrics
 from evo.core.trajectory import PosePath3D
 import numpy as np
-from scipy.spatial.transform import Rotation
+from scipy.spatial.transform import Rotation, Slerp
 
 exe = Path(sys.argv[1]).resolve()
 flight = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
@@ -198,7 +198,6 @@ with tempfile.TemporaryDirectory() as work:
         assert len(gaps) == n["valid"]
         compare("studio nearest", n["distance"], min(gaps))
         compare("studio pair IDs", np.linalg.norm(np.subtract(pts[n["a"]],pts[n["b"]])), min(gaps))
-    # Compare only identical anchor timestamps with valid samples on every side.
     # Independent directed body-frame checks, including arbitrary attitudes.
     cfg = json.loads((tmp / "pair/config.json").read_text())
     rng = np.random.default_rng(303)
@@ -220,6 +219,24 @@ with tempfile.TemporaryDirectory() as work:
     compare("relative position", body["relative_position_m:A|B"], np.linalg.norm(vectors[1]-vectors[0], axis=1))
     compare("relative rotation", body["relative_rotation_deg:A|B"], np.degrees((turns[0].inv()*turns[1]).magnitude()))
 
+    # Compare interpolated body attitude to SciPy on irregular rotations.
+    axis = np.arange(0, 61, 4)
+    seq = Rotation.random(len(axis), random_state=rng)
+    truth = Slerp(axis, seq)(np.arange(61)).as_quat()
+    for side, ticks in (("reference", range(61)), ("estimate", axis)):
+        with (tmp / (side + ".csv")).open("w", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow("t_ns,robot_id,x,y,z,qx,qy,qz,qw".split(","))
+            for t in ticks:
+                writer.writerow([t, "A", 0, 0, 0, 0, 0, 0, 1])
+                writer.writerow([t, "B", t, 0, 0, *truth[t]])
+    run("eval", "--config", tmp / "body.json", "--out", tmp / "interp", "--interpolate-ns", "4")
+    report, values = load(tmp / "interp")
+    compare("slerp", values["relative_rotation_deg:A|B"], np.zeros(61))
+    assert report["sync"]["est:B"]["interpolated"] == 45
+    assert report["sync"]["est:B"]["audit"][0]["weight"] == .25
+
+    # Compare only identical anchor timestamps with valid samples on every side.
     config = json.loads((tmp / "tetra/config.json").read_text())
     config["estimate"][0]["path"] = "reference.csv"
     config["eval_ns"] = ["16000000000","19000000000"]

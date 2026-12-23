@@ -244,6 +244,7 @@ pub fn evaluate(
   estimate : Map[String, Array[Pose]],
   tr : Trace,
   emit : (String) -> Unit,
+  interpolate_ns? : Int64,
 ) -> Report raise {
   let ids = reference.keys().to_array()
   ids.sort()
@@ -271,7 +272,15 @@ pub fn evaluate(
     }
     for id in ids {
       guard streams.get(id) is Some(stream) else { fail("missing robot \{id}") }
-      let s = associate(axis, stream, tol)
+      let s = match interpolate_ns {
+        Some(bound) => {
+          if !tr.lines.is_empty() {
+            fail("interpolation unavailable with flight trace")
+          }
+          interpolate(axis, stream, bound)
+        }
+        None => associate(axis, stream, tol)
+      }
       sync[side + ":" + id] = s.diagnostics
       for i, p in s.poses {
         if p is Some(m) {

@@ -20,7 +20,7 @@ pub fn det(Array[V]) -> Double
 
 pub fn distance_error(V, V, V, V) -> Double
 
-pub fn evaluate(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, (String) -> Unit) -> Report raise
+pub fn evaluate(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, (String) -> Unit, interpolate_ns? : Int64) -> Report raise
 
 pub fn example(String) -> Config
 
@@ -29,6 +29,8 @@ pub fn fit(Array[V], Array[V]) -> Transform? raise
 pub fn formation(Array[V], Array[V], max_condition? : Double) -> Shape raise
 
 pub fn input(String, String) -> Input
+
+pub fn interpolate(Array[Int64], Array[Pose], Int64) -> Sync raise
 
 pub fn interval(Array[String]) -> (Int64, Int64)? raise
 
