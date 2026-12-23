@@ -99,3 +99,5 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 ~~~
 
 打开 out/scan/scan.html 切换机器人。每个候选值（纳秒）叠加到已配置的估计时间戳上。每台机器人独立使用自己的参考时间轴和 eval_ns 窗口，比较同一世界系中的原始位置，不做空间配准。scan.json 记录各候选覆盖率、各自 RMSE 和所有候选共同有效帧上的 RMSE，无交集时共同指标为空。覆盖变化、运动规律和跟踪延迟都会影响结果，不能据此自动校准时钟。省略 --interpolate-ns 则使用配置的近邻匹配。
+
+[复现 MILUV 三机动捕降采样实验](docs/miluv.md) · 含时间窗口、数据校验、独立 SciPy 对照和限制说明。
