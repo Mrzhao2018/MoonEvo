@@ -180,6 +180,12 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 ## 验证
 
+[MoonEvo × evo 全面对照报告](docs/benchmark.md) · [离线交互页](docs/benchmark.html)（下载 HTML 后打开）
+
+7 组公开轨迹、12,989 对位姿，共核对 155,050 个平移和旋转误差值。最大绝对差分别为 9.36 × 10⁻¹³ m、8.53 × 10⁻¹⁴ °。Windows 单机百万帧合成数据上，三项平移指标的预配对进程总耗时中位数为 3.75 s（MoonEvo Native）和 80.91 s（evo 1.38.0 Python API）。不同配对规则、输入格式、指标和运行环境会影响结果。
+
+### 先前的版本内优化
+
 [百万帧计算与内存优化](docs/compact-benchmark.md) · [42 次原始记录](docs/compact-runs.csv)
 
 在同一台 Windows 机器的百万帧合成 TUM 测试中，配对评估总耗时中位数从 6.94 s 降至 3.50 s，峰值工作集从 999.4 MiB 降至 575.3 MiB。常规 CLI 使用 `eval --no-samples` 从 17.22 s 降至 8.37 s。下面两轮历史测试使用较早的版本。

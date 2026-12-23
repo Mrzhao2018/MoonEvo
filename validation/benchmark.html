@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>MoonEvo · 轨迹评估对照实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091320;color:#eff6ff;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1090px;margin:auto;padding:32px 24px 64px}header,section,.row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{border-bottom:1px solid #294055;padding-bottom:18px}b,em{color:#6ce2cd;font-style:normal}header b{font-size:20px}small,p,footer{color:#aabed3}small{letter-spacing:1px}h1{font-size:clamp(28px,4vw,44px);margin:32px 0 4px;line-height:1.32}h2{font-size:21px;margin:0}p{margin:9px 0 18px}article{padding:24px;background:#101e30;border:1px solid #2a3c51;border-radius:16px;margin:20px 0}
+select,button{background:#162941;border:1px solid #3c526c;color:#ecf4ff;border-radius:8px;padding:9px 13px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#74e7d1;color:#0a2530;border-color:transparent}select{max-width:100%}#tabs{display:flex;gap:6px}#ratio{font-size:40px;letter-spacing:-1px}.track{height:14px;background:#23364a;border-radius:4px;overflow:hidden;margin:5px 0 12px}.track div{height:100%;background:#6ce2cd}.track .evo{background:#f6b575}.orange{color:#f6b575}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}th,td{padding:10px 12px;border-bottom:1px solid #263a50}th{color:#b6c9dd;font-size:13px}td:first-child,th:first-child{text-align:left;padding-left:0}td:nth-child(2){color:#82e4d2}td:nth-child(3){color:#ffc48d}td{font-family:Consolas,monospace}td:first-child{font-family:inherit}footer{font-size:13px}summary{cursor:pointer;color:#b8cde0}#detail{margin:16px 0}#detail p{margin:0}#intro{margin-bottom:28px}strong{color:white}a{color:#7ae2d1}
+@media(max-width:600px){main{padding:18px 12px}article{padding:16px}button{padding:7px 10px}body{font-size:14px}#ratio{font-size:25px}#tabs{width:100%}#tabs button{flex:1}header small{font-size:10px}}
+</style>
+<main>
+<header><b>◒　MoonEvo</b><small>BENCHMARK　/　NATIVE × PYTHON</small></header>
+<h1>同一批轨迹，两套评估工具</h1>
+<p id="intro"></p>
+<article><section><h2>01　配对评估性能</h2><div id="tabs"></div></section>
+<p>两份 50 Hz 合成轨迹，时间戳已配对。比较原始 APE、相邻帧 RPE 和 SE(3) 配准后 APE 的平移误差。</p>
+<div class="row"><b aria-live="polite" id="ratio"></b><select id="metric" aria-label="性能指标"><option value="wall_ms">总耗时</option><option value="prepare_ms">读取与准备</option><option value="compute_ms">三项计算合计</option><option value="peak_mib">峰值工作集</option></select></div>
+<div id="bars"></div><details><summary>查看三轮总耗时与常规 CLI</summary><div id="detail"></div></details>
+</article>
+<article><section><h2>02　公开轨迹精度</h2><select id="case" aria-label="公开轨迹"></select></section>
+<p id="matching"></p><div class="scroll" id="scores"></div>
+<p>两套工具的数值均为 RMSE，末列为逐样本绝对差最大值。RPE 按配对后的帧序号取所有重叠窗口，使用原始位姿。Sim(3) 的尺度乘在估计位置上。</p></article>
+<article><section><h2>03　多机协同</h2><select id="group" aria-label="多机实验"><option value="pair">双机 · 逐机与共享配准</option><option value="stride-10">MILUV · 每 10 帧保留 1 帧</option><option value="stride-20">MILUV · 每 20 帧保留 1 帧</option></select></section>
+<p id="context"></p><div class="scroll" id="teams"></div></article>
+<article><h2>04　时间关联</h2>
+<p>两边先统一时间原点、纳秒精度和重复时间戳，再按估计时间查询参考序列，容差为 10 ms。下表比较配对的行号，不使用位置误差。KITTI 按行号配对，未参与此项。</p>
+<div class="scroll"><table><thead><tr><th>序列</th><th>MoonEvo</th><th>evo</th><th>相同配对</th><th>去重数 · 参考 / 估计</th></tr></thead><tbody id="sync"></tbody></table></div>
+<p>EuRoC 原始估计时间有重复，精度表沿用 evo 选出的 798 对，去重后两边均为 794 对。合成冲突中两个请求相距 2 ms，MoonEvo 默认每个参考点最多使用一次，evo 为两个请求选中了同一个参考点。</p></article>
+<footer>Windows 11 · Ryzen 7 5800H · MoonBit Native Release · Python 3.10 · 每个版本三次独立进程取中位数。未清空系统文件缓存。总耗时含进程启动和读入，短任务受导入开销影响。精度验证采用固定配对，时间关联另行测试。公开轨迹来自 <a href="https://github.com/MichaelGrupp/evo/tree/d50976ebc62cbcc8c962b1137ac02fb7e903b914/test/data">evo 测试集</a> 和 MILUV 动捕数据。页面离线可用。</footer>
+</main>
+<script>
+const data=/*DATA*/, $=id=>document.getElementById(id), cases=data.suite.cases;
+$('intro').textContent='MoonEvo 与 evo '+data.suite.evo+'　·　'+Object.keys(cases).length+' 组公开轨迹　·　每组最多 12 项误差　·　双机与三机实验';
+let size=Object.keys(data.perf).at(-1);
+const seconds=v=>(v/1000).toFixed(3)+' s';
+function draw(){
+ const d=data.perf[size], key=$('metric').value, a=d.MoonEvo[key], b=d.evo[key], memory=key==='peak_mib';
+ $('ratio').textContent=memory?(100*(1-a/b)).toFixed(1)+'% 峰值降幅':(b/a).toFixed(2)+'×　evo / MoonEvo';
+ $('bars').innerHTML=['MoonEvo','evo'].map((name,i)=>{
+ const v=d[name][key];return '<div class="row"><strong>'+name+(i?' · Python API':' · Native')+'</strong><span>'+(memory?v.toFixed(1)+' MiB':seconds(v))+'</span></div><div class="track"><div class="'+name+'" style="width:'+100*v/Math.max(a,b)+'%"></div></div>'}).join('');
+ $('detail').innerHTML=['MoonEvo','evo','CLI'].map(k=>'<p>'+k+'　'+d[k].runs.map(seconds).join('　')+'</p>').join('')+'<p>CLI 另含关联、诊断和报告，关闭逐样本导出。上方耗时比为 evo ÷ MoonEvo。</p>';
+ for(const button of $('tabs').children)button.setAttribute('aria-pressed',button.value===size)
+}
+for(const n of Object.keys(data.perf)){const button=document.createElement('button');button.textContent=n/10000+' 万帧';button.value=n;button.onclick=()=>{size=n;draw()};$('tabs').append(button)}
+$('metric').onchange=draw;draw();
+function table(id,rows){
+ $(id).innerHTML='<table><thead><tr><th>误差项 / 单位</th><th>MoonEvo</th><th>evo</th><th>样本数</th><th>最大绝对差</th></tr></thead><tbody>'+Object.entries(rows).map(([k,v])=>{
+ const label=k.replace(/^raw_/, '原始 APE ').replace(/^se3_/, 'SE(3) APE ').replace(/^sim3_/, 'Sim(3) APE ').replace(/^rpe(\d+)_/, 'RPE · $1 帧 ').replace('deg','°').replace('relative_position_m:', '相对位置 m · ').replace('relative_rotation_°:', '相对角度 ° · ').replace('individual:', '逐机 m · ').replace('shared:', '共享 m · ').replace('raw:', '位置 m · ');
+ return '<tr><td>'+label+'</td><td>'+v.moon.toFixed(7)+'</td><td>'+v.evo.toFixed(7)+'</td><td>'+v.count+'</td><td>'+v.max_abs.toExponential(2)+'</td></tr>'}).join('')+'</tbody></table>'
+}
+for(const key in cases)$('case').add(new Option(key.replaceAll('_',' '),key));
+function accuracy(){const c=cases[$('case').value];$('matching').textContent=(c.matching==='index'?'按帧号':'10 ms 时间容差')+'　·　配对 '+c.pairs+' / '+c.estimate+' 估计帧　·　Sim(3) 尺度 '+c.scale.toFixed(6)+(c.unavailable_steps.length?"　·　帧数不足，跳过 "+c.unavailable_steps.join("、")+" 帧 RPE":"");table('scores',c.metrics)}
+$('case').onchange=accuracy;accuracy();
+function fleet(){const k=$('group').value,p=k==='pair';$('context').textContent=p?'逐机配准几乎消除了位置误差。共享变换后，每台仍偏离 10 cm，机间距偏差为 20 cm。evo 侧将两机位姿拼接后统一配准。':'三机动捕留出重建。evo 侧先用 SciPy 插值，再构造 A⁻¹B 相对位姿序列，分别核对平移与旋转 APE。';table('teams',p?data.fleet.pair.metrics:data.fleet.miluv[k])}
+$('group').onchange=fleet;fleet()
+$('sync').innerHTML=Object.entries(data.sync).map(([name,d])=>'<tr><td>'+(name==='collision'?'合成冲突':name)+'</td><td>'+d.moon+'</td><td>'+d.evo+'</td><td>'+d.common+'</td><td>'+d.duplicate_reference+' / '+d.duplicate_estimate+'</td></tr>').join('')
+</script></html>

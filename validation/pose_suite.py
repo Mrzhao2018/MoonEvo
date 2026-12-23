@@ -12,7 +12,7 @@ from evo.core import metrics, sync
 from evo.tools import file_interface as io
 import numpy as np
 from scipy.spatial.transform import Rotation
-from tum_benchmark import REV, HASHES, CASES, fetch
+from tum_benchmark import REV, CASES, fetch
 
 FILES = {
     "fr2_desk_ORB_kf_mono.txt": "bf5550abc204be564b9922375c2e3a53570867faaf96adcace0bdc07a3affaac",

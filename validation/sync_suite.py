@@ -47,6 +47,7 @@ def check(exe, folder, reference, estimate):
 
 
 def main(exe, cache, out):
+    cache.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True)
     results = {k: check(exe, out/k, r.timestamps, x.timestamps)
                for k,r,x in cases(cache) if not k.startswith("KITTI")}

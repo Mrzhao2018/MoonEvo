@@ -1,0 +1,50 @@
+{
+  "fr2_desk": {
+    "duplicate_reference": 1,
+    "duplicate_estimate": 0,
+    "moon": 2174,
+    "evo": 2174,
+    "common": 2174,
+    "reused_by_evo": 0
+  },
+  "fr2_desk_mono": {
+    "duplicate_reference": 1,
+    "duplicate_estimate": 0,
+    "moon": 118,
+    "evo": 118,
+    "common": 118,
+    "reused_by_evo": 0
+  },
+  "fr1_xyz": {
+    "duplicate_reference": 0,
+    "duplicate_estimate": 0,
+    "moon": 785,
+    "evo": 785,
+    "common": 785,
+    "reused_by_evo": 0
+  },
+  "fr1_xyz_mono": {
+    "duplicate_reference": 0,
+    "duplicate_estimate": 0,
+    "moon": 32,
+    "evo": 32,
+    "common": 32,
+    "reused_by_evo": 0
+  },
+  "EuRoC_V102": {
+    "duplicate_reference": 0,
+    "duplicate_estimate": 4,
+    "moon": 794,
+    "evo": 794,
+    "common": 794,
+    "reused_by_evo": 0
+  },
+  "collision": {
+    "duplicate_reference": 0,
+    "duplicate_estimate": 0,
+    "moon": 3,
+    "evo": 4,
+    "common": 3,
+    "reused_by_evo": 1
+  }
+}
