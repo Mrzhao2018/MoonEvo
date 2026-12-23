@@ -4,7 +4,7 @@ fn paired(folder : String) -> Unit raise {
   let start = @env.now()
   let load = fn(name : String) raise {
     let path = folder + "/" + name + ".tum"
-    @e.parse(@fs.read_file_to_string(path), name, tum_id="A")["A"]
+    @e.parse_bytes(@fs.read_file_to_bytes(path), name, tum_id="A")["A"]
   }
   let r = load("reference")
   let x = load("estimate")

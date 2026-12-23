@@ -25,7 +25,11 @@ fn load(
   base : String,
   group : Array[@e.Input],
 ) -> Map[String, Array[@e.Pose]] raise {
-  @e.load_sources(group, fn(path) raise { read(base + path) })
+  @e.load_sources_bytes(group, fn(path) raise {
+    @fs.read_file_to_bytes(base + path) catch {
+      _ => fail("cannot read \{base}\{path}")
+    }
+  })
 }
 
 ///|

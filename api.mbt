@@ -4,16 +4,40 @@ pub fn load_sources(
   group : Array[Input],
   read : (String) -> String raise,
 ) -> Map[String, Array[Pose]] raise {
+  load_group(group, fn(g, id, offset) raise {
+    parse(read(g.path), g.path, tum_id=id, offset~)
+  })
+}
+
+///|
+/// Load UTF-8 files using the same group validation as load_sources.
+pub fn load_sources_bytes(
+  group : Array[Input],
+  read : (String) -> Bytes raise,
+) -> Map[String, Array[Pose]] raise {
+  load_group(group, fn(g, id, offset) raise {
+    parse_bytes(read(g.path), g.path, tum_id=id, offset~)
+  })
+}
+
+///|
+fn load_group(
+  group : Array[Input],
+  load : (Input, String, Int64) -> Map[String, Array[Pose]] raise,
+) -> Map[String, Array[Pose]] raise {
   let data = Map([])
   for g in group {
     if g.path.contains_any(chars=",|\n\r\"") {
       fail("unsupported CSV source label")
     }
-    let rows = parse(
-      read(g.path),
-      g.path,
-      tum_id=if g.format == "tum" { g.id } else { "" },
-      offset=ns(g.offset_ns),
+    let rows = load(
+      g,
+      if g.format == "tum" {
+        g.id
+      } else {
+        ""
+      },
+      ns(g.offset_ns),
     )
     for id, s in rows {
       if data.contains(id) {

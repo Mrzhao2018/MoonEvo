@@ -54,6 +54,8 @@ pub fn interval(Array[String]) -> (Int64, Int64)? raise
 
 pub fn load_sources(Array[Input], (String) -> String raise) -> Map[String, Array[Pose]] raise
 
+pub fn load_sources_bytes(Array[Input], (String) -> Bytes raise) -> Map[String, Array[Pose]] raise
+
 pub fn mv(Array[V], V) -> V
 
 pub fn ns(String) -> Int64 raise
@@ -63,6 +65,8 @@ pub fn overview(Report, Config) -> String
 pub fn pair(Bool) -> String
 
 pub fn parse(String, String, tum_id? : String, offset? : Int64) -> Map[String, Array[Pose]] raise
+
+pub fn parse_bytes(Bytes, String, tum_id? : String, offset? : Int64) -> Map[String, Array[Pose]] raise
 
 pub fn publications(Report) -> Map[String, String] raise
 

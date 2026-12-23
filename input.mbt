@@ -195,6 +195,70 @@ pub fn parse(
   tum_id~ : String = "",
   offset~ : Int64 = 0L,
 ) -> Map[String, Array[Pose]] raise {
+  let mut pending = true
+  parse_blocks(
+    fn() {
+      if !pending {
+        return None
+      }
+      pending = false
+      Some(text)
+    },
+    source,
+    tum_id,
+    offset,
+  )
+}
+
+///|
+/// Decode complete rows in blocks so a large UTF-8 file never needs a second
+/// full-size UTF-16 buffer. Only the first block can have a document BOM.
+pub fn parse_bytes(
+  bytes : Bytes,
+  source : String,
+  tum_id~ : String = "",
+  offset~ : Int64 = 0L,
+) -> Map[String, Array[Pose]] raise {
+  parse_utf8(bytes, source, tum_id, offset, 262144)
+}
+
+///|
+fn parse_utf8(
+  bytes : Bytes,
+  source : String,
+  tum_id : String,
+  offset : Int64,
+  size : Int32,
+) -> Map[String, Array[Pose]] raise {
+  let mut start = 0
+  parse_blocks(
+    fn() {
+      let n = bytes.length()
+      if start >= n {
+        return None
+      }
+      let mut end = start + (n - start).min(size)
+      while end < n && bytes[end] != b'\n' {
+        end += 1
+      }
+      // split() supplies the last row, so consume its delimiter only once.
+      let text = @utf8.decode_lossy(bytes[start:end])
+      start = if end < n { end + 1 } else { n }
+      Some(text)
+    },
+    source,
+    tum_id,
+    offset,
+  )
+}
+
+///|
+fn parse_blocks(
+  next : () -> String?,
+  source : String,
+  tum_id : String,
+  offset : Int64,
+) -> Map[String, Array[Pose]] raise {
   let result : Map[String, Array[Pose]] = Map([])
   let tum = tum_id != ""
   let mut cols = if tum { 8 } else { 0 }
@@ -202,55 +266,62 @@ pub fn parse(
   let mut last_id = ""
   let mut stream : Array[Pose] = []
   let mut line = 0
-  for raw in document_text(text).split("\n") {
-    line += 1
-    let s = raw.trim()
-    if s.is_empty() || (tum && s.has_prefix("#")) {
-      continue
-    }
-    if cols == 0 {
-      cols = match s.to_owned() {
-        "t_ns,robot_id,x,y,z" => 5
-        "t_ns,robot_id,x,y,z,qx,qy,qz,qw" => 9
-        _ => fail("\{source}:\{line}: bad CSV header")
+  while next() is Some(block) {
+    let text = if line == 0 { document_text(block) } else { block }
+    for raw in text.split("\n") {
+      line += 1
+      let s = raw.trim()
+      if s.is_empty() || (tum && s.has_prefix("#")) {
+        continue
       }
-      continue
-    }
-    try {
-      split_row(s, tum, fields, cols)
-      let t = shift(
-        if tum {
-          seconds(fields[0])
-        } else {
-          @string.parse_int64(fields[0], radix=10)
-        },
-        offset,
-      )
-      if last_id == "" || (!tum && fields[1] != last_id[:]) {
-        let id = if tum { tum_id } else { fields[1].to_owned() }
-        if ["team", "leaders", "followers"].contains(id) ||
-          id == "" ||
-          id.iter().any(c => c < ' ') ||
-          id.contains_any(chars=",\r\n\"|:") {
-          fail("invalid id")
+      if cols == 0 {
+        cols = match s.to_owned() {
+          "t_ns,robot_id,x,y,z" => 5
+          "t_ns,robot_id,x,y,z,qx,qy,qz,qw" => 9
+          _ => fail("\{source}:\{line}: bad CSV header")
         }
-        stream = result.get_or_init(id, fn() { [] })
-        last_id = id
+        continue
       }
-      let i = if tum { 1 } else { 2 }
-      let p = v(number(fields[i]), number(fields[i + 1]), number(fields[i + 2]))
-      let (rot, normalized) = if cols == 5 {
-        (None, false)
-      } else {
-        let (q, b) = quaternion(fields, i + 3)
-        (Some(q), b)
+      try {
+        split_row(s, tum, fields, cols)
+        let t = shift(
+          if tum {
+            seconds(fields[0])
+          } else {
+            @string.parse_int64(fields[0], radix=10)
+          },
+          offset,
+        )
+        if last_id == "" || (!tum && fields[1] != last_id[:]) {
+          let id = if tum { tum_id } else { fields[1].to_owned() }
+          if ["team", "leaders", "followers"].contains(id) ||
+            id == "" ||
+            id.iter().any(c => c < ' ') ||
+            id.contains_any(chars=",\r\n\"|:") {
+            fail("invalid id")
+          }
+          stream = result.get_or_init(id, fn() { [] })
+          last_id = id
+        }
+        let i = if tum { 1 } else { 2 }
+        let p = v(
+          number(fields[i]),
+          number(fields[i + 1]),
+          number(fields[i + 2]),
+        )
+        let (rot, normalized) = if cols == 5 {
+          (None, false)
+        } else {
+          let (q, b) = quaternion(fields, i + 3)
+          (Some(q), b)
+        }
+        if !stream.is_empty() && stream[stream.length() - 1].t >= t {
+          fail("non-increasing time")
+        }
+        stream.push({ t, p, rot, line, source, normalized, })
+      } catch {
+        e => fail("\{source}:\{line}: \{e}")
       }
-      if !stream.is_empty() && stream[stream.length() - 1].t >= t {
-        fail("non-increasing time")
-      }
-      stream.push({ t, p, rot, line, source, normalized, })
-    } catch {
-      e => fail("\{source}:\{line}: \{e}")
     }
   }
   if result.is_empty() {

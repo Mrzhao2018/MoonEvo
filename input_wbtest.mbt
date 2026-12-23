@@ -73,3 +73,26 @@ test "decimal shortcut preserves standard rounding, sign, fallback and invalid i
     assert_eq(number(s[:]), @string.parse_double(s[:]))
   }
 }
+
+///|
+test "UTF-8 blocks preserve physical lines, IDs and ordering across boundaries" {
+  let header = "\u{FEFF}t_ns,robot_id,x,y,z\r\n"
+  let rows = header + "1,机🚁,1,2,3\r\n\n2,B,4,5,6\n3,机🚁,7,8,9"
+  let bytes = @utf8.encode(rows)
+  for size in 1..<=bytes.length() {
+    let data = parse_utf8(bytes, "csv", "", 2L, size)
+    assert_eq(data["机🚁"][1].line, 5)
+    assert_eq(data["机🚁"][1].t, 5L)
+    assert_eq(data["B"][0].p.y, 5.0)
+  }
+  let bad = @utf8.encode(rows + "\n3,机🚁,7,8,9\n")
+  let message = try {
+    ignore(parse_utf8(bad, "csv", "", 0L, 1))
+    ""
+  } catch {
+    e => e.to_string()
+  }
+  assert_true(message.contains("csv:6:"))
+  let tum = @utf8.encode("# test\n\n1 0 0 0 0 0 0 1\n2 0 0 0 0 0 0 1\n")
+  assert_eq(parse_utf8(tum, "test", "A", 0L, 2)["A"][1].line, 4)
+}
