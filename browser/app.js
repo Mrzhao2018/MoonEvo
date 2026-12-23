@@ -12,12 +12,15 @@ const unit=key=>/^(actual|target)_/.test(key)?'':key.startsWith('relative_rotati
 const fmt=(v,d=3)=>v==null?'—':v.toFixed(d)
 function status(text,error=false){statusBar.textContent=text;statusBar.classList.toggle('error',error)}
 function stop(){
+  if(tourState)tourState.autoStop=false
   cancelAnimationFrame(playing);playing=0;set('play','▶ 播放')
   const snap=blend>0
   blend=0
   if(snap&&panel==='formation'&&data)scene()
 }
 function cancel(){
+  if(tourState)endTour(false)
+  el('tour').hidden=true
   el("curveTip").hidden=true;clearEvents();cancelComparison();version++;worker?.terminate();stop()
   el('experiment').value=''
   for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
@@ -139,6 +142,7 @@ function render(){
   metric.value='raw:'+data.ids[0]
   el('results').hidden=false
   setupPanel();resetView();table();selectSeries();setupEvents()
+  el('tour').hidden=demoName!=='corridor'
 }
 function table(){
   const body=el('table').querySelector('tbody')
@@ -337,6 +341,11 @@ el('play').onclick=()=>{
       previous=now
     }
     while(frame+1<seconds.length&&seconds[frame+1]<=time)frame++
+    if(tourState?.autoStop&&frame>=tourState.peak){
+      seek(tourState.peak)
+      set('prompt','已定位 9 号机的峰值。蓝色是目标位置，粉色虚线标出横向偏差。哪些机对受到了影响？')
+      return
+    }
     const span=seconds[frame+1]-seconds[frame]
     // Only interpolate the display between adjacent high-rate observations.
     blend=panel==='formation'&&span>0&&span<=.100000001?Math.max(0,(time-seconds[frame])/span):0

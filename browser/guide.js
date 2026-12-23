@@ -1,0 +1,87 @@
+// The walkthrough borrows the comparison panel, never the user's pinned runs.
+let tourState=null
+function beginTour(){
+  if(demoName!=='corridor'||!data)return
+  tourState={pinned,preset,tags:el('tags').value,weight:weight.value,family:family.value,step:0}
+  cancelComparison()
+  el('tags').value='focus'
+  pinned=[];preset=true;weight.value='equal_series'
+  document.body.classList.add('guided')
+  el('guide').hidden=false
+  set('tour','退出导览');el('tour').setAttribute('aria-pressed','true')
+  goStep(1)
+}
+function endTour(redraw=true){
+  stop();cancelComparison()
+  pinned=tourState.pinned;preset=tourState.preset
+  el('tags').value=tourState.tags
+  weight.value=tourState.weight
+  family.value=tourState.family
+  tourState=null
+  document.body.classList.remove('guided')
+  el('guide').hidden=true;el('recap').close()
+  set('tour','▶ 演示导览');el('tour').setAttribute('aria-pressed','false')
+  if(redraw){selected='9';changePanel('formation','holdout:9');el('tour').focus()}
+}
+function goStep(step){
+  stop()
+  if(tourState.step===3)cancelComparison()
+  tourState.step=step
+  for(const b of document.querySelectorAll('[data-step]')){
+    b.setAttribute('aria-current',Number(b.dataset.step)===step?'step':'false')
+  }
+  el('advance').disabled=step===3
+  el('replay').hidden=step!==1
+  set('advance',['','查看机间矩阵 →','与同步组对比 →','查看结论 →'][step])
+  set('prompt',['','4 米宽的队形要穿过 2.4 米窄道。留意粉色的 9 号机，回放将在偏差峰值暂停。',
+    '峰值时刻，9 号机所在行和列同时亮起。点击色块，对比不同机对的相对位置。',
+    '用四架领机推算其余六架的位置。比较两组的全程残差，找出偏离队形的跟随机。'][step])
+  window.scrollTo(0,0)
+  el('curveTip').hidden=true
+  if(step===1){
+    frame=0;selected='9';changePanel('formation','holdout:9')
+    tourState.peak=peak
+    tourState.autoStop=true
+    el('play').click()
+  }else if(step===2){
+    frame=tourState.peak
+    pairType.value='position';pairKey='4|9'
+    vectorYaw=-.42;vectorPitch=.72;changePanel('matrix')
+  }else{
+    changePanel('compare')
+  }
+}
+function recap(){
+  const row=comparison.rows.find(r=>r.metric==='holdout:9')
+  const cm=x=>fmt(x*100,2)+' cm'
+  const peak=data.summary.metrics['holdout:9'].maximum
+  const t=fmt(seconds[tourState.peak],2)+' s'
+  const affected=data.ids.filter(id=>id!=='9'&&pairValues(id,'9',tourState.peak).position>1e-6)
+  const facts=[
+    [cm(peak),'9 号机在 '+t+' 达到最大留出残差。合成实验中，它比计划晚 1.2 秒收拢。'],
+    [affected.length+' 个机对','峰值时刻，与 9 号机相关的机对均出现相对位置偏差。矩阵中正反方向只计一次。'],
+    [cm(row.runs[1].rmse),'9 号机全程留出 RMSE，同步组为 '+cm(row.runs[0].rmse)+'。两组共用 '+row.common+' 帧。']
+  ]
+  const box=el('findings')
+  box.replaceChildren()
+  for(const [value,text] of facts){
+    const section=part(box,'section','')
+    part(section,'strong',value);part(section,'span',text)
+  }
+  el('brief').onclick=()=>download('MoonEvo-corridor.md',[
+    '# 十机穿越窄道 · 合成对照','MoonEvo '+data.summary.version+' · 通道宽 2.40 m',
+    ...facts.map(([v,text])=>'**'+v+'**　'+text),
+    '四架领机确定仿射变换，其他六架独立留出评估。延迟为预设条件，仅模拟质点运动，不能据此判断实飞安全。',
+    '## 共同样本对比','~~~text\n'+comparisonText+'\n~~~'
+  ].join('\n\n'))
+  el('recap').showModal()
+}
+el('tour').onclick=()=>tourState?endTour():beginTour()
+el('finish').onclick=()=>endTour()
+el('evidence').onclick=()=>el('saveCompare').click()
+el('replay').onclick=()=>goStep(1)
+el('advance').onclick=()=>tourState.step===3?recap():goStep(tourState.step+1)
+for(const b of document.querySelectorAll('[data-step]'))b.onclick=()=>goStep(Number(b.dataset.step))
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&tourState&&!document.querySelector('dialog[open]'))endTour()
+})

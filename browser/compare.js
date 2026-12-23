@@ -53,11 +53,12 @@ function showComparison(){
   set('compareState','正在求各序列的共同有效时间戳…')
   computeComparison({compare:pinned},r=>{
     comparison=r.comparison;comparisonText=r.table
-    const prev=family.value
+    const prev=tourState?'holdout':family.value
     family.replaceChildren()
     for(const k of Object.keys(comparison.aggregates))family.add(new Option(labels[k],k))
     family.value=Object.hasOwn(comparison.aggregates,prev)?prev:'raw'
     el('bench').hidden=false;renderComparison()
+    if(tourState?.step===3)el('advance').disabled=false
   })
 }
 el('pin').onclick=()=>{
@@ -73,6 +74,10 @@ function part(parent,tag,text){
   const node=document.createElement(tag)
   node.textContent=text;parent.append(node);return node
 }
+function comparisonValue(v,mode){
+  if(tourState&&mode==='holdout')return v==null?'—':fmt(v*100,2)+' cm'
+  return fmt(v,4)+' '+unit(mode+':')
+}
 function scoreCards(){
   const scores=el('scores')
   scores.replaceChildren()
@@ -82,9 +87,9 @@ function scoreCards(){
     part(card,'b',(i?'实验 '+i+'  /  ':'基准  /  ')+label)
     if(values){
       const v=values[i],base=values[0]
-      part(card,'strong',fmt(v,4)+' '+unit(family.value+':'))
+      part(card,'strong',comparisonValue(v,family.value))
       const d=v-base
-      const note=!i?'共同帧 RMSE':v==null||base==null?'无共同得分':'较基准 '+(d>0?'+':'')+fmt(d,4)+' '+unit(family.value+':')
+      const note=tourState?'六架跟随机 · 留出 RMSE':!i?'共同帧 RMSE':v==null||base==null?'无共同得分':'较基准 '+(d>0?'+':'')+fmt(d,4)+' '+unit(family.value+':')
       part(card,'span',note).style.color=!i||!d?dim:d>0?'var(--pink)':mint
     }
     const row=part(card,'div','');row.className='row'
@@ -98,26 +103,32 @@ function renderComparison(){
   const rows=[...comparison.rows,...comparison.pair_rows].filter(x=>x.metric.startsWith(mode+':'))
   const max=rows.reduce((m,r)=>Math.max(m,...r.runs.map(v=>v.rmse)),0)
   set('compareState',a.series+' / '+rows.length+' 条序列 · '+a.samples+' 个共同样本 · '+(weight.value==='equal_series'?'各序列均方误差等权':'各共同样本等权')+' · 下方小字为各自有效帧 / 总帧')
+  if(tourState)set('compareState',a.samples+' 个共同样本 · 每架跟随机 '+data.time.length+' 帧 · 下表为单机留出 RMSE')
   const table=el('compareTable'),head=table.querySelector('thead'),body=table.querySelector('tbody')
   head.replaceChildren();body.replaceChildren()
   const header=head.insertRow()
   for(const label of ['序列 ↘','共同 / 并集',...comparison.labels])part(header,'th',label)
   function inspect(row){
+    if(tourState){
+      set('segment',row.metric.split(':')[1]+' 号机 · '+row.common+' 个共同帧 · 留出 RMSE 从 '+comparisonValue(row.runs[0].rmse,mode)+' 到 '+comparisonValue(row.runs[1].rmse,mode))
+      return
+    }
     const parts=row.common_segments.slice(0,8).map(s=>s.first_ns+' – '+s.last_ns+' ('+s.frames+' 帧)')
     set('segment',row.metric+'  ·  共同区间 ns '+(row.common_segments.length>8?'（前 8 段，完整结果见 JSON）':'')+'  '+(parts.join('  /  ')||'无')+'  ·  最长连续无效帧  '+row.runs.map((v,i)=>comparison.labels[i]+' '+v.longest_invalid_frames).join(' / '))
   }
   for(const row of rows){
     const tr=body.insertRow()
+    if(tourState&&row.metric==='holdout:9')tr.className='highlight'
     part(tr.insertCell(),'button',row.metric.split(':').slice(1).join(':').replace('|',' → ')).onclick=()=>inspect(row)
     const n=tr.insertCell()
     n.textContent=row.common+' / '+row.union_frames
     if(row.common<row.union_frames)n.style.color=gold
     for(const v of row.runs){
       const td=tr.insertCell()
-      td.textContent=fmt(v.rmse,4)+' '+unit(row.metric)
+      td.textContent=comparisonValue(v.rmse,mode)
       td.style.setProperty('--size',(max?100*v.rmse/max:0)+'%')
       part(td,'small',v.available+' / '+v.total+' · '+fmt(v.coverage*100,1)+'%')
     }
   }
-  if(rows.length)inspect(rows.find(r=>r.common<r.union_frames)||rows[0])
+  if(rows.length)inspect((tourState&&rows.find(r=>r.metric==='holdout:9'))||rows.find(r=>r.common<r.union_frames)||rows[0])
 }
