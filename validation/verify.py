@@ -199,6 +199,27 @@ with tempfile.TemporaryDirectory() as work:
         compare("studio nearest", n["distance"], min(gaps))
         compare("studio pair IDs", np.linalg.norm(np.subtract(pts[n["a"]],pts[n["b"]])), min(gaps))
     # Compare only identical anchor timestamps with valid samples on every side.
+    # Independent directed body-frame checks, including arbitrary attitudes.
+    cfg = json.loads((tmp / "pair/config.json").read_text())
+    rng = np.random.default_rng(303)
+    vectors, turns = [], []
+    for side in ("reference", "estimate"):
+        positions = rng.normal(size=(32, 2, 3))
+        rotations = Rotation.random(64, random_state=rng)
+        a, b = rotations[::2], rotations[1::2]
+        vectors.append(a.inv().apply(positions[:, 1] - positions[:, 0]))
+        turns.append(a.inv() * b)
+        with (tmp / (side + ".csv")).open("w", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow("t_ns,robot_id,x,y,z,qx,qy,qz,qw".split(","))
+            for i, q in enumerate(rotations.as_quat()):
+                writer.writerow([i//2, "AB"[i%2], *positions[i//2, i%2], *q])
+    (tmp / "body.json").write_text(json.dumps(cfg))
+    run("eval", "--config", tmp / "body.json", "--out", tmp / "body")
+    _, body = load(tmp / "body")
+    compare("relative position", body["relative_position_m:A|B"], np.linalg.norm(vectors[1]-vectors[0], axis=1))
+    compare("relative rotation", body["relative_rotation_deg:A|B"], np.degrees((turns[0].inv()*turns[1]).magnitude()))
+
     config = json.loads((tmp / "tetra/config.json").read_text())
     config["estimate"][0]["path"] = "reference.csv"
     config["eval_ns"] = ["16000000000","19000000000"]

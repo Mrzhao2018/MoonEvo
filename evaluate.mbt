@@ -563,6 +563,15 @@ pub fn evaluate(
         lines,
         "missing_or_span",
       )
+      // The orientation of the first ID defines the body frame.
+      let (pos, angle) = if valid {
+        relative_errors(f.y[a], f.y[b], f.x[a], f.x[b])
+      } else {
+        (None, None)
+      }
+      let reason = if valid { "no_orientation" } else { "missing_or_span" }
+      c.record(t, key, "relative_position_m", pos, lines, reason)
+      c.record(t, key, "relative_rotation_deg", angle, lines, reason)
       if pair == pairs[0] {
         c.plot("spacing_ref", reference_side.map(d => (sec, d)))
         c.plot("spacing_est", measured.map(d => (sec, d)))
@@ -664,7 +673,7 @@ pub fn evaluate(
     "schema_version": 1,
     "version": "0.1.0",
     "config": @json.to_json(cfg),
-    "units": "m, ns; shape diagnostics dimensionless",
+    "units": "m, ns, deg; shape diagnostics dimensionless",
     "frames": evals.length(),
     "evaluation_start_ns": evals[0].t.to_string(),
     "evaluation_last_ns": evals[evals.length() - 1].t.to_string(),
