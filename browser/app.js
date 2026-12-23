@@ -12,7 +12,6 @@ const unit=key=>/^(actual|target)_/.test(key)?'':key.startsWith('relative_rotati
 const fmt=(v,d=3)=>v==null?'—':v.toFixed(d)
 function status(text,error=false){statusBar.textContent=text;statusBar.classList.toggle('error',error)}
 function stop(){
-  if(tourState)tourState.autoStop=false
   cancelAnimationFrame(playing);playing=0;set('play','▶ 播放')
   const snap=blend>0
   blend=0
@@ -273,6 +272,7 @@ function draw(){
   if(!data||panel==='compare')return
   if(panel==='matrix')heatmap();else{scene();insight()}
   el('eventCursor').style.left=(seconds[frame]/(seconds.at(-1)||1)*100)+'%'
+  if(tourState)updateGuidePrompt()
   slider.value=frame
   const item=series[frame],value=item?.value
   set('time',fmt(seconds[frame])+' s · '+(frame+1)+' / '+seconds.length)
@@ -332,6 +332,8 @@ window.addEventListener('scroll',()=>{tip.hidden=true})
 el('play').onclick=()=>{
   if(playing)return stop()
   if(frame===seconds.length-1)seek(0)
+  // Pause on crossing the peak, including after a manual pause or rewind.
+  const pauseAt=tourState?.step===1&&frame<tourState.peak?tourState.peak:null
   // Integrate each interval once so a rate change preserves the playhead.
   let time=seconds[frame],previous=performance.now()
   function tick(now){
@@ -341,9 +343,8 @@ el('play').onclick=()=>{
       previous=now
     }
     while(frame+1<seconds.length&&seconds[frame+1]<=time)frame++
-    if(tourState?.autoStop&&frame>=tourState.peak){
-      seek(tourState.peak)
-      set('prompt','已定位 9 号机的峰值。蓝色是目标位置，粉色虚线标出横向偏差。哪些机对受到了影响？')
+    if(pauseAt!==null&&frame>=pauseAt){
+      seek(pauseAt)
       return
     }
     const span=seconds[frame+1]-seconds[frame]

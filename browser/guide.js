@@ -23,6 +23,24 @@ function endTour(redraw=true){
   set('tour','▶ 演示导览');el('tour').setAttribute('aria-pressed','false')
   if(redraw){selected='9';changePanel('formation','holdout:9');el('tour').focus()}
 }
+function updateGuidePrompt(){
+  const {step,peak}=tourState
+  const atPeak=frame===peak
+  let message
+  if(step===1){
+    message=atPeak?'已定位 9 号机的峰值。蓝色是目标位置，粉色虚线标出横向偏差。哪些机对受到了影响？':
+      frame<peak?'4 米宽的队形要穿过 2.4 米窄道。留意 9 号机，回放将在偏差峰值暂停。':
+      '已过偏差峰值。观察 9 号机如何追上队形，或点击重播再次查看。'
+  }else if(step===2){
+    message=!atPeak?'当前帧已离开 9 号机的偏差峰值。点击「回到峰值」恢复相对位置矩阵。':
+      pairType.value==='position'?'峰值时刻，9 号机所在行和列同时亮起。点击色块，对比不同机对的相对位置。':
+      '当前显示机间距离的变化。点击「回到峰值」查看相对位置误差。'
+    el('replay').hidden=atPeak&&pairType.value==='position'
+  }else{
+    message='用四架领机推算其余六架的位置。比较两组的全程残差，找出偏离队形的跟随机。'
+  }
+  if(el('prompt').textContent!==message)set('prompt',message)
+}
 function goStep(step){
   stop()
   if(tourState.step===3)cancelComparison()
@@ -33,21 +51,20 @@ function goStep(step){
   el('advance').disabled=step===3
   el('replay').hidden=step!==1
   set('advance',['','查看机间矩阵 →','与同步组对比 →','查看结论 →'][step])
-  set('prompt',['','4 米宽的队形要穿过 2.4 米窄道。留意粉色的 9 号机，回放将在偏差峰值暂停。',
-    '峰值时刻，9 号机所在行和列同时亮起。点击色块，对比不同机对的相对位置。',
-    '用四架领机推算其余六架的位置。比较两组的全程残差，找出偏离队形的跟随机。'][step])
+  set('replay',step===2?'↺ 回到峰值':'↺ 重播')
   window.scrollTo(0,0)
   el('curveTip').hidden=true
   if(step===1){
     frame=0;selected='9';changePanel('formation','holdout:9')
     tourState.peak=peak
-    tourState.autoStop=true
+    updateGuidePrompt()
     el('play').click()
   }else if(step===2){
     frame=tourState.peak
     pairType.value='position';pairKey='4|9'
     vectorYaw=-.42;vectorPitch=.72;changePanel('matrix')
   }else{
+    updateGuidePrompt()
     changePanel('compare')
   }
 }
@@ -84,7 +101,7 @@ function recap(){
 el('tour').onclick=()=>tourState?endTour():beginTour()
 el('finish').onclick=()=>endTour()
 el('evidence').onclick=()=>el('saveCompare').click()
-el('replay').onclick=()=>goStep(1)
+el('replay').onclick=()=>goStep(tourState.step)
 el('advance').onclick=()=>tourState.step===3?recap():goStep(tourState.step+1)
 for(const b of document.querySelectorAll('[data-step]'))b.onclick=()=>goStep(Number(b.dataset.step))
 document.addEventListener('keydown',e=>{
