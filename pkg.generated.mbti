@@ -34,6 +34,8 @@ pub fn evaluate(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trac
 
 pub fn evaluate_stream(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, emit? : (String) -> Unit raise, threshold_m? : Double, interpolate_ns? : Int64, on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit, on_pose? : (Int64, String, V?, V?) -> Unit) -> Report raise
 
+pub fn evaluate_text(String, String, config_json? : String, tum_id? : String, threshold_m? : Double, interpolate_ns? : Int64, emit? : (String) -> Unit raise) -> Report raise
+
 pub fn event_threshold(String) -> Double raise
 
 pub fn example(String) -> Config
@@ -47,6 +49,8 @@ pub fn input(String, String) -> Input
 pub fn interpolate(Array[Int64], Array[Pose], Int64) -> Sync raise
 
 pub fn interval(Array[String]) -> (Int64, Int64)? raise
+
+pub fn load_sources(Array[Input], (String) -> String raise) -> Map[String, Array[Pose]] raise
 
 pub fn mv(Array[V], V) -> V
 

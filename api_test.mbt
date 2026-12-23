@@ -54,3 +54,40 @@ test "optional stream preserves analysis and propagates consumer failure" {
   assert_true(aborted is None)
   assert_eq(rows, 1204)
 }
+
+///|
+test "evaluate text uses actual IDs and config offsets" {
+  let a = "t_ns,robot_id,x,y,z,qx,qy,qz,qw\n0,Z,0,0,0,0,0,0,1\n1,Z,1,0,0,0,0,0,1\n"
+  let r = @moonevo.evaluate_text(a, a)
+  assert_eq(r.metrics["rpe:Z"].rmse.unwrap(), 0.0)
+  let t = "0 0 0 0 0 0 0 1\n1 1 0 0 0 0 0 1\n"
+  let u = @moonevo.evaluate_text(t, t, tum_id="U")
+  assert_eq(u.metrics["rpe:U"].rmse.unwrap(), 0.0)
+  let g = @moonevo.input("test.csv", "memory")
+  let cfg = {
+    ..@moonevo.example("pair"),
+    anchor: "Z",
+    alignment: "none",
+    estimate: [{ ..g, offset_ns: "-2", }],
+  }
+  let b = a
+    .replace_all(old="\n0,", new="\n2,")
+    .replace_all(old="\n1,", new="\n3,")
+  let v = @moonevo.evaluate_text(
+    a,
+    b,
+    config_json=@json.to_json(cfg).stringify(),
+  )
+  assert_eq(v.metrics["rpe:Z"].rmse.unwrap(), 0.0)
+  assert_true(
+    (Some(@moonevo.load_sources([g, g], fn(_) { a })) catch { _ => None })
+    is None,
+  )
+  assert_true(
+    (Some(@moonevo.evaluate_text(a, a, config_json="{}")) catch { _ => None })
+    is None,
+  )
+  assert_true(
+    (Some(@moonevo.evaluate_text(t, t, tum_id="")) catch { _ => None }) is None,
+  )
+}

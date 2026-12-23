@@ -25,25 +25,7 @@ fn load(
   base : String,
   group : Array[@e.Input],
 ) -> Map[String, Array[@e.Pose]] raise {
-  let data = Map([])
-  for g in group {
-    if g.path.contains_any(chars=",|\n\r\"") {
-      fail("unsupported CSV source label")
-    }
-    let rows = @e.parse(
-      read(base + g.path),
-      g.path,
-      tum_id=if g.format == "tum" { g.id } else { "" },
-      offset=@e.ns(g.offset_ns),
-    )
-    for id, s in rows {
-      if data.contains(id) {
-        fail("duplicate stream \{id}")
-      }
-      data[id] = s
-    }
-  }
-  data
+  @e.load_sources(group, fn(path) raise { read(base + path) })
 }
 
 ///|
