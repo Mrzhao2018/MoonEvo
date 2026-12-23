@@ -19,6 +19,13 @@ try {
   Invoke-MoonEvoStep $exe @('demo','direction','--out',"$Out/direction")
   Invoke-MoonEvoStep $exe @('demo','tetra','--out',"$Out/tetra")
   Invoke-MoonEvoStep $exe @('eval','--config','examples/pair.json','--out',"$Out/custom")
+  Invoke-MoonEvoStep $exe @('eval','--config','examples/pair.json','--out',"$Out/compact",'--no-samples')
+  if (Test-Path -LiteralPath "$Out/compact/samples.csv") { throw 'unexpected samples' }
+  foreach ($file in 'summary.json','alignment.json','events.csv','overview.svg','report.md','metrics.tex') {
+    if ((Get-FileHash -LiteralPath "$Out/custom/$file").Hash -ne (Get-FileHash -LiteralPath "$Out/compact/$file").Hash) {
+      throw "compact mode mismatch in $file"
+    }
+  }
   if ($Flight) {
     if (!$env:MOONEVO_FLIGHT) { throw 'Set MOONEVO_FLIGHT to a local export directory' }
     Invoke-MoonEvoStep $exe @('flight','--data',$env:MOONEVO_FLIGHT,'--out',"$Out/flight")

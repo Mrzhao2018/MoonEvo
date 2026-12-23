@@ -32,6 +32,8 @@ pub fn distance_error(V, V, V, V) -> Double
 
 pub fn evaluate(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, (String) -> Unit, threshold_m? : Double, interpolate_ns? : Int64, on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit, on_pose? : (Int64, String, V?, V?) -> Unit) -> Report raise
 
+pub fn evaluate_stream(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, emit? : (String) -> Unit raise, threshold_m? : Double, interpolate_ns? : Int64, on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit, on_pose? : (Int64, String, V?, V?) -> Unit) -> Report raise
+
 pub fn event_threshold(String) -> Double raise
 
 pub fn example(String) -> Config

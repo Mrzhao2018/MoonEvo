@@ -29,3 +29,28 @@ test "shared transform removes a global change of frame" {
     assert_true(r.metrics[k].rmse.unwrap() < 1.0e-8)
   }
 }
+
+///|
+test "optional stream preserves analysis and propagates consumer failure" {
+  let a = @moonevo.parse(@moonevo.timing(false), "reference.csv")
+  let b = @moonevo.parse(@moonevo.timing(true), "estimate.csv")
+  let tr = @moonevo.trace("", "")
+  let cfg = @moonevo.example("timing")
+  let compact = @moonevo.evaluate_stream(cfg, a, b, tr)
+  let mut rows = 0
+  let full = @moonevo.evaluate_stream(cfg, a, b, tr, emit=fn(_) { rows += 1 })
+  assert_eq(rows, 1200)
+  assert_true(full.summary == compact.summary)
+  let aborted = Some(
+    @moonevo.evaluate_stream(cfg, a, b, tr, emit=fn(_) raise {
+      rows += 1
+      if rows == 1204 {
+        fail("sink closed")
+      }
+    }),
+  ) catch {
+    _ => None
+  }
+  assert_true(aborted is None)
+  assert_eq(rows, 1204)
+}

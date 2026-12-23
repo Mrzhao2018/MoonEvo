@@ -73,6 +73,11 @@ fn execute(args : Array[String]) -> Unit raise {
     compare_runs(args[3], args[4:].to_owned())
     return
   }
+  let (args, no_samples) = match args {
+    [_, "eval", ..] if args[args.length() - 1] == "--no-samples" =>
+      (args[:args.length() - 1].to_owned(), true)
+    _ => (args, false)
+  }
   let n = args.length()
   let (args, threshold) = if n >= 7 &&
     args[1] != "scan" &&
@@ -119,7 +124,7 @@ fn execute(args : Array[String]) -> Unit raise {
     [_, "eval", "--config", path, "--out", dest] => ("eval", path, dest)
     _ => {
       println(
-        "optional final --threshold-m METRES for demo/eval/flight. moonevo demo pair|direction|tetra|timing --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] | scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
+        "optional final --threshold-m METRES for demo/eval/flight. moonevo demo pair|direction|tetra|timing --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] [--threshold-m M] [--no-samples] | scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
       )
       @env.exit(2)
     }
@@ -212,23 +217,58 @@ fn execute(args : Array[String]) -> Unit raise {
       }
     }
   }
-  let csv = StringBuilder()
-  let result = @e.evaluate(
-    cfg,
-    a,
-    b,
-    tr,
-    fn(s) { csv.write_string(s) },
-    threshold_m=threshold,
-    interpolate_ns?=bound,
-  )
+  create(root)
+  let path = out + "samples.csv"
+  let file = if no_samples {
+    None
+  } else {
+    Some(@fs.create(path, allow_existing=false))
+  }
+  let buf = StringBuilder()
+  let mut pending = 0
+  let flush = fn() raise {
+    if file is Some(handle) && pending > 0 {
+      handle.write(@utf8.encode(buf.to_string()))
+      buf.reset()
+      pending = 0
+    }
+  }
+  let sink = fn(s : String) raise {
+    buf.write_string(s)
+    pending += s.length()
+    if pending >= 524288 {
+      flush()
+    }
+  }
+  let result = try {
+    let r = @e.evaluate_stream(
+      cfg,
+      a,
+      b,
+      tr,
+      emit?=if no_samples { None } else { Some(sink) },
+      threshold_m=threshold,
+      interpolate_ns?=bound,
+    )
+    flush()
+    r
+  } catch {
+    e => {
+      if file is Some(handle) {
+        handle.close()
+        @fs.remove_file(path)
+      }
+      fail("evaluation failed: " + e.to_string())
+    }
+  }
+  if file is Some(handle) {
+    handle.close()
+  }
   if op == "demo" && (name == "pair" || name == "tetra") {
     @e.assert_demo(name, result)
   }
-  create(root)
   save(out + "summary.json", result.summary.stringify())
   save(out + "alignment.json", result.alignment.stringify(indent=2))
-  save(out + "samples.csv", csv.to_string())
   if op == "demo" && (name == "pair" || name == "direction") {
     save(out + "studio.html", studio(result, a, b, name == "direction"))
   }

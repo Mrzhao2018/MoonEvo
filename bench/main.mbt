@@ -1,6 +1,20 @@
 ///|
 fn bench() -> Unit raise {
   let args = @env.args()
+  if args is [_, "--fixture", frames, dest] {
+    let n = @string.parse_int(frames)
+    guard n >= 4 else { fail("fixture needs at least four frames") }
+    @fs.create_dir(dest)
+    @fs.write_string_to_file(
+      dest + "/config.json",
+      @json.to_json(@e.example("tetra")).stringify(indent=2),
+    )
+    for est in [false, true] {
+      let file = if est { "/estimate.csv" } else { "/reference.csv" }
+      @fs.write_string_to_file(dest + file, @e.tetra(est, count=n))
+    }
+    return
+  }
   guard args is [_, dest] else { fail("bench needs a new directory") }
   @fs.create_dir(dest)
   let cfg = @e.example("tetra")

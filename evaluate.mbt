@@ -59,7 +59,7 @@ priv struct Bucket {
 ///|
 priv struct Collector {
   data : Map[String, Bucket]
-  emit : (String) -> Unit
+  emit : ((String) -> Unit raise)?
   plots : Map[String, Array[(Double, Double)?]]
   trace : Trace
 }
@@ -78,7 +78,7 @@ fn Collector::record(
   value : Double?,
   lines : String,
   why : String,
-) -> Unit {
+) -> Unit raise {
   let bucket = c.data.get_or_init(key + ":" + id, fn() {
     { values: [], total: 0, peak: -1.0, first: t, last: t, reason: "", }
   })
@@ -98,11 +98,15 @@ fn Collector::record(
       } else if (x.abs() - bucket.peak).abs() < 1.0e-12 {
         bucket.last = t
       }
-      (c.emit)("\{t},\{id},\{key},\{x},1,,\{lines},\{row},\{flag}\n")
+      if c.emit is Some(write) {
+        write("\{t},\{id},\{key},\{x},1,,\{lines},\{row},\{flag}\n")
+      }
     }
     None => {
       bucket.reason = why
-      (c.emit)("\{t},\{id},\{key},,0,\{why},\{lines},\{row},\{flag}\n")
+      if c.emit is Some(write) {
+        write("\{t},\{id},\{key},,0,\{why},\{lines},\{row},\{flag}\n")
+      }
     }
   }
 }
@@ -172,9 +176,13 @@ fn diagnose(
   actual : Shape?,
   sec : Double,
   span : Int64,
-) -> Unit {
+) -> Unit raise {
   let t = f.t
-  let lines = cfg.leaders.map(id => refs(f, id)).join("|")
+  let lines = if c.emit is None {
+    ""
+  } else {
+    cfg.leaders.map(id => refs(f, id)).join("|")
+  }
   let why = "missing_leader_or_span"
   for (prefix, s) in [("actual", actual), ("target", target)] {
     for k in 0..<3 {
@@ -230,7 +238,11 @@ fn diagnose(
       id,
       "holdout",
       residual,
-      lines + "|" + refs(f, id),
+      if c.emit is None {
+        ""
+      } else {
+        lines + "|" + refs(f, id)
+      },
       "missing_leader_follower_or_span",
     )
     c.plot("holdout:" + id, residual.map(x => (sec, x)))
@@ -244,6 +256,33 @@ pub fn evaluate(
   estimate : Map[String, Array[Pose]],
   tr : Trace,
   emit : (String) -> Unit,
+  threshold_m~ : Double = 0.1,
+  interpolate_ns? : Int64,
+  on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
+  on_pose? : (Int64, String, V?, V?) -> Unit,
+) -> Report raise {
+  evaluate_stream(
+    cfg,
+    reference,
+    estimate,
+    tr,
+    emit=fn(row) { emit(row) },
+    threshold_m~,
+    interpolate_ns?,
+    on_pair?,
+    on_pose?,
+  )
+}
+
+///|
+/// Evaluate with an optional fallible CSV sink. Omitting it avoids serializing
+/// sample rows. A sink error stops the evaluation and propagates to the caller.
+pub fn evaluate_stream(
+  cfg : Config,
+  reference : Map[String, Array[Pose]],
+  estimate : Map[String, Array[Pose]],
+  tr : Trace,
+  emit? : (String) -> Unit raise,
   threshold_m~ : Double = 0.1,
   interpolate_ns? : Int64,
   on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
@@ -375,9 +414,11 @@ pub fn evaluate(
     }
   }
   let c : Collector = { data: Map([]), emit, plots: Map([]), trace: tr, }
-  emit(
-    "t_ns,id,metric,value,valid,reason,source_lines,jsonl_line,fallback_id\n",
-  )
+  if emit is Some(write) {
+    write(
+      "t_ns,id,metric,value,valid,reason,source_lines,jsonl_line,fallback_id\n",
+    )
+  }
   let shapes : Array[Json] = []
   let evals = frames.filter(f => inside(f.t, ew))
   if evals.is_empty() {
@@ -439,12 +480,20 @@ pub fn evaluate(
         }
       }
     }
+    // Compute each member's source label once per tick, not twice per pair.
+    let sources : Map[String, String] = Map([])
     for id in ids {
       let valid = complete(f, [id], span)
       if on_pose is Some(visit) {
         visit(t, id, f.y.get(id).map(p => p.p), f.x.get(id).map(p => p.p))
       }
-      let lines = refs(f, id)
+      let lines = if emit is None {
+        ""
+      } else {
+        let label = refs(f, id)
+        sources[id] = label
+        label
+      }
       let delta = if valid { Some(f.x[id].p.sub(f.y[id].p)) } else { None }
       let why = "missing_or_span"
       let err = delta.map(d => d.norm())
@@ -494,7 +543,11 @@ pub fn evaluate(
           id,
           "rpe",
           value,
-          refs(g, id) + "|" + lines,
+          if emit is None {
+            ""
+          } else {
+            refs(g, id) + "|" + lines
+          },
           if cont {
             "no_orientation"
           } else {
@@ -533,6 +586,11 @@ pub fn evaluate(
         },
       )
     }
+    let extra = if emit is None || tr.lines.is_empty() {
+      ""
+    } else {
+      "|" + cfg.leaders.map(id => sources[id]).join("|")
+    }
     for pair in pairs {
       let a = pair[0]
       let b = pair[1]
@@ -561,14 +619,11 @@ pub fn evaluate(
       } else {
         None
       }
-      let lines = refs(f, a) +
-        "|" +
-        refs(f, b) +
-        (if tr.lines.is_empty() {
-          ""
-        } else {
-          "|" + cfg.leaders.map(id => refs(f, id)).join("|")
-        })
+      let lines = if emit is None {
+        ""
+      } else {
+        sources[a] + "|" + sources[b] + extra
+      }
       c.record(t, key, "distance", delta, lines, "missing_or_span")
       c.record(
         t,
@@ -714,7 +769,7 @@ pub fn evaluate(
     "events": @json.to_json(events),
     "control": @json.to_json(control),
     "schema_version": 1,
-    "version": "0.8.0",
+    "version": "0.9.0",
     "config": @json.to_json(cfg),
     "units": "m, ns, deg; shape diagnostics dimensionless",
     "frames": evals.length(),
