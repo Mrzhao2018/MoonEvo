@@ -169,11 +169,9 @@ fn dynamics(
     periods.push(ticks[i] - ticks[i - 1])
   }
   periods.sort()
-  let cadence = if n >= 2 {
-    periods[(n - 2) / 2].to_double() / 1.0e9
-  } else {
-    0.0
-  }
+  let period = if n >= 2 { periods[(n - 2) / 2] } else { 0L }
+  let cadence = period.to_double() / 1.0e9
+  let limit = cadence_limit(period)
   for i, f in frames {
     let delta = if same_frame && complete(f, [id], span) {
       Some(f.x[id].p.sub(f.y[id].p))
@@ -186,7 +184,10 @@ fn dynamics(
       0.0
     }
 
-    if delta is Some(d) && previous is Some(p) && dt > 0 && dt <= 3.0 * cadence {
+    if delta is Some(d) &&
+      previous is Some(p) &&
+      dt > 0 &&
+      motion_continuous(frames[i - 1], f, id, limit) {
       let speed = d.sub(p).scale(1.0 / dt)
       speeds.push(speed.norm())
       if velocity is Some(v) {
@@ -200,17 +201,7 @@ fn dynamics(
     previous = delta
   }
   let axes : Map[String, Json] = Map([])
-  let window = motion_window(
-    frames,
-    id,
-    span,
-    if n >= 2 {
-      periods[(n - 2) / 2]
-    } else {
-      0L
-    },
-    same_frame,
-  )
+  let window = motion_window(frames, id, span, period, same_frame)
   if window.planned.length() >= 2 {
     for axis in ["x", "y", "z"] {
       let read = fn(p : V) {

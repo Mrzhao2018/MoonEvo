@@ -48,3 +48,53 @@ test "constant speed and stationary signals have no identifiable motion lag" {
   assert_true(motion_lag(x, x, 0.1) is Null)
   assert_true(motion_lag(x.map(_ => 0.0), x, 0.1) is Null)
 }
+
+///|
+test "a gap of exactly three periods keeps derivatives, one ns more splits them" {
+  let ticks = [0L, 300000000L, 1200000000L, 1500000000L]
+  for extra in [0L, 1L] {
+    let frames : Array[Frame] = []
+    for i, t in ticks {
+      let p : Pose = {
+        t,
+        p: v(0, 0, 0),
+        source: "r",
+        line: i,
+        normalized: false,
+        rot: None,
+      }
+      let x = {
+        ..p,
+        t: if i >= 2 {
+          t + extra
+        } else {
+          t
+        },
+        p: v(t.to_double() / 1.0e9, 0, 0),
+      }
+      frames.push({ t, y: { "A": p }, x: { "A": x }, })
+    }
+    let d = dynamics(frames, "A", 1L, ticks, true)
+    if extra == 0L {
+      assert_true(
+        d
+        is {
+          "velocity_samples": 3,
+          "acceleration_samples": 2,
+          "sampling": { "segments": 1, .. },
+          ..
+        },
+      )
+    } else {
+      assert_true(
+        d
+        is {
+          "velocity_samples": 2,
+          "acceleration_samples": 0,
+          "sampling": { "segments": 2, .. },
+          ..
+        },
+      )
+    }
+  }
+}

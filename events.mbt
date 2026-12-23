@@ -27,13 +27,11 @@ pub fn detect_events(
   }
   steps.sort()
   let limit = if steps.is_empty() {
-    0.0
+    0L
   } else {
-    steps[(steps.length() - 1) / 2].to_double() * 3.0
+    cadence_limit(steps[(steps.length() - 1) / 2])
   }
-  let gap = fn(i : Int32) {
-    i > 0 && (times[i] - times[i - 1]).to_double() > limit
-  }
+  let gap = fn(i : Int32) { i > 0 && times[i] - times[i - 1] > limit }
   let state = fn(i : Int32) {
     match errors[i] {
       None => "missing"

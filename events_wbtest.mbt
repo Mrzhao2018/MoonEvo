@@ -29,3 +29,19 @@ test "missing sample does not certify recovery" {
   let e = detect_events([1L, 2L], [Some(0.2), None], "A", threshold_m=0.1)
   assert_true(e[0] is { "end": "unavailable", "return_ns": Null, .. })
 }
+
+///|
+test "event boundaries remain exact above double integer precision" {
+  let d = 4000000000000000L
+  let errors = [Some(1.0), Some(1.0), Some(1.0), Some(1.0)]
+  for extra in [0L, 1L] {
+    let e = detect_events(
+      [0L, d, 4L * d + extra, 5L * d + extra],
+      errors,
+      "A",
+      threshold_m=0.1,
+    )
+    assert_eq(e.length(), if extra == 0L { 1 } else { 2 })
+  }
+  assert_eq(cadence_limit(@int64.MAX_VALUE), @int64.MAX_VALUE)
+}

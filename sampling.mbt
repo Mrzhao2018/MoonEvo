@@ -1,4 +1,22 @@
 ///|
+/// Use integer nanoseconds for the inclusive three-period boundary.
+fn cadence_limit(period : Int64) -> Int64 {
+  if period > @int64.MAX_VALUE / 3L {
+    @int64.MAX_VALUE
+  } else {
+    period * 3L
+  }
+}
+
+///|
+/// Call only after both frames have a valid pair for this robot.
+fn motion_continuous(p : Frame, f : Frame, id : String, limit : Int64) -> Bool {
+  within(p.t, f.t, limit) &&
+  within(p.x[id].t, f.x[id].t, limit) &&
+  within(p.y[id].t, f.y[id].t, limit)
+}
+
+///|
 priv struct MotionWindow {
   planned : Array[V]
   est : Array[V]
@@ -18,11 +36,7 @@ fn motion_window(
   same_frame : Bool,
 ) -> MotionWindow {
   let n = frames.length()
-  let limit = if period > @int64.MAX_VALUE / 3L {
-    @int64.MAX_VALUE
-  } else {
-    period * 3L
-  }
+  let limit = cadence_limit(period)
   let mut run = 0
   let mut begin = 0
   let mut size = 0
@@ -46,13 +60,8 @@ fn motion_window(
       (i > 0 && gap(f.t, frames[i - 1].t) != Some(period)) {
       exact = false
     }
-    if run > 0 {
-      let p = frames[i - 1]
-      if !within(p.t, f.t, limit) ||
-        !within(p.x[id].t, x, limit) ||
-        !within(p.y[id].t, r, limit) {
-        run = 0
-      }
+    if run > 0 && !motion_continuous(frames[i - 1], f, id, limit) {
+      run = 0
     }
     if run == 0 {
       segments += 1
