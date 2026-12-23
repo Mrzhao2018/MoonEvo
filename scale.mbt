@@ -27,7 +27,10 @@ pub fn travel_ratios(
   }
   periods.sort()
   let limit = cadence_limit(periods[(n - 2) / 2])
-  let distances = Array::make(n, (0.0, 0.0))
+  // A window is the suffix of the preceding block plus the current prefix.
+  // Only add nonnegative lengths: subtracting an expired jump can erase
+  // millimetre travel. Reuse suffix slots as the current block fills up.
+  let distances = Array::make(intervals, (0.0, 0.0))
   let mut valid = 0
   let mut planned = 0.0
   let mut measured = 0.0
@@ -43,17 +46,32 @@ pub fn travel_ratios(
     let p = c.sub(a).norm()
     let q = d.sub(b).norm()
     guard p.is_finite() && q.is_finite() else { fail("nonfinite travel") }
-    distances[i] = (p, q)
-    if valid >= intervals {
-      let (r, x) = distances[i - intervals]
-      planned -= r
-      measured -= x
+    let slot = valid % intervals
+    if slot == 0 && valid > 0 {
+      for j in 1..<intervals {
+        let k = intervals - j
+        let (r, x) = distances[k]
+        let (u, y) = distances[k - 1]
+        distances[k - 1] = (r + u, x + y)
+      }
+      planned = 0.0
+      measured = 0.0
     }
+    distances[slot] = (p, q)
     valid += 1
     planned += p
     measured += q
-    if valid >= intervals && planned >= min_distance_m {
-      let ratio = measured.max(0.0) / planned
+    if valid < intervals {
+      continue
+    }
+    let (r, x) = if slot + 1 == intervals {
+      (0.0, 0.0)
+    } else {
+      distances[slot + 1]
+    }
+    let distance = planned + r
+    if distance.is_finite() && distance >= min_distance_m {
+      let ratio = (measured + x) / distance
       if ratio.is_finite() {
         out[i] = Some(ratio)
       }
