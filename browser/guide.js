@@ -68,11 +68,16 @@ function recap(){
     const section=part(box,'section','')
     part(section,'strong',value);part(section,'span',text)
   }
+  const holdouts=comparison.rows.filter(r=>r.metric.startsWith('holdout:'))
+  const table=['| 跟随机 | 共同帧 | 同步收拢 | 9 号机延迟收拢 |','|---|---:|---:|---:|',
+    ...holdouts.map(r=>'| '+r.metric.split(':')[1]+' | '+r.common+' | '+r.runs.map(v=>cm(v.rmse)).join(' | ')+' |')]
+  const totals=comparison.aggregates.holdout
   el('brief').onclick=()=>download('MoonEvo-corridor.md',[
     '# 十机穿越窄道 · 合成对照','MoonEvo '+data.summary.version+' · 通道宽 2.40 m',
     ...facts.map(([v,text])=>'**'+v+'**　'+text),
     '四架领机确定仿射变换，其他六架独立留出评估。延迟为预设条件，仅模拟质点运动，不能据此判断实飞安全。',
-    '## 共同样本对比','~~~text\n'+comparisonText+'\n~~~'
+    '## 各跟随机的全程留出 RMSE',table.join('\n'),
+    '按序列等权汇总 '+totals[0].samples+' 个共同样本，同步组为 '+cm(totals[0].equal_series)+'，延迟组为 '+cm(totals[1].equal_series)+'。结果四舍五入到 0.01 cm。'
   ].join('\n\n'))
   el('recap').showModal()
 }

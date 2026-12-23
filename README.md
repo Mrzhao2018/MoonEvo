@@ -11,12 +11,19 @@
 ## 浏览器快速开始
 
 1. 在 [GitHub Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) 打开最近一次成功的 main 构建，下载 **Artifacts → MoonEvo-Studio**。解压后用支持 WasmGC 的浏览器打开 `MoonEvo-Studio.html`。也可以按下方命令从源码生成。
-2. 默认打开 **十机 · 穿越窄道**，停在 9 号机偏差最大的 4.60 秒。点击 **巡航接近** 从头播放，或点击俯视航线跳转。俯视图的空心点代表水平位置相同、高度不同的 5、6 号机。
-3. 点击 **导入轨迹**，分别拖入参考和估计数据，选择格式并开始分析。点击曲线查看原始行，从右上角导出本次结果。
+2. 默认打开 **十机 · 穿越窄道**。点顶部 **演示导览** 从头播放，系统在偏差峰值暂停。可随时按 Esc 返回自由分析。
+3. 点 **查看机间矩阵 → 与同步组对比 → 查看结论**。可导出包含六架跟随机的 Markdown 摘要和对比 JSON。退出后恢复之前保存的实验组。
+4. 点击 **导入轨迹**，分别拖入参考和估计数据，选择格式并开始分析。点击曲线查看原始行，从右上角导出本次结果。
 
 队形视图跟随参考中心，默认只标注选中的成员。多个成员位于同一空间点时，点击同位标记可轮换选中，也可通过下方成员列表选择。播放时仅在相邻且相隔不超过 100 ms 的有效位置之间补绘画面。暂停、逐帧、指标与导出均使用实际评估帧。
 
 工作台在 Web Worker 内运行 HTML 内嵌的 MoonBit WasmGC 模块。无需服务器，页面不上传轨迹。导出的报告可能包含原始行号和数据来源。
+
+### 从矩阵读出异常
+
+![4.60 秒时第 9 行和第 9 列出现相对位置偏差](docs/studio-guide.png)
+
+在峰值帧，矩阵有 18 个亮格，正反两个方向合并后是 9 个机对。切到对照页，查看单机和整组的区别。9 号机全程留出 RMSE 为 18.45 cm，六架跟随机按序列等权汇总后为 7.53 cm。
 
 ### v1.0.0-rc.1 · 候选版
 
@@ -185,7 +192,7 @@ node validation/wasm.cjs out/check
 
 ## English quick start
 
-MoonEvo evaluates individual trajectories, relative poses and formation geometry in MoonBit. Run `moon update`, `moon build browser --target wasm-gc --release` and `node browser/build.cjs`. Open `out/MoonEvo-Studio.html` in a WasmGC-capable browser. Choose a built-in experiment or drop one UTF-8 file per side. CSV uses integer nanoseconds and TUM uses decimal seconds. Positions are in metres and quaternion order is xyzw. Computation stays on the device.
+MoonEvo evaluates individual trajectories, relative poses and formation geometry in MoonBit. Run `moon update`, `moon build browser --target wasm-gc --release` and `node browser/build.cjs`. Open `out/MoonEvo-Studio.html` in a WasmGC-capable browser. In the default corridor example, select **演示导览** to replay the peak, inspect affected pairs and compare with a synchronized baseline. Choose a built-in experiment or drop one UTF-8 file per side. CSV uses integer nanoseconds and TUM uses decimal seconds. Positions are in metres and quaternion order is xyzw. Computation stays on the device.
 
 Download the **MoonEvo-Windows-x64** artifact from [Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) for the [portable CLI](docs/portable.md). See the [developer guide and benchmarks](docs/developers.md) for local MoonBit integration and chunked export.
 

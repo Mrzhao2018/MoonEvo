@@ -4,6 +4,10 @@
 
 Extract the entire archive. Open PowerShell beside moonevo.exe and choose a new output directory for each run. No MoonBit installation is required.
 
+双击 MoonEvo-Studio.html，点击顶部“演示导览”。动画在 4.60 秒暂停。依次查看机间矩阵、同步对照和结论，导出 Markdown 摘要。
+
+Open MoonEvo-Studio.html and select 演示导览. The replay pauses at 4.60 s. Follow the highlighted buttons to inspect the matrix, compare runs and export the findings.
+
 ~~~powershell
 .\moonevo.exe --version
 .\moonevo.exe --help

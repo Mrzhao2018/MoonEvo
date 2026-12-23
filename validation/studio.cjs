@@ -53,7 +53,7 @@ async function main(){
       return require('node:fs').readFileSync(await file.path(),'utf8')
     }
     const brief=await save('#brief')
-    for(const text of ['63.56 cm','18.45 cm','9 个机对','400 帧'])assert.ok(brief.includes(text))
+    for(const text of ['63.56 cm','18.45 cm','9 个机对','400 帧','| 9 | 400 | 0.00 cm | 18.45 cm |','7.53 cm'])assert.ok(brief.includes(text))
     assert.equal(JSON.parse(await save('#evidence')).aggregates.holdout[1].samples,2400)
     await p.click('#finish')
     await p.click('[data-panel=compare]')
