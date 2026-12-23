@@ -22,11 +22,15 @@ pub fn decode(String) -> Config raise
 
 pub fn det(Array[V]) -> Double
 
+pub fn detect_events(Array[Int64], Array[Double?], String, threshold_m~ : Double) -> Array[@json.Json] raise
+
 pub fn direction(Bool) -> String
 
 pub fn distance_error(V, V, V, V) -> Double
 
-pub fn evaluate(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, (String) -> Unit, interpolate_ns? : Int64, on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit, on_pose? : (Int64, String, V?, V?) -> Unit) -> Report raise
+pub fn evaluate(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, (String) -> Unit, threshold_m? : Double, interpolate_ns? : Int64, on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit, on_pose? : (Int64, String, V?, V?) -> Unit) -> Report raise
+
+pub fn event_threshold(String) -> Double raise
 
 pub fn example(String) -> Config
 

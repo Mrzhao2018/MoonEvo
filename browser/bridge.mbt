@@ -188,6 +188,7 @@ fn run(text : String) -> Json raise {
     est,
     @e.trace("", ""),
     fn(row) { csv.write_string(row) },
+    threshold_m=@e.event_threshold(get("threshold_m")),
     interpolate_ns?=bound,
     on_pair=fn(a, b, r, s, x, y) {
       for

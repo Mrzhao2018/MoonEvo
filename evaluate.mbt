@@ -244,6 +244,7 @@ pub fn evaluate(
   estimate : Map[String, Array[Pose]],
   tr : Trace,
   emit : (String) -> Unit,
+  threshold_m~ : Double = 0.1,
   interpolate_ns? : Int64,
   on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
   on_pose? : (Int64, String, V?, V?) -> Unit,
@@ -690,7 +691,15 @@ pub fn evaluate(
       ),
     ),
   ]
+  let events = []
+  let ticks = evals.map(f => f.t)
+  for id in ids {
+    let errors = c.plots["raw:" + id].map(p => p.map(q => q.1))
+    events.append(detect_events(ticks, errors, id, threshold_m~))
+  }
   let summary : Json = {
+    "threshold_m": threshold_m,
+    "events": @json.to_json(events),
     "schema_version": 1,
     "version": "0.6.0",
     "config": @json.to_json(cfg),

@@ -71,6 +71,14 @@ fn execute(args : Array[String]) -> Unit raise {
     compare_runs(args[3], args[4:].to_owned())
     return
   }
+  let n = args.length()
+  let (args, threshold) = if n >= 7 &&
+    args[1] != "scan" &&
+    args[n - 2] == "--threshold-m" {
+    (args[:n - 2].to_owned(), @e.event_threshold(args[n - 1]))
+  } else {
+    (args, 0.1)
+  }
   let (args, offsets) = match args {
     [
       exe,
@@ -108,7 +116,7 @@ fn execute(args : Array[String]) -> Unit raise {
     [_, "eval", "--config", path, "--out", dest] => ("eval", path, dest)
     _ => {
       println(
-        "moonevo demo pair|direction|tetra --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] | scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
+        "optional final --threshold-m METRES for demo/eval/flight. moonevo demo pair|direction|tetra --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] | scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
       )
       @env.exit(2)
     }
@@ -208,6 +216,7 @@ fn execute(args : Array[String]) -> Unit raise {
     b,
     tr,
     fn(s) { csv.write_string(s) },
+    threshold_m=threshold,
     interpolate_ns?=bound,
   )
   if op == "demo" && name != "direction" {

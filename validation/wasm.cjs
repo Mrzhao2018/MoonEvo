@@ -33,6 +33,11 @@ async function main(){
     }
   }
   assert.equal(peak,92)
+  assert.equal(pass.summary.events.length,1)
+  const event=pass.summary.events[0]
+  assert.deepEqual([event.first,event.peak,event.return_ns,event.end],[59,92,'6300000000','recovered'])
+  compare(event.peak_m,maxError,'event peak')
+  assert.ok((await evaluate(wasm,{demo:'pair',threshold_m:'-1'})).error)
   assert.ok(minWall>=.39999&&minPair>=.74999)
   compare(maxError,.6355935,'delayed contraction')
   compare(pass.summary.metrics['holdout:9'].maximum,maxError,'holdout isolates lag')
