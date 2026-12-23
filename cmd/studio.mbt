@@ -54,6 +54,7 @@ fn fleet_page(
   let ids = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
   let axis = refs[cfg.anchor].map(p => p.t)
   let data : Map[String, Json] = Map([])
+  data["leaders"] = @json.to_json(cfg.leaders)
   data["ids"] = @json.to_json(ids)
   data["time"] = @json.to_json(axis.map(t => t.to_double() / 1.0e9))
   data["flight"] = @json.to_json(!trace.lines.is_empty())

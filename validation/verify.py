@@ -179,6 +179,8 @@ with tempfile.TemporaryDirectory() as work:
     assert len(fleet["time"]) == 400 and len(fleet["ids"]) == 10
     assert fleet["raw4"][340:360] == [None]*20 and fleet["rows"][359][3] is None
     assert fleet["raw4"][360] and fleet["raw7"][341]
+    assert fleet["leaders"] == ["1","4","7","8"]
+    assert len(set(fleet["ids"]) - set(fleet["leaders"])) == 6
     if flight:
         run("flight", "--data", flight, "--out", tmp / "flight")
         times = {r["t_ns"]: i for i, r in enumerate(read(flight / "trace.csv"))}

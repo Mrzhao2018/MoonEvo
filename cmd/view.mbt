@@ -19,6 +19,9 @@ fn render_page(data : Json) -> String {
     #|h2{font-size:16px;margin:0}strong{display:block;font:600 32px/1.5 system-ui}hr{border:0;border-top:1px solid #e1e8ea;margin:16px 0}
     #|#note{color:#506774;margin:4px 0}#legend{font-size:13px}.scene small{color:#98b4c2}
     #|@media(max-width:850px){section{grid-template-columns:1fr}main,article,footer{padding:12px}button{padding:6px 9px}}
+    #|#roster{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+    #|#roster button{padding:4px;font-size:13px}#roster button:disabled{opacity:.45}
+    #|#coord{display:block;margin-top:6px}#legend span{margin-right:12px}
     #|</style>
     #|<main><header><b>◒ MoonEvo <i>Studio</i></b><span id="title">双机轨迹 · 合成实验</span></header>
     #|<section><article class="scene">
@@ -27,7 +30,7 @@ fn render_page(data : Json) -> String {
     #|<div class="row between"><span id="legend">● 飞机 A　● 飞机 B　┄ 参考</span><small>拖动旋转 · 滚轮缩放</small></div>
     #|</article><article>
     #|<nav id="modes"><button data-mode="raw">原始</button><button data-mode="individual">逐机对齐</button><button data-mode="shared">共享对齐</button></nav>
-    #|<hr><small id="label">全时段位置 RMSE</small><strong id="rmse"></strong><p id="note"></p>
+    #|<div hidden id="roster"></div><small id="coord"></small><hr><small id="label">全时段位置 RMSE</small><strong id="rmse"></strong><p id="note"></p>
     #|<hr><div class="row between"><h2 id="metric">原始间距误差</h2><b id="gap"></b></div>
     #|<canvas id="chart" width="800" height="290" aria-label="点击曲线跳转"></canvas>
     #|<small id="source"></small>
@@ -43,12 +46,23 @@ fn render_page(data : Json) -> String {
     #|slider.max=last
     #|const colors=['#5ce3c3','#ffae6c'], ids=d.ids
     #|let center=[0,0,0],scale=320
+    #|let selected=fleet?ids.find(id=>!d.leaders.includes(id)):ids[0],hits=[]
+    #|const leader=id=>fleet&&d.leaders.includes(id)
+    #|function choose(id){selected=id;draw(frame)}
     #|if(fleet){
+    #| el('roster').hidden=false
+    #| for(const id of ids){
+    #|  const button=document.createElement('button')
+    #|  button.textContent=(leader(id)?'◆ ':'● ')+id
+    #|  button.setAttribute('aria-label',(leader(id)?'领机 ':'跟随机 ')+id)
+    #|  button.id='robot'+id;button.onclick=()=>choose(id)
+    #|  el('roster').appendChild(button)
+    #| }
     #| el('title').textContent=d.flight?'十机轨迹 · 本地实验':'十机轨迹 · 合成实验'
     #| el('label').textContent='当前帧可用位置'
     #| el('modes').hidden=true
     #| el('metric').textContent='测量覆盖'
-    #| el('legend').textContent='短线为最近轨迹 · 浅色点为目标'
+    #| el('legend').innerHTML='<span style="color:#ffae6c">◆ 领机</span><span style="color:#5ce3c3">● 跟随机</span>浅色点为目标'
     #|
     #|}
     #|function project(p){
@@ -91,7 +105,7 @@ fn render_page(data : Json) -> String {
     #| }
     #| const markers=[]
     #| ids.forEach((id,j)=>{
-    #|  const ink=colors[j%colors.length],track=d[mode+id],ref=d['ref'+id]
+    #|  const ink=fleet?(leader(id)?colors[1]:colors[0]):colors[j%colors.length],track=d[mode+id],ref=d['ref'+id]
     #|  if(!fleet)path(ctx,ref.map(project),'#a4bbc5',3,[9,10])
     #|  if(!fleet)path(ctx,track.map(p=>p&&project(p)),ink+'77',3)
     #|  path(ctx,track.slice(Math.max(0,frame-32),frame+1).map(p=>p&&project(p)),ink,6)
@@ -101,8 +115,12 @@ fn render_page(data : Json) -> String {
     #|  markers.push({p,id,ink})
     #| })
     #| if(!fleet&&markers.length===2)path(ctx,markers.map(m=>m.p),'#9fb5bc')
+    #| hits=markers
     #| for(const {p,id,ink} of markers.sort((a,b)=>a.p[2]-b.p[2])){
-    #|  dot(ctx,p,ink+'33',33);dot(ctx,p,'#102531',21);dot(ctx,p,ink,15)
+    #|  if(fleet&&selected===id)dot(ctx,p,'white',26)
+    #|  dot(ctx,p,ink+'33',33);dot(ctx,p,'#102531',21)
+    #|  if(leader(id)){ctx.save();ctx.translate(p[0],p[1]);ctx.rotate(Math.PI/4);ctx.fillStyle=ink;ctx.fillRect(-12,-12,24,24);ctx.restore()}
+    #|  else dot(ctx,p,ink,15)
     #|  ctx.fillStyle='#fff';ctx.fillText(id,p[0]+24,p[1]-16)
     #| }
     #| el('top').setAttribute('aria-pressed',pitch===Math.PI/2)
@@ -110,6 +128,12 @@ fn render_page(data : Json) -> String {
     #|}
     #|const map=el('map')
     #|map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]}
+    #|map.onpointerup=e=>{
+    #| if(!fleet||!drag||Math.hypot(e.clientX-drag[0],e.clientY-drag[1])>5)return
+    #| const x=e.offsetX*1400/map.clientWidth,y=e.offsetY*840/map.clientHeight
+    #| const hit=hits.slice().reverse().find(m=>Math.hypot(m.p[0]-x,m.p[1]-y)<36)
+    #| if(hit)choose(hit.id)
+    #|}
     #|map.onlostpointercapture=()=>drag=null
     #|map.onpointermove=e=>{
     #| if(!drag)return
@@ -123,11 +147,14 @@ fn render_page(data : Json) -> String {
     #|function present(i){return ids.filter(id=>d['raw'+id][i])}
     #|function details(){
     #| if(fleet){
+    #|  for(const id of ids)el('robot'+id).setAttribute('aria-pressed',id===selected)
+    #|  const point=d['raw'+selected][frame],role=leader(selected)?'领机':'跟随机'
+    #|  el('coord').textContent=role+' '+selected+' · '+(point?'XYZ (m)  '+point.map(v=>v.toFixed(3)).join(' / '):'缺测')
     #|  const seen=present(frame),missing=ids.filter(id=>!seen.includes(id))
     #|  el('rmse').textContent=seen.length+' / '+ids.length
     #|  el('note').textContent=missing.length?'缺测 ID '+missing.join('、')+'，轨迹中断，不插值。':'当前快照包含所有机器人位置。'
     #|  el('gap').textContent=(100*seen.length/ids.length).toFixed(0)+'%'
-    #|  el('source').textContent=d.flight?'JSONL 第 '+d.original[frame]+' 行':'估计表行号 '+d.rows[frame].map(x=>x??'—').join(' / ')
+    #|  el('source').textContent=d.flight?'JSONL 第 '+d.original[frame]+' 行':'estimate.csv · '+role+' '+selected+' · 行 '+(d.rows[frame][ids.indexOf(selected)]??'—')
     #|  path(g,d.time.map((t,i)=>[X(t),215-16*present(i).length]),'#0b827c',4)
     #|  g.fillStyle='#137d79';g.fillText('10 台',40,38)
     #|  return
