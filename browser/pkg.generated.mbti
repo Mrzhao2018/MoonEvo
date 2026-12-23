@@ -1,0 +1,19 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "mrzhao2018/moonevo/browser"
+
+// Values
+pub fn append(Int32) -> Unit
+
+pub fn compute() -> Int32
+
+pub fn reset() -> Unit
+
+pub fn unit_at(Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

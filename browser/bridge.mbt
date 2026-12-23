@@ -1,0 +1,155 @@
+///|
+let request : StringBuilder = StringBuilder()
+
+///|
+let result : Ref[String] = Ref("")
+
+///|
+#export_name("reset")
+pub fn reset() -> Unit {
+  request.reset()
+  result.val = ""
+}
+
+///|
+#export_name("append")
+pub fn append(cp : Int32) -> Unit {
+  request.write_char(cp.to_char().unwrap())
+}
+
+///|
+#export_name("unit_at")
+pub fn unit_at(i : Int32) -> Int32 {
+  result.val[i].to_int()
+}
+
+///|
+#export_name("compute")
+pub fn compute() -> Int32 {
+  let data = run(request.to_string()) catch {
+    err => Json::object({ "error": @json.to_json(err.to_string()) })
+  }
+  result.val = data.stringify()
+  result.val.length()
+}
+
+///|
+fn run(text : String) -> Json raise {
+  guard @json.parse(text, reject_duplicate_keys=true) is Object(o) else {
+    fail("expected request")
+  }
+  let get = fn(key : String) {
+    match o.get(key) {
+      Some(String(s)) => s
+      _ => ""
+    }
+  }
+  let demo = get("demo")
+  let input = fn(key : String, estimated : Bool) {
+    match demo {
+      "tetra" => @e.tetra(estimated)
+      "direction" => @e.direction(estimated)
+      "pair" => @e.pair(estimated)
+      _ => get(key)
+    }
+  }
+  let tum = if get("format") == "tum" { "A" } else { "" }
+  let ref_text = input("reference", false)
+  let est_text = input("estimate", true)
+  let custom = get("config")
+  let mut cfg = if custom == "" {
+    @e.example(if demo == "tetra" { "tetra" } else { "pair" })
+  } else {
+    @e.decode(custom)
+  }
+  if cfg.reference.length() != 1 ||
+    cfg.estimate.length() != 1 ||
+    cfg.trace != "" {
+    fail("expected one file per side without flight trace")
+  }
+  let a = cfg.reference[0]
+  let b = cfg.estimate[0]
+  if a.path.contains_any(chars=",|\n\r\"") ||
+    b.path.contains_any(chars=",|\n\r\"") {
+    fail("unsupported CSV source label")
+  }
+  let refs = @e.parse(
+    ref_text,
+    a.path,
+    tum_id=if custom == "" {
+      tum
+    } else if a.format == "tum" {
+      a.id
+    } else {
+      ""
+    },
+    offset=@e.ns(a.offset_ns),
+  )
+  let ids = refs.keys().to_array()
+  ids.sort()
+  if custom == "" && demo == "" {
+    let source = fn(file : @e.Input) {
+      {
+        ..file,
+        format: if tum == "" {
+          "csv"
+        } else {
+          "tum"
+        },
+        id: tum,
+        source: "local",
+      }
+    }
+    let offset = if get("offset_ns") == "" { "0" } else { get("offset_ns") }
+    let tol = if get("tolerance_ns") == "" { "0" } else { get("tolerance_ns") }
+    cfg = {
+      ..cfg,
+      anchor: ids[0],
+      reference: [source(a)],
+      estimate: [{ ..source(b), offset_ns: offset, }],
+      tolerance_ns: tol,
+      max_span_ns: tol,
+    }
+  }
+  let est = @e.parse(
+    est_text,
+    b.path,
+    tum_id=if custom == "" {
+      tum
+    } else if b.format == "tum" {
+      b.id
+    } else {
+      ""
+    },
+    offset=@e.ns(cfg.estimate[0].offset_ns),
+  )
+  guard refs.get(cfg.anchor) is Some(anchor) else { fail("missing anchor") }
+  let n = ids.length()
+  let pairs = if cfg.pairs.is_empty() {
+    n * (n - 1) / 2
+  } else {
+    cfg.pairs.length()
+  }
+  if n > 64 || anchor.length() > 500000 / (8 * n + 4 * pairs + 20) {
+    fail("browser sample budget exceeded; use a shorter segment or the CLI")
+  }
+  let bound = if get("interpolate_ns") == "" {
+    None
+  } else {
+    Some(@e.ns(get("interpolate_ns")))
+  }
+  let csv = StringBuilder()
+  let report = @e.evaluate(
+    cfg,
+    refs,
+    est,
+    @e.trace("", ""),
+    fn(row) { csv.write_string(row) },
+    interpolate_ns?=bound,
+  )
+  {
+    "summary": report.summary,
+    "csv": csv.to_string(),
+    "ids": @json.to_json(ids),
+  }
+}

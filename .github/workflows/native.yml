@@ -12,6 +12,9 @@ jobs:
       - run: moon fmt --check
       - run: ./scripts/check.ps1 -Out out/ci
       - run: node validation/labels.cjs out/ci/tetra/studio.html
+      - run: moon test . --target wasm-gc
+      - run: moon build browser --target wasm-gc --release
+      - run: node validation/wasm.cjs out/ci
   reference:
     runs-on: windows-latest
     steps:

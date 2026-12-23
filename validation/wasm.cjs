@@ -1,0 +1,47 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const evaluate = require('../browser/engine.js')
+const wasm = fs.readFileSync('_build/wasm-gc/release/build/browser/browser.wasm')
+const out = process.argv[2]
+const read = path => fs.readFileSync(path,'utf8')
+function compare(a,b,label) {
+  if (typeof a === 'number') {
+    assert.ok(typeof b === 'number' && Math.abs(a-b) <= 1e-8 * (1+Math.abs(b)), label)
+  } else if (a && typeof a === 'object') {
+    assert.deepEqual(Object.keys(a).sort(),Object.keys(b).sort(),label)
+    for (const k of Object.keys(a)) compare(a[k],b[k],label+'.'+k)
+  } else assert.equal(a,b,label)
+}
+async function main(){
+  for (const demo of ['pair','direction','tetra','custom']) {
+    const request = demo === 'custom' ? {
+      config:read('examples/pair.json'),reference:read('examples/reference.csv'),
+      estimate:read('examples/estimate.csv')
+    } : {demo}
+    const result = await evaluate(wasm,request)
+    assert.equal(result.error,undefined)
+    const base = out+'/'+demo+'/'
+    const rows = read(base+'samples.csv').trimEnd().split(/\r?\n/)
+    const actual = result.csv.trimEnd().split('\n')
+    assert.equal(actual.length,rows.length)
+    for(let i=0;i<rows.length;i++){
+      const a=actual[i].split(','), b=rows[i].split(',')
+      if(i && a[4]==='1'){
+        compare(Number(a[3]),Number(b[3]),demo+' line '+i)
+        a[3]=b[3]
+      }
+      assert.equal(a.join(','),rows[i])
+    }
+    compare(result.summary,JSON.parse(read(base+'summary.json')),demo)
+    console.log(demo,rows.length-1,'rows verified')
+  }
+  const reference='t_ns,robot_id,x,y,z\n1700000000000000001,机🚁,0,0,0\n1700000000000000002,机🚁,1,0,0'
+  const estimate=reference.replace('000000002,','000000003,').replace(',1,0,0',',2,0,0')
+  const r=await evaluate(wasm,{reference,estimate,interpolate_ns:'2'})
+  assert.equal(r.summary.metrics['raw:机🚁'].rmse,0)
+  assert.equal(r.summary.evaluation_last_ns,'1700000000000000002')
+  const tum='0.000000001 1 2 3 0 0 0 1\n0.000000002 2 3 4 0 0 0 1'
+  assert.equal((await evaluate(wasm,{reference:tum,estimate:tum,format:'tum'})).summary.metrics['raw:A'].valid,2)
+  assert.ok((await evaluate(wasm,{reference,estimate:'bad'})).error)
+}
+main().catch(err=>{console.error(err);process.exitCode=1})
