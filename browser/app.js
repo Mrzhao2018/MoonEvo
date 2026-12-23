@@ -14,7 +14,7 @@ function stop(){
   cancelAnimationFrame(playing);playing=0;set('play','▶ 播放')
 }
 function cancel(){
-  version++;worker?.terminate();stop()
+  cancelComparison();version++;worker?.terminate();stop()
   el('experiment').value=''
   for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
   data=null;paths=[];series=[];seconds=[]
@@ -47,6 +47,7 @@ for(const input of document.querySelectorAll('input[type=file]')){
 }
 for(const name of ['dragover','drop'])window.addEventListener(name,e=>e.preventDefault())
 el('clear').onclick=()=>{
+  clearComparison()
   for(const input of document.querySelectorAll('input[type=file]')){input.value='';input.onchange()}
   el('offset_ns').value=el('tolerance_ns').value='0'
   el('interpolate_ns').value='';el('format').value='csv'
@@ -246,7 +247,7 @@ map.onwheel=e=>{e.preventDefault();zoom=Math.max(.25,Math.min(6,zoom*Math.exp(-e
 el('reset').onclick=el('orbit').onclick=()=>{resetView();scene()}
 el('flat').onclick=()=>{yaw=0;pitch=Math.PI/2;scene()}
 function draw(){
-  if(!data)return
+  if(!data||panel==='compare')return
   if(panel==='matrix')heatmap();else{scene();insight()}
   slider.value=frame
   const item=series[frame],value=item?.value

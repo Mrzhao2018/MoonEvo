@@ -14,6 +14,8 @@ pub fn body_vector(Pose, Pose) -> V?
 
 pub fn closest_pair(Map[String, V]) -> Nearest?
 
+pub fn compare_reports(Array[(String, @json.Json, String)]) -> @json.Json raise
+
 pub fn decode(String) -> Config raise
 
 pub fn det(Array[V]) -> Double

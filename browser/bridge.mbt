@@ -44,9 +44,23 @@ fn run(text : String) -> Json raise {
       _ => ""
     }
   }
+  if o.get("compare") is Some(Array(entries)) {
+    let inputs = []
+    for entry in entries {
+      guard entry is Object(fields) &&
+        fields.get("label") is Some(String(name)) &&
+        fields.get("summary") is Some(summary) &&
+        fields.get("csv") is Some(String(csv)) else {
+        fail("invalid comparison entry")
+      }
+      inputs.push((name, summary, csv))
+    }
+    return { "comparison": @e.compare_reports(inputs) }
+  }
   let demo = get("demo")
   let input = fn(key : String, estimated : Bool) {
     match demo {
+      "ideal" => @e.tetra(false)
       "tetra" => @e.tetra(estimated)
       "direction" => @e.direction(estimated)
       "pair" => @e.pair(estimated)
@@ -58,7 +72,13 @@ fn run(text : String) -> Json raise {
   let est_text = input("estimate", true)
   let custom = get("config")
   let mut cfg = if custom == "" {
-    @e.example(if demo == "tetra" { "tetra" } else { "pair" })
+    @e.example(
+      if demo == "tetra" || demo == "ideal" {
+        "tetra"
+      } else {
+        "pair"
+      },
+    )
   } else {
     @e.decode(custom)
   }

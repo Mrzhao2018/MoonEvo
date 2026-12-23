@@ -692,7 +692,7 @@ pub fn evaluate(
   ]
   let summary : Json = {
     "schema_version": 1,
-    "version": "0.5.0",
+    "version": "0.6.0",
     "config": @json.to_json(cfg),
     "units": "m, ns, deg; shape diagnostics dimensionless",
     "frames": evals.length(),

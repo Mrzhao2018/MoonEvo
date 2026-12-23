@@ -24,6 +24,19 @@ async function main(){
       const gap=key=>{const [p,q]=result.vectors[key][120];return Math.hypot(...p.map((v,j)=>v-q[j]))}
       assert.ok(Math.abs(gap('A|B')-Math.SQRT2)<1e-9 && gap('B|A')<1e-9)
     }
+    if(demo==='tetra'){
+      const ideal=await evaluate(wasm,{demo:'ideal'})
+      const item=(label,r)=>({label,summary:r.summary,csv:r.csv})
+      const reports=[item('tetra',result),item('ideal',ideal)]
+      const {comparison:c,error}=await evaluate(wasm,{compare:reports})
+      assert.equal(error,undefined)
+      assert.equal(c.rows.find(x=>x.metric==='raw:4').common,380)
+      assert.equal(c.aggregates.raw[0].samples,3980)
+      assert.equal(c.aggregates.raw[1].equal_series,0)
+      assert.ok(Math.abs(c.aggregates.raw[0].equal_series-.19503629891570656)<1e-9)
+      const pair=await evaluate(wasm,{demo:'pair'})
+      assert.match((await evaluate(wasm,{compare:[reports[0],item('pair',pair)]})).error,/incompatible/)
+    }
     if(demo==='tetra')assert.equal(result.vectors['1|4'][0],null)
     const base = out+'/'+demo+'/'
     assert.equal(result.time.length,result.summary.frames)

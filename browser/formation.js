@@ -63,6 +63,9 @@ function selectTab(){
     b.setAttribute('aria-pressed',b.dataset.panel===panel)
   }
   const forming=panel==='formation'
+  const comparing=panel==='compare'
+  for(const id of ['dashboard','transport','rows'])el(id).hidden=comparing
+  el('comparison').hidden=!comparing
   const pairs=panel==='matrix'
   for(const id of ['matrix','vectorCard','pairSize'])el(id).hidden=!pairs
   for(const id of ['scene','story','stats','series'])el(id).hidden=pairs
@@ -75,6 +78,7 @@ function selectTab(){
 function changePanel(name,key){
   if(!data)return
   panel=name;selectTab()
+  if(name==='compare'){stop();showComparison();return}
   if(panel==='matrix'){selectPair();return}
   robot.value=''
   metric.value=key||'raw:'+selected
@@ -107,6 +111,7 @@ function insight(){
       const index=chapters.findLastIndex(([i])=>frame>=i)
       ;[,,ink,title,desc]=chapters[index]
       if(frame>=140&&frame<160){title='9 号机回到目标位置';desc='偏离持续 2 秒，跟踪误差和留出残差都已恢复。';ink=mint}
+      if(frame>=320&&frame<340){title='立体队形恢复';desc='领机重新撑起四面体，实测体积比回到目标值。';ink=mint}
       if(frame>=360){title='领机数据恢复';desc='4 号机重新出现，四面体结构恢复，队形评估继续。';ink=mint}
       caption='事件 0'+(index+1)+' / 05'
       for(const [j,b] of [...el('chapters').children].entries())b.setAttribute('aria-pressed',index===j)
