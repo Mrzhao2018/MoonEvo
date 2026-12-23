@@ -5,7 +5,10 @@ const family=el('family'),weight=el('weight')
 function snapshotRun(label,r){
   const csv=r.csv.split('\n').filter((row,i)=>!i||/^[^,]+,[^,]+,(raw|holdout|relative_position_m|relative_rotation_deg),/.test(row)).join('\n')
   const {config,schema_version,frames,metrics}=r.summary
-  return {label,summary:{config,schema_version,frames,metrics},csv}
+  const anchor='reference:'+config.anchor
+  const {method,query,max_gap_ns}=r.summary.sync[anchor]
+  const sync={[anchor]:{method,query,max_gap_ns}}
+  return {label,summary:{config,schema_version,frames,metrics,sync},csv}
 }
 function cancelComparison(){
   comparisonWorker?.terminate();comparisonWorker=null
@@ -24,7 +27,7 @@ function computeComparison(request,done){
     if(w!==comparisonWorker)return
     w.terminate();comparisonWorker=null
     if(result.error){
-      set('compareState',result.error.includes('incompatible')?'实验不兼容。请核对来源、时钟、时间参数、领机、模板和机器人编号。':'无法对比 · '+result.error)
+      set('compareState',result.error.includes('incompatible')?'实验不兼容。请核对来源、时钟、配对方式、查询侧、时间参数、领机、模板和机器人编号。':'无法对比 · '+result.error)
       return
     }
     done(result)

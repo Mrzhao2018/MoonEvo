@@ -18,7 +18,35 @@ fn load_run(label : String, summary : Json, csv : String) -> Run raise {
   let sources = fn(group : Array[Input]) {
     group.map(x => [x.frame, x.clock, x.source])
   }
+  // Pairing options live outside Config. Counts and dropped rows vary per run.
+  let policy : Json = match obj.get("sync") {
+    Some(Object(sync)) => {
+      guard sync.get("reference:" + cfg.anchor) is Some(Object(diag)) else {
+        fail("missing reference sync diagnostics")
+      }
+      match diag.get("method") {
+        None => Json::string("ordered")
+        Some(String("bounded_slerp")) => {
+          guard diag.get("max_gap_ns") is Some(String(bound)) && ns(bound) > 0L else {
+            fail("invalid interpolation bound")
+          }
+          { "bounded_slerp": bound }
+        }
+        Some(String("evo_nearest")) => {
+          guard diag.get("query") is Some(query) &&
+            (query == @json.to_json(true) || query == @json.to_json(false)) else {
+            fail("missing evo query side")
+          }
+          { "evo_reference_query": query }
+        }
+        _ => fail("unknown comparison sync method")
+      }
+    }
+    None => @json.null
+    _ => fail("invalid sync diagnostics")
+  }
   let meta : Json = {
+    "sync_policy": policy,
     "reference": @json.to_json(sources(cfg.reference)),
     "estimate": @json.to_json(sources(cfg.estimate)),
     "anchor": cfg.anchor,

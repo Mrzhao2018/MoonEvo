@@ -16,7 +16,7 @@
 
 - 配置沿用 [v0.9 双机示例](../examples/pair.json)和[字段约定](methods.md)。程序构造的 Config 也检查输入描述、时钟、时间窗口和配准参数。传入解析好的 Pose 时，调用者须先应用时间偏移。
 - 报告读取方先核对 schema_version，再按键读取字段，允许新增字段。纳秒时间戳以十进制字符串传递，避免 JavaScript 精度损失。指标的 total 包括无效样本，valid 为有效样本数。没有有效样本时统计量为 null。
-- compare 需要同一运行的 summary.json 和 samples.csv。对每次运行分别核对参与对比的序列、帧数、内部时间轴、有效数和 RMSE。不同运行仍可使用不同评估窗口。统计核对不能证明两个文件来自同一实验，也不会核对未参与对比的指标。
+- compare 需要同一运行的 summary.json 和 samples.csv。对每次运行分别核对参与对比的序列、帧数、内部时间轴、有效数和 RMSE。不同运行仍可使用不同评估窗口。配对方式须一致，插值还需相同的最大间隔，evo 近邻还需相同的查询侧。缺少 sync 的旧摘要只能彼此对比。统计核对不能证明两个文件来自同一实验，也不会核对未参与对比的指标。
 - evaluate_stream 的 emit 接收表头和明细。后续计算或回调仍可能失败，持久化时建议先暂存，收到完整 Report 后再提交。使用 --no-samples 的目录无法用于 compare。
 - [公共接口清单](../pkg.generated.mbti)在 CI 重新生成并核对。变更接口时需同步清单和调用示例。报告兼容性由[独立断言](../validation/contract.cjs)检查。
 
