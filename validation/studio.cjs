@@ -1,7 +1,7 @@
-// Optional local smoke test. Requires Playwright and Microsoft Edge.
+// Offline smoke test. Requires playwright-core and Microsoft Edge.
 const assert = require('node:assert/strict')
 const {pathToFileURL} = require('node:url')
-const {chromium} = require('playwright')
+const {chromium} = require('playwright-core')
 
 async function main(){
   const browser = await chromium.launch({channel:'msedge', headless:true})
@@ -9,7 +9,7 @@ async function main(){
     const p = await browser.newPage({offline:true})
     const errors = []
     p.on('pageerror', e=>errors.push(e.message))
-    p.setDefaultTimeout(12000)
+    p.setDefaultTimeout(30000)
     await p.goto(pathToFileURL(process.argv[2] || 'out/MoonEvo-Studio.html').href)
     const done = ()=>p.locator('#status').filter({hasText:'计算完成'}).waitFor()
     await done()

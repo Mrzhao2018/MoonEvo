@@ -11,6 +11,9 @@ jobs:
       - run: moon update
       - run: moon fmt --check
       - run: ./scripts/check.ps1 -Out out/ci
+      - run: moon info --target native
+      - run: git diff --exit-code -- pkg.generated.mbti
+      - run: node validation/contract.cjs out/ci
       - run: node validation/labels.cjs out/ci/tetra/studio.html
       - run: moon test . --target wasm-gc
       - run: moon build browser --target wasm-gc --release
@@ -22,6 +25,8 @@ jobs:
           path: out/MoonEvo-Studio.html
           if-no-files-found: error
       - run: ./scripts/package.ps1
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: node validation/studio.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - uses: actions/upload-artifact@v4
         with:
           name: MoonEvo-Windows-x64
