@@ -50,10 +50,26 @@ fn fleet_page(
   refs : Map[String, Array[@e.Pose]],
   measured : Map[String, Array[@e.Pose]],
   trace : @e.Trace,
+  result : @e.Report,
 ) -> String raise {
   let ids = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
   let axis = refs[cfg.anchor].map(p => p.t)
   let data : Map[String, Json] = Map([])
+  for id in ids {
+    for m in ["raw", "holdout"] {
+      let key = m + ":" + id
+      if result.plots.get(key) is Some(points) {
+        data[key] = @json.to_json(
+          points.map(item => {
+            match item {
+              Some((_, x)) => @json.to_json(x)
+              None => @json.null
+            }
+          }),
+        )
+      }
+    }
+  }
   data["leaders"] = @json.to_json(cfg.leaders)
   data["ids"] = @json.to_json(ids)
   data["time"] = @json.to_json(axis.map(t => t.to_double() / 1.0e9))

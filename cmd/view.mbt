@@ -32,6 +32,7 @@ fn render_page(data : Json) -> String {
     #|<nav id="modes"><button data-mode="raw">原始</button><button data-mode="individual">逐机对齐</button><button data-mode="shared">共享对齐</button></nav>
     #|<div hidden id="roster"></div><small id="coord"></small><hr><small id="label">全时段位置 RMSE</small><strong id="rmse"></strong><p id="note"></p>
     #|<hr><div class="row between"><h2 id="metric">原始间距误差</h2><b id="gap"></b></div>
+    #|<div class="row" id="series" hidden><select id="measure" aria-label="误差指标"><option value="raw">目标跟踪</option><option id="residual" value="holdout">仿射留出</option></select></div>
     #|<canvas id="chart" width="800" height="290" aria-label="点击曲线跳转"></canvas>
     #|<small id="source"></small>
     #|</article></section>
@@ -145,6 +146,15 @@ fn render_page(data : Json) -> String {
     #|el('reset').onclick=el('orbit').onclick=()=>{yaw=-.55;pitch=.78;zoom=1;scene()}
     #|const X=t=>40+710*(t-d.time[0])/(d.time[last]-d.time[0])
     #|function present(i){return ids.filter(id=>d['raw'+id][i])}
+    #|function series(){return d[el('measure').value+':'+selected]}
+    #|function chartSeries(a,top,ink){
+    #| const y=v=>220-162*v/top
+    #| path(g,a.map((v,j)=>v==null?null:[X(d.time[j]),y(v)]),ink,4)
+    #| if(a[frame]!=null)dot(g,[X(d.time[frame]),y(a[frame])],ink,9)
+    #| g.fillStyle=ink;g.fillText((top*100).toFixed(1)+' cm',40,34)
+    #| path(g,[[40,225],[750,225]],'#c4d2d6',1)
+    #|}
+    #|el('measure').onchange=()=>draw(frame)
     #|function details(){
     #| if(fleet){
     #|  for(const id of ids)el('robot'+id).setAttribute('aria-pressed',id===selected)
@@ -155,8 +165,13 @@ fn render_page(data : Json) -> String {
     #|  el('note').textContent=missing.length?'缺测 ID '+missing.join('、')+'，轨迹中断，不插值。':'当前快照包含所有机器人位置。'
     #|  el('gap').textContent=(100*seen.length/ids.length).toFixed(0)+'%'
     #|  el('source').textContent=d.flight?'JSONL 第 '+d.original[frame]+' 行':'estimate.csv · '+role+' '+selected+' · 行 '+(d.rows[frame][ids.indexOf(selected)]??'—')
-    #|  path(g,d.time.map((t,i)=>[X(t),215-16*present(i).length]),'#0b827c',4)
-    #|  g.fillStyle='#137d79';g.fillText('10 台',40,38)
+    #|  el('series').hidden=false
+    #|  el('residual').disabled=leader(selected)
+    #|  if(leader(selected)&&el('measure').value==='holdout')el('measure').value='raw'
+    #|  const a=series(),v=a[frame],top=Math.max(.01,...a)
+    #|  el('metric').textContent='当帧误差 · '+selected
+    #|  el('gap').textContent=v==null?'不可用':(v*100).toFixed(2)+' cm'
+    #|  chartSeries(a,top,'#137d79')
     #|  return
     #| }
     #| el('rmse').textContent=(d.rmse[mode]*100).toFixed(2)+' cm'

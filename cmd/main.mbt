@@ -150,7 +150,7 @@ fn execute(args : Array[String]) -> Unit raise {
     save(out + "studio.html", studio(result, a, b))
   }
   if (op == "demo" && name == "tetra") || op == "flight" {
-    save(out + "studio.html", fleet_page(cfg, a, b, tr))
+    save(out + "studio.html", fleet_page(cfg, a, b, tr, result))
   }
   save(out + "overview.svg", @e.overview(result, cfg))
   for
