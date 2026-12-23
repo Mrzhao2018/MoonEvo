@@ -31,7 +31,7 @@ function cancel(){
   el("curveTip").hidden=true;clearEvents();cancelComparison();version++;worker?.terminate();stop()
   el('experiment').value=''
   for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
-  data=null;slamView=null;camera=null;hits=[];paths=[];series=[];seconds=[]
+  singleInput=null;data=null;slamView=null;camera=null;hits=[];paths=[];series=[];seconds=[]
   el('table').querySelector('tbody').replaceChildren()
   robot.replaceChildren();metric.replaceChildren();group.replaceChildren()
   set('source','')
@@ -75,7 +75,8 @@ el('clear').onclick=()=>{
   el('interpolate_ns').value='';el('format').value='csv';el('estimate_format').value='';el('alignment').value='all';el('rotation').value='';el('sync_mode').value='';el('interpolate_ns').disabled=false
   status('已清空。请选择文件或内置实验。')
 }
-async function run(demo=''){
+async function run(demo='',view=null,group=null){
+  const names={}
   const fromStart=!el('startPage').hidden
   hideStart();cancel()
   const id=version,request={threshold_m:String(appliedThreshold),demo:demo==='tetra'?'flight':demo},name=datasets[demo]?datasets[demo]:demo?'合成示例 · '+demos[demo]:'本地文件'
@@ -96,8 +97,9 @@ async function run(demo=''){
     }
     if(!demo){
       if(!files.has('reference')||!files.has('estimate'))throw Error('请选择参考和估计两份轨迹。')
-      for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','sync_mode','interpolate_ns'])request[key]=el(key).value.trim()
+      for(const key of projectFields)request[key]=el(key).value.trim()
       for(const [key,file] of files){
+        names[key]=file.name
         if(file.size>16*1024*1024)throw Error('文件超过 16 MiB，请截取片段或使用 CLI。')
         request[key]=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
         if(id!==version)return
@@ -112,6 +114,12 @@ async function run(demo=''){
       if(report.error)return fail(report.error)
       try{
         demoName=demo;data=report;render()
+        if(!demo)singleInput={type:report.ids.length>1?'fleet':'track',names,request}
+        if(view)restorePlayhead(view)
+        if(group){
+          const first=snapshotRun(group.first,data)
+          clearComparison();pinned=[first,...group.others];changePanel('compare')
+        }
         const messages={kitti_nominal_10hz_frame_index:'KITTI 按帧号使用名义 10 Hz',actual_dimension_loss:'实测队形降维',raw_components_in_different_frames:'世界坐标系不同，请核对原始误差',reconstructed_plan_vs_onboard_estimate:'重建目标与机载估计'}
         const warnings=report.summary.warnings.map(w=>messages[w]||(w.startsWith('degenerate:')?'配准退化 '+w.slice(11):w))
         const sync=Object.values(report.summary.sync)
@@ -195,7 +203,6 @@ function selectSeries(){
   if(panel==='path'&&viewFit!==fitKind())resetView()
   if(panel==='path'&&slamView)syncSlam()
   const id=metric.value.split(':')[1]
-  if(data.ids.includes(id))selected=id
   if(data.ids.includes(id))selected=id
   series=data.series.get(metric.value)
   peak=-1

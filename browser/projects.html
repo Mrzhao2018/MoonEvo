@@ -1,0 +1,20 @@
+<dialog id="projects" aria-labelledby="projectTitle">
+<div class="row between wrap"><small class="kicker">MOONEVO　/　PROJECTS</small><button data-close>关闭</button></div>
+<div class="row wrap"><h1 id="projectTitle">实验项目</h1><input id="archiveTitle" aria-label="项目名称" placeholder="项目名称，例如编队控制参数对比" maxlength="64"></div>
+<p class="muted">项目包含原始轨迹、文件名和配置。仅在本机处理，分享前请检查敏感信息。</p>
+<section id="capture">
+<strong>保存当前分析</strong><small id="captureInfo"></small>
+<div class="row wrap"><input id="projectName" aria-label="实验名称" maxlength="64" placeholder="实验名称"><input id="projectNote" aria-label="实验备注" maxlength="240" placeholder="备注，例如控制参数或实验条件"><button id="addRun">加入项目</button></div>
+<div id="batchBox" class="row wrap">
+<input id="batchFiles" type="file" hidden multiple accept=".csv,.tum,.txt">
+<button id="batchAdd">批量加入估计文件</button><small>沿用本次参考、格式和配置，每份文件作为一次独立实验。</small>
+</div>
+</section>
+<div class="row between wrap"><h2 id="runCount"></h2><div class="row wrap">
+<input hidden type="file" id="loadArchive" multiple accept=".json">
+<button id="emptyProject">清空项目</button><button id="openArchive">打开项目文件</button><button id="saveArchive">下载项目 ↓</button></div></div>
+<p class="muted">加入后暂存在本页，关闭前请下载。可一次打开多个 .moonevo.json 文件。</p>
+<div id="runList"></div>
+<p id="projectStatus" role="status"></p>
+<div class="row between wrap"><small>勾选 2–4 次轨迹或编队实验，按共同有效时间戳比较。将替换当前对比组。</small><button id="compareRuns" disabled>对比所选</button></div>
+</dialog>

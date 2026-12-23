@@ -1,0 +1,24 @@
+.guided #projectButton{display:none}
+#projectButton,#openArchive{border-color:#416887;color:#b5dcff}
+#projects{width:780px;max-width:94vw;max-height:90vh;padding:24px}
+#projects h1{font-size:24px;margin:6px 0}
+#projects h2{font-size:16px;margin:0}
+#projects small,#projects p{font-size:13px;color:#a5bed6;line-height:1.65}
+#projects #projectStatus{color:var(--gold)}
+#projects :is(#addRun,#saveArchive):enabled{background:var(--teal);color:#052329;font-weight:bold}
+#capture{background:linear-gradient(115deg,#133342,#101f32);padding:16px;border-radius:12px;margin:14px 0 22px}
+#batchBox{margin-top:12px;border-top:1px solid var(--edge);padding-top:12px}
+#batchBox small{flex:1;min-width:150px}
+#captureInfo{display:block;overflow-wrap:anywhere;margin:5px 0 12px}
+#archiveTitle,#capture input:not([hidden]){background:#091626;border:1px solid #34516b;border-radius:7px;padding:9px;color:#e1f3ff;flex:1;min-width:0}
+#capture #projectNote{flex:1.6}
+#runList{max-height:36vh;overflow:auto;margin:14px 0;border-block:1px solid var(--edge)}
+#runList article{padding:13px 2px}
+#runList article+article{border-top:1px solid var(--edge)}
+#runList label{flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer}
+#runList input{accent-color:var(--teal);width:16px;height:16px}
+#runList small{display:block;color:var(--dim)}
+#runList button{padding:6px 9px}
+#runList .restore{color:var(--teal)}
+#runList:empty:after{content:"打开过去的项目，或完成本地分析后在这里保存。";display:block;color:var(--dim);padding:28px 0;text-align:center}
+@media(max-width:620px){#projects{padding:14px}#capture input,#runList label{flex-basis:100%!important}#runList{max-height:none}body.starting header .tag{display:none}}

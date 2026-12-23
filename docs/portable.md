@@ -8,6 +8,8 @@ Extract the entire archive. Open PowerShell beside moonevo.exe and choose a new 
 
 在首页选择“算法对比”，确认格式为 TUM 格式，使用 examples/tracks/truth.tum 作为参考，同时选择 full.tum 和 partial.tum 作为估计。在逐帧误差图中横向拖选可单独评价该路段，保留全程配准参数。“科研报告”提供对比表与三种 SVG 图表。
 
+完成本地分析后，点击“实验项目”，填写名称和备注，选择“加入项目 → 下载项目”。项目文件含原始数据，关闭页面前请下载并妥善保管。下次从“实验项目 → 打开项目文件”恢复，点击“复算”或勾选 2–4 次兼容的轨迹或编队实验进行对比。
+
 Open MoonEvo-Studio.html and import your files, or open the corridor in 浏览案例 and select 演示导览. The replay pauses at 4.60 s. Follow the highlighted buttons to inspect the matrix, compare runs and export the findings.
 
 ~~~powershell

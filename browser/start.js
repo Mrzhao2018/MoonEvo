@@ -44,11 +44,11 @@ function showStart(next=task){
   if(task==='fleet'&&!files.size){el('format').value='csv';el('estimate_format').value=''}
   formatGuide();window.scrollTo(0,0)
 }
-function openComparison(){
+function openComparison(item){
   hideStart();race=null
   for(const b of document.querySelectorAll('[data-work]'))b.disabled=!data&&b.dataset.work!=='race'
   if(!data)for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
-  workspaceTab('race')
+  workspaceTab('race',item)
 }
 for(const b of document.querySelectorAll('[data-task]'))b.onclick=()=>showStart(b.dataset.task)
 el('tryCase').onclick=()=>el('examples').click()

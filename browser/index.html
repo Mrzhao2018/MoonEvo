@@ -187,9 +187,10 @@ dialog aside{padding:0}
 #map{background:radial-gradient(ellipse at 50% 52%,#19436366,transparent 73%),linear-gradient(180deg,#06102066,transparent 45%,#07101e66)}
 </style></head><body><main>
 <header>__BRAND__<span class="title">轨迹与协同分析</span></div>
-<div class="row wrap"><span class="tag">本地计算</span><button id="newTask">＋ 新分析</button><button id="examples">案例库 ↗</button><button id="tour" hidden>▶ 演示导览</button>
+<div class="row wrap"><span class="tag">本地计算</span><button id="projectButton">实验项目</button><button id="newTask">＋ 新分析</button><button id="examples">案例库 ↗</button><button id="tour" hidden>▶ 演示导览</button>
 <select aria-label="实验" id="experiment"><option value="corridor">十机 · 穿越窄道</option><option value="slam">单机 · 回环漂移</option><option value="timing">单机 · 异步变道</option><option value="tetra">退化实验 · 压平</option><option value="direction">双机 · 等距转向</option><option value="pair">双机 · 间距偏差</option></select>
 <button id="import">＋ 导入轨迹</button><button id="export">导出 ↓</button></div></header>
+__PROJECTS__
 __START__
 <dialog id="gallery" aria-labelledby="caseTitle"><div class="row between"><small class="kicker">MOONEVO　/　案例库</small><button data-close>关闭</button></div>
 <h1 id="caseTitle">从一个实验问题开始</h1><p class="muted">选择案例进入分析。虚线与实线为示意，所有计算均在本地完成。</p><div id="galleryList"></div></dialog>

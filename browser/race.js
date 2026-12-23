@@ -38,18 +38,22 @@ el('raceLoad').onclick=async()=>{
       tolerance_ns:el('raceTol').value.trim(),reference:await read(ref),
       algorithms:await Promise.all(files.map(async f=>({label:f.name,text:await read(f)})))}
     if(!el('raceDialog').open)return
-    raceLocal=request
-    if(!raceExample.querySelector('[value=local]'))raceExample.add(new Option('本地轨迹','local'))
-    raceExample.value='local'
-    set('raceError','');el('raceDialog').close();openComparison()
+    loadRace(request,null,ref.name)
   }catch(e){set('raceError',e.message)}finally{btn.disabled=false}
+}
+let raceRefName=''
+function loadRace(request,item,refName){
+  raceLocal=request;raceRefName=item?.names.reference||refName
+  if(!raceExample.querySelector('[value=local]'))raceExample.add(new Option('本地轨迹','local'))
+  raceExample.value='local'
+  set('raceError','');el('raceDialog').close();openComparison(item)
 }
 function raceStop(){
   cancelAnimationFrame(raceAnimation);raceAnimation=0;set('racePlay','▶ 播放')
 }
 function leaveRace(){hint.hidden=true;if(race)race.brush=null;raceStop();raceWorker?.terminate();raceWorker=null}
-function enterRace(){if(!race)startRace();else paintRace()}
-function startRace(selection){
+function enterRace(item){if(!race)startRace(item?.request.eval_ns,item?.view);else paintRace()}
+function startRace(selection,view){
   leaveRace()
   const source=raceExample.value,alignment=raceFit.value
   raceExample.hidden=source==='local'
@@ -82,9 +86,9 @@ function startRace(selection){
     }
     const {race:r,truth,positions}=result
     const times=r.times_ns.map(t=>Number(BigInt(t)-BigInt(r.times_ns[0]))/1e9)
-    const epoch=origin??r.times_ns[0]
+    const epoch=view?.origin??origin??r.times_ns[0]
     const offset=Number(BigInt(r.times_ns[0])-BigInt(epoch))/1e9
-    race={source,range,origin:epoch,offset,local:source==='local'?requestLocal:null,r,times,n:times.length,i:keep??0,tracks:[truth,...positions],visible:[true,...positions.map(()=>true)]}
+    race={source,refName:{reference:raceRefName},range,origin:epoch,offset,local:source==='local'?requestLocal:null,r,times,n:times.length,i:keep??0,tracks:[truth,...positions],visible:[true,...positions.map(()=>true)]}
     document.querySelector('[data-work=paper]').disabled=false
     el('raceView').hidden=false;el('raceSave').disabled=false
     el('raceSeek').max=times.length-1
@@ -111,6 +115,10 @@ function startRace(selection){
     raceMetric.value=alignment==='none'?'raw_m':'ape_m'
     if(r.metrics[metricKey]?.runs.some(s=>s.available.valid))raceMetric.value=metricKey
     raceCamera();raceScore(keep===null)
+    if(view){
+      if(r.metrics[view.metric]?.runs?.some(s=>s.available.valid))raceMetric.value=view.metric
+      race.i=Math.min(view.index,race.n-1);raceScore(false)
+    }
     if(scroll)window.scrollTo(0,scroll)
   }
 }

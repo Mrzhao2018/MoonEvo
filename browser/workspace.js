@@ -1,6 +1,6 @@
 // Auxiliary workspaces keep the original experiment and playhead intact.
 let workspace=''
-function workspaceTab(name){
+function workspaceTab(name,item){
   stop()
   if(name==='paper'&&workspace!=='paper')el('paperSource').value=workspace==='race'&&race?'race':'single'
   if(workspace==='race')leaveRace()
@@ -12,7 +12,7 @@ function workspaceTab(name){
   el('tour').hidden=!!name||demoName!=='corridor'||!data
   for(const b of document.querySelectorAll('[data-work]'))b.setAttribute('aria-pressed',b.dataset.work===name)
   for(const b of document.querySelectorAll('[data-panel]'))b.setAttribute('aria-pressed',!name&&b.dataset.panel===panel)
-  if(name==='race')enterRace()
+  if(name==='race')enterRace(item)
   if(name==='overview')overview()
   if(name==='paper')reportView()
 }
