@@ -53,3 +53,19 @@ test "single clock and strict input configuration" {
     is None,
   )
 }
+
+///|
+test "SVG path coordinates retain the exact short decimal representation" {
+  let out = StringBuilder()
+  for value in [-1.25, 0.0, 1.0, 9.9996, 99.9995, 342.0, 999.0, 1000.0] {
+    out.reset()
+    pixel(out, value)
+    assert_eq(out.to_string(), short(value))
+  }
+  for k in 0..<1000 {
+    let value = 101.0 + k.to_double() / 1000.0
+    out.reset()
+    pixel(out, value)
+    assert_eq(out.to_string(), short(value))
+  }
+}

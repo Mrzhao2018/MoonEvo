@@ -7,6 +7,37 @@ fn short(x : Double) -> String {
 }
 
 ///|
+// Pixel coordinates have at most three fractional digits. Append them
+// directly without allocating two decimal strings and a command per point.
+fn pixel(out : StringBuilder, x : Double) -> Unit {
+  if !(x >= 1.0 && x <= 999.0) {
+    out.write_string(short(x))
+    return
+  }
+  let k = (x * 1000.0).round().to_int()
+  let digit = fn(d : Int32) {
+    out.write_char((48 + d % 10).to_byte().to_char())
+  }
+  if k >= 100000 {
+    digit(k / 100000)
+  }
+  if k >= 10000 {
+    digit(k / 10000)
+  }
+  digit(k / 1000)
+  if k % 1000 != 0 {
+    out.write_char('.')
+    digit(k / 100)
+    if k % 100 != 0 {
+      digit(k / 10)
+    }
+    if k % 10 != 0 {
+      digit(k)
+    }
+  }
+}
+
+///|
 fn esc(s : String) -> String {
   s
   .replace_all(old="&", new="&amp;")
@@ -97,26 +128,34 @@ fn panel(
       ""
     }
     let mut pen = false
-    let path = StringBuilder()
+    let dots = key == "flag" || key == "repeat"
+    if !dots {
+      o.write_string("<path d='")
+    }
     for item in r.plots.get_or_default(key, []) {
       if item is Some((x, y)) {
-        let px = short(62.0 + 248.0 * (x - x0) / (x1 - x0))
-        let py = short(342.0 - 248.0 * (y - y0) / (y1 - y0))
-        if key == "flag" || key == "repeat" {
+        let px = 62.0 + 248.0 * (x - x0) / (x1 - x0)
+        let py = 342.0 - 248.0 * (y - y0) / (y1 - y0)
+        if dots {
           o.write_string(
-            "<circle cx='\{px}' cy='\{py}' r='2.5' fill='\{color}'/>",
+            "<circle cx='\{short(px)}' cy='\{short(py)}' r='2.5' fill='\{color}'/>",
           )
         } else {
-          let op = if pen { "L" } else { "M" }
-          path.write_string("\{op}\{px} \{py}")
+          o.write_char(if pen { 'L' } else { 'M' })
+          pixel(o, px)
+          o.write_char(' ')
+          pixel(o, py)
           pen = true
         }
       } else {
         pen = false
       }
     }
+    if dots {
+      o.write_string("<path d='")
+    }
     o.write_string(
-      "<path d='\{path.to_string()}' stroke='\{color}' \{dash} stroke-width='2.2' fill='none'/>",
+      "' stroke='\{color}' \{dash} stroke-width='2.2' fill='none'/>",
     )
   }
   o.write_string("</g>")
