@@ -24,13 +24,5 @@ pub fn relative_errors(
     (Some(u), Some(w)) => Some(u.sub(w).norm())
     _ => None
   }
-  let angle = match (a.rot, b.rot, x.rot, y.rot) {
-    (Some(ra), Some(rb), Some(rx), Some(ry)) => {
-      let reference = mul(transpose(ra), rb)
-      let estimate = mul(transpose(rx), ry)
-      Some(angle_deg(mul(transpose(reference), estimate)))
-    }
-    _ => None
-  }
-  (position, angle)
+  (position, rotation_rpe_deg(a, b, x, y))
 }

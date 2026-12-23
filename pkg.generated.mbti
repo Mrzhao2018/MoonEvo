@@ -44,6 +44,8 @@ pub fn example(String) -> Config
 
 pub fn fit(Array[V], Array[V]) -> Transform? raise
 
+pub fn fit_similarity(Array[V], Array[V]) -> Similarity? raise
+
 pub fn formation(Array[V], Array[V], max_condition? : Double) -> Shape raise
 
 pub fn input(String, String) -> Input
@@ -71,6 +73,10 @@ pub fn parse_bytes(Bytes, String, tum_id? : String, offset? : Int64) -> Map[Stri
 pub fn publications(Report) -> Map[String, String] raise
 
 pub fn relative_errors(Pose, Pose, Pose, Pose) -> (Double?, Double?)
+
+pub fn rotation_error_deg(Pose, Pose) -> Double?
+
+pub fn rotation_rpe_deg(Pose, Pose, Pose, Pose) -> Double?
 
 pub fn rpe(Pose, Pose, Pose, Pose) -> Double?
 
@@ -161,6 +167,13 @@ pub(all) struct Shape {
   condition : Double?
 }
 pub fn Shape::predict(Self, V) -> V
+
+pub struct Similarity {
+  scale : Double
+  rigid : Transform
+}
+pub fn Similarity::apply(Self, V) -> V
+pub fn Similarity::pose(Self, Pose) -> Pose
 
 pub(all) struct Stats {
   valid : Int32
