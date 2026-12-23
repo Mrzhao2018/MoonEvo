@@ -1,0 +1,41 @@
+<section id="race" hidden>
+<div class="row between wrap raceHead">
+<div><small class="kicker">04　/　ALGORITHM BENCHMARK</small><h1 id="raceTitle">算法对比</h1></div>
+<div class="row wrap">
+<select id="raceExample" aria-label="对比案例"><option value="loop">合成 · 回环缺测</option></select>
+<select id="raceFit" aria-label="统一配准"><option value="se3">SE(3) · 保留尺度</option><option value="sim3">Sim(3) · 校正尺度</option><option value="none">原始轨迹</option></select>
+<button id="raceImport">＋ 多文件</button><button id="raceSave">导出 JSON ↓</button>
+</div></div>
+<div id="raceState" role="status"></div>
+<div id="raceView" hidden>
+<div class="labGrid">
+<article class="card labMain">
+<div class="row between wrap labPad"><h2>轨迹叠加</h2><div class="row"><button id="race3d">3D</button><button id="raceFlat">俯视</button><button id="raceReset">复位</button></div></div>
+<div class="row wrap" id="raceLegend"></div>
+<canvas id="raceMap" aria-label="拖动旋转，滚轮缩放，点击路径定位"></canvas>
+<div id="raceTransport" class="row"><button id="racePlay">▶ 播放</button><select id="raceRate" aria-label="回放速度"><option>1×</option><option>2×</option><option>5×</option><option>10×</option></select><input type="range" min="0" id="raceSeek" aria-label="对比帧"><output id="raceTime"></output></div>
+</article>
+<article class="card labPad labScores">
+<div class="row wrap between"><h2>共同样本评分</h2><select id="raceMetric" aria-label="评分指标"></select></div>
+<div id="raceSupport"></div>
+<div id="raceScores"></div>
+<div class="labFoot"><small>共同样本 RMSE 越小越好 · 覆盖率按各自有效样本计算</small><p id="raceInsight"></p></div>
+</article>
+</div>
+<article class="card labPad labCurve">
+<div class="row between wrap"><h2 id="raceMeasure">逐帧误差</h2><div class="row wrap"><div class="row wrap" id="raceCurrent"></div><button id="racePeak">共同峰值 ↗</button></div></div>
+<canvas id="raceSeries" aria-label="误差随时间变化，点击跳转"></canvas>
+</article>
+<div id="raceAnalytics"></div>
+</div></section>
+<dialog id="raceDialog">
+<div class="row between"><h1>导入多算法轨迹</h1><button data-close>关闭</button></div>
+<p class="muted">各文件须使用同一校正时钟、同一刚体，每份只含一条轨迹。文件名作为算法名。</p>
+<label class="field">参考格式<select id="raceRefType" aria-label="对比参考格式"></select></label>
+<label>参考轨迹<input type="file" id="raceRef"></label>
+<label class="field">估计格式<select id="raceEstType" aria-label="对比估计格式"></select></label>
+<label>估计轨迹 · 同时选择 2–4 份<input type="file" multiple id="raceEst"></label>
+<label class="field">时间容差 ns<input id="raceTol" value="0" inputmode="numeric"></label>
+<p class="muted">按参考轴一对一配对。每份 ≤ 16 MiB，参考帧数 × 算法数 ≤ 40,000。KITTI 两侧按行配对。</p>
+<p id="raceError" role="alert"></p><button id="raceLoad">开始对比 →</button>
+</dialog>

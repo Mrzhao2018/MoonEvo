@@ -216,7 +216,7 @@ dialog aside{padding:0}
 <dialog id="downloads"><div class="row between"><h1>导出本次结果</h1><button data-close>关闭</button></div><p class="muted">包含轨迹标识和数据来源，请妥善保管。</p>
 <div class="row wrap"><button id="md">↓ 报告 Markdown</button><button id="tex">↓ 指标 LaTeX</button><button id="svg">↓ 概览 SVG</button><button id="eventCsv">↓ 事件 CSV</button><button id="json" disabled>↓ 报告 JSON</button><button id="csv" disabled>↓ 明细 CSV</button></div></dialog>
 <div class="row between wrap" id="bar"><nav class="wrap" id="tabs">
-<button data-work="overview">实验总览</button><button data-panel="path">轨迹分析</button><button data-panel="formation">编队分析</button><button data-work="paper">科研报告</button>
+<button data-work="overview">实验总览</button><button data-panel="path">轨迹分析</button><button data-panel="formation">编队分析</button><button data-work="race">算法对比</button><button data-work="paper">科研报告</button>
 <button data-panel="matrix">机间矩阵</button><button data-panel="compare">实验对比</button>
 </nav><div role="status" id="status">正在加载 MoonBit 计算模块…</div></div>
 <section id="guide" hidden aria-label="十机窄道演示">
@@ -231,6 +231,7 @@ dialog aside{padding:0}
 <p class="muted">延迟为预设条件。仅分析质点轨迹，不能据此判断实飞安全。</p>
 <div class="row wrap"><button id="brief">↓ 导出演示摘要</button><button id="evidence">↓ 对比数据 JSON</button><button id="finish">结束导览</button></div>
 </dialog>
+__RACE__
 <section id="overview" hidden>
 <div class="ovHero card"><div><small class="kicker">01　/　EXPERIMENT</small><h1 id="ovTitle"></h1><div id="ovMeta"></div></div>
 <div class="row"><b id="ovRate"></b>完整帧占比</div><div>原始位置 RMSE<b id="ovRaw"></b></div><div>超限事件<b id="ovAlerts"></b><small id="ovLimit"></small></div><div>缺测事件<b id="ovBreaks"></b></div></div>

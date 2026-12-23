@@ -2,12 +2,15 @@
 let workspace=''
 function workspaceTab(name){
   stop()
+  if(workspace==='race')leaveRace()
   workspace=name
-  for(const id of ['overview','paper'])el(id).hidden=id!==name
+  document.body.classList.toggle('racing',name==='race')
+  for(const id of ['overview','paper','race'])el(id).hidden=id!==name
   el('results').hidden=!!name||!data
   el('tour').hidden=!!name||demoName!=='corridor'||!data
   for(const b of document.querySelectorAll('[data-work]'))b.setAttribute('aria-pressed',b.dataset.work===name)
   for(const b of document.querySelectorAll('[data-panel]'))b.setAttribute('aria-pressed',!name&&b.dataset.panel===panel)
+  if(name==='race')enterRace()
   if(name==='overview')overview()
   if(name==='paper')reportView()
 }

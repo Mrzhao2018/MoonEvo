@@ -46,7 +46,7 @@ function changed(){
   for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns'])el(key).disabled=configured
   cancel();status('输入已变更，请点击「开始分析」重新计算。')}
 for(const id of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','sync_mode','interpolate_ns'])el(id).oninput=changed
-for(const input of document.querySelectorAll('input[type=file]')){
+for(const input of document.querySelectorAll('#inputs input[type=file]')){
   const zone=input.parentElement,caption=zone.querySelector('small'),defaultText=caption.textContent
   function choose(file){
     if(file)files.set(input.id,file);else files.delete(input.id)
@@ -65,7 +65,7 @@ for(const input of document.querySelectorAll('input[type=file]')){
 for(const name of ['dragover','drop'])window.addEventListener(name,e=>e.preventDefault())
 el('clear').onclick=()=>{
   clearComparison()
-  for(const input of document.querySelectorAll('input[type=file]')){input.value='';input.onchange()}
+  for(const input of document.querySelectorAll('#inputs input[type=file]')){input.value='';input.onchange()}
   el('offset_ns').value=el('tolerance_ns').value='0'
   el('interpolate_ns').value='';el('format').value='csv';el('estimate_format').value='';el('alignment').value='all';el('rotation').value='';el('sync_mode').value='';el('interpolate_ns').disabled=false
   status('已清空。请选择文件或内置实验。')

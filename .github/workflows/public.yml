@@ -8,6 +8,7 @@ on:
       - '.github/workflows/public.yml'
       - 'validation/public*.py'
       - 'validation/public.cjs'
+      - 'validation/race.cjs'
       - 'validation/studio_public.py'
       - 'validation/slam_kitti.py'
       - 'validation/pose_suite.py'
@@ -43,3 +44,4 @@ jobs:
       - run: python validation/studio_public.py
       - name: Replay KITTI and EuRoC offline in Edge
         run: node validation/public.cjs
+      - run: node validation/race.cjs out/MoonEvo-Public.html
