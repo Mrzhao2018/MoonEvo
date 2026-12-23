@@ -28,10 +28,10 @@ CSV、TUM 和配置 JSON 可带一个开头的 UTF-8 BOM。行号按原文件计
 | 字段 | 规则 |
 |---|---|
 | reference / estimate | 文件描述数组。每侧同一机器人只出现于一个文件，ID 集合相同。path 相对配置文件，source 标识来源，frame 为公共坐标，clock 为修正后的共同时间基准。不同本地坐标应先用已知外参统一 |
-| format / id | csv 从表内读取字符串 ID。tum 每文件一机，必须填 id |
+| format / id | csv 从表内读取字符串 ID。tum、kitti、euroc 每文件一机，必须填 id |
 | offset_ns | 每文件修正后的时间为原时间加有符号偏移。时间参数用十进制整数字符串，超出 Int64 报错 |
 | anchor / tolerance_ns / max_span_ns | 参考锚机给出时间轴。每流独立按时间贪心取容差内最近的未用样本，等距取早，单调且不复用。再检查参加指标的参考和估计时间总跨度 |
-| alignment | none、individual、shared 或 all。保留 raw。all 下退化解记为 null 并给出警告。只请求一种配准且全部不可解时失败 |
+| alignment | none、individual、shared、sim3 或 all（逐机和共享刚体）。保留 raw。all 下退化解记为 null 并给出警告。只请求一种配准且全部不可解时失败 |
 | fit_ns / eval_ns | 空数组代表全时段，也可给两个时间字符串表示左闭右开区间。默认全程一次拟合，评估包含拟合样本 |
 | step | RPE 的正整数步长，按原锚机帧索引计数，区间内任意无效帧都会阻断该段 |
 | pairs | 空数组取所有无序对，或指定如 `[["A","B"]]`。重复对报错 |
@@ -39,6 +39,14 @@ CSV、TUM 和配置 JSON 可带一个开头的 UTF-8 BOM。行号按原文件计
 | trace / checks | 常规输入均留空。实飞专用适配按本地导出的任务时刻关联原始行和回退事件 |
 
 CSV 必须有表头 `t_ns,robot_id,x,y,z`，可整体追加 `,qx,qy,qz,qw`。简单逗号分隔，无引号或转义。ID 不能含逗号、引号、冒号、竖线、控制字符，保留 team、leaders、followers。TUM 每行 `timestamp tx ty tz qx qy qz qw`，支持空行、整行 # 注释、连续空白，超过九位小数拒绝。时间按每机严格递增，位置以米计。位姿为右手系 T_world_body，列向量，四元数按 xyzw 归一化。禁止无穷、NaN 和零四元数。
+
+KITTI 每行是按行展开的 3×4 位姿矩阵。两侧均须为 KITTI，按数据行从零开始，每帧间隔 100 ms。时间来自名义帧率，不能用于确认真实延迟。旋转矩阵拒绝反射和明显的非正交输入，轻微舍入偏差通过极分解修正。EuRoC 读取 17 列真值 CSV，使用整数纳秒、位置和 wxyz 四元数，后九列检查数值后忽略。两种格式都支持空行和整行 # 注释。
+
+## 可选评估模式
+
+- `--evo-sync` 或库调用 `evo_sync=true` 仅适用单机、无插值、无实飞 trace。查询较短的一侧，长度相同查询估计侧，每次独立选取容差内最近时间，等距取较早一条。保留匹配后的查询时刻作为时间轴，按此轴应用 fit_ns、eval_ns 和 step。原始每条流仍禁止重复时间戳。summary.json 的 sync 字段包含 query、reused 和 dropped。未配对时刻会被剔除，排查缺测请使用默认模式。max_span_ns 仍独立生效。
+- `alignment="sim3"` 在同一批完整拟合帧上求全队共享的正尺度、旋转和平移。使用 alignment.json 的 transforms.sim3，按 R × (scale × p) + t 变换估计位置。姿态只乘旋转。库的 Report.transforms 保留给刚体结果，Sim(3) 参数在 Report.alignment 中。
+- `--rotation` 或 `rotation=true` 追加 rotation_deg、rpe_rotation_deg 和对应配准模式的旋转角误差，范围 0–180 度。以每台机器人为单位写入 summary.json、report.md 和逐样本 CSV。无方向或中间缺测时标明原因。机间角度仍单独计算。
 
 ## 计算约定
 

@@ -59,7 +59,7 @@ fn help() -> Unit {
     (
       #|MoonEvo CLI
       #|  moonevo demo pair|direction|tetra|timing --out DIR [--threshold-m M]
-      #|  moonevo eval --config FILE --out DIR [--interpolate-ns MAX] [--threshold-m M] [--rotation] [--no-samples]
+      #|  moonevo eval --config FILE --out DIR [--interpolate-ns MAX] [--threshold-m M] [--rotation] [--evo-sync] [--no-samples]
       #|  moonevo scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX]
       #|  moonevo flight --data DIR --out DIR [--threshold-m M]
       #|  moonevo compare --out DIR RUN1 RUN2 ...
@@ -80,17 +80,22 @@ fn execute(args : Array[String]) -> Unit raise {
     compare_runs(args[3], args[4:].to_owned())
     return
   }
-  let rotation = args is [_, "eval", _, _, _, _, ..] &&
-    args[6:].contains("--rotation")
-  let args = if rotation {
-    args[:6].to_owned() + args[6:].to_owned().filter(s => s != "--rotation")
+  let mut rotation = false
+  let mut evo_sync = false
+  let mut no_samples = false
+  let args = if args is [_, "eval", _, _, _, _, ..] {
+    let rest = args[:6].to_owned()
+    for flag in args[6:] {
+      match flag {
+        "--rotation" => rotation = true
+        "--evo-sync" => evo_sync = true
+        "--no-samples" => no_samples = true
+        _ => rest.push(flag)
+      }
+    }
+    rest
   } else {
     args
-  }
-  let (args, no_samples) = match args {
-    [_, "eval", ..] if args[args.length() - 1] == "--no-samples" =>
-      (args[:args.length() - 1].to_owned(), true)
-    _ => (args, false)
   }
   let n = args.length()
   let (args, threshold) = if n >= 7 &&
@@ -260,6 +265,7 @@ fn execute(args : Array[String]) -> Unit raise {
       tr,
       emit?=if no_samples { None } else { Some(sink) },
       rotation~,
+      evo_sync~,
       threshold_m=threshold,
       interpolate_ns?=bound,
     )

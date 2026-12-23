@@ -65,3 +65,41 @@ test "a UTF-8 BOM at the start of a document preserves source lines" {
   assert_eq(cfg.anchor, "A")
   assert_true((Some(parse(bom + bom + csv, "bad")) catch { _ => None }) is None)
 }
+
+///|
+test "evo sync consumes the shorter axis, reuses neighbours, and breaks ties early" {
+  let r = parse(
+    "t_ns,robot_id,x,y,z\n0,A,0,0,0\n10,A,1,0,0\n20,A,2,0,0\n30,A,3,0,0", "r",
+  )
+  let x = parse("t_ns,robot_id,x,y,z\n1,A,0,0,0\n5,A,0,0,0\n40,A,0,0,0", "x")
+  let (ticks, reference, est) = evo_pairs(r["A"], x["A"], 5L)
+  assert_eq(ticks, [1L, 5L])
+  assert_eq(reference.poses[1].unwrap().t, 0L)
+  assert_eq(est.poses[1].unwrap().t, 5L)
+  let (other, _, _) = evo_pairs(x["A"], r["A"], 5L)
+  assert_eq(ticks, other)
+  let cfg = {
+    ..example("pair"),
+    alignment: "none",
+    tolerance_ns: "5",
+    max_span_ns: "5",
+  }
+  let m = evaluate_stream(cfg, r, x, trace("", ""), evo_sync=true)
+  assert_eq(m.metrics["raw:A"].valid, 2)
+  assert_true(m.metrics["raw:A"].rmse == Some(0.0))
+  assert_true(
+    (Some(
+      evaluate_stream(
+        cfg,
+        r,
+        x,
+        trace("", ""),
+        evo_sync=true,
+        interpolate_ns=5L,
+      ),
+    ) catch {
+      _ => None
+    })
+    is None,
+  )
+}

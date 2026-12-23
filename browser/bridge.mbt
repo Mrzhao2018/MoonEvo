@@ -176,6 +176,7 @@ fn run(text : String) -> Json raise {
     est,
     @e.trace("", ""),
     fn(row) { csv.write_string(row) },
+    evo_sync=get("sync_mode") == "evo",
     rotation=get("rotation") == "yes",
     threshold_m=@e.event_threshold(get("threshold_m")),
     interpolate_ns?=bound,

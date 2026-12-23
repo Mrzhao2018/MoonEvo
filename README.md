@@ -46,6 +46,12 @@ Studio 可以分别选择参考与估计格式。CLI 在 JSON 的 reference 和 
 
 选择 **旋转 APE / RPE** 或在 `eval` 命令末尾加 `--rotation`。角度以度为单位，按机器人输出原始姿态、配准后姿态和间隔 `step` 帧的相对姿态误差。缺少姿态时标为不可用。Studio 的空间轨迹随配准指标切换，间距和编队分析仍使用原始位置。
 
+### 对齐 evo 的时间配对规则
+
+单机数据可在 Studio 的「时间关联与配置」中选 **evo 近邻**，或用 `moonevo eval --config job.json --out result --evo-sync --rotation`。使用较短序列查询最近邻，等长时使用估计序列，允许复用另一侧样本。默认仍按参考轴一对一匹配。两种模式都要求每条输入流的时间严格递增。
+
+例如对照 10 ms 容差的实验，将配置里的 `tolerance_ns` 和 `max_span_ns` 都设为 `"10000000"`。兼容模式只保留成功匹配的时刻，RPE 按匹配后的序列计算。与插值互斥，详见[配对与报告约定](docs/methods.md)。
+
 ### 从矩阵读出异常
 
 ![4.60 秒时第 9 行和第 9 列出现相对位置偏差](docs/studio-guide.png)

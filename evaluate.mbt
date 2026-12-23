@@ -328,6 +328,7 @@ pub fn evaluate(
   emit : (String) -> Unit,
   threshold_m~ : Double = 0.1,
   rotation~ : Bool = false,
+  evo_sync~ : Bool = false,
   interpolate_ns? : Int64,
   on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
   on_pose? : (Int64, String, V?, V?) -> Unit,
@@ -340,6 +341,7 @@ pub fn evaluate(
     emit=fn(row) { emit(row) },
     threshold_m~,
     rotation~,
+    evo_sync~,
     interpolate_ns?,
     on_pair?,
     on_pose?,
@@ -357,6 +359,7 @@ pub fn evaluate_stream(
   emit? : (String) -> Unit raise,
   threshold_m~ : Double = 0.1,
   rotation~ : Bool = false,
+  evo_sync~ : Bool = false,
   interpolate_ns? : Int64,
   on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
   on_pose? : (Int64, String, V?, V?) -> Unit,
@@ -370,7 +373,6 @@ pub fn evaluate_stream(
   guard threshold_m.is_finite() && threshold_m > 0.0 else {
     fail("expected positive event threshold (m)")
   }
-  let axis = reference[cfg.anchor].map(p => p.t)
   let tol = ns(cfg.tolerance_ns)
   let span = ns(cfg.max_span_ns)
   let fw = interval(cfg.fit_ns)
@@ -378,25 +380,45 @@ pub fn evaluate_stream(
   let measured : Map[String, Array[Pose?]] = Map([])
   let planned : Map[String, Array[Pose?]] = Map([])
   let sync : Map[String, Json] = Map([])
-  for (side, streams) in [("reference", reference), ("est", estimate)] {
-    if streams.length() != ids.length() {
-      fail("different fleet")
+  let axis = if evo_sync {
+    guard ids.length() == 1 &&
+      estimate.length() == 1 &&
+      estimate.get(cfg.anchor) is Some(est) &&
+      interpolate_ns is None &&
+      tr.lines.is_empty() else {
+      fail("evo sync requires one robot without interpolation or trace")
     }
-    for id in ids {
-      guard streams.get(id) is Some(stream) else { fail("missing robot \{id}") }
-      let s = match interpolate_ns {
-        Some(bound) => {
-          if !tr.lines.is_empty() {
-            fail("interpolation unavailable with flight trace")
-          }
-          interpolate(axis, stream, bound)
-        }
-        None => associate(axis, stream, tol)
+    let (ticks, r, x) = evo_pairs(reference[cfg.anchor], est, tol)
+    planned[cfg.anchor] = r.poses
+    measured[cfg.anchor] = x.poses
+    sync["reference:" + cfg.anchor] = r.diagnostics
+    sync["est:" + cfg.anchor] = x.diagnostics
+    ticks
+  } else {
+    let axis = reference[cfg.anchor].map(p => p.t)
+    for (side, streams) in [("reference", reference), ("est", estimate)] {
+      if streams.length() != ids.length() {
+        fail("different fleet")
       }
-      sync[side + ":" + id] = s.diagnostics
-      let dest = if side == "reference" { planned } else { measured }
-      dest[id] = s.poses
+      for id in ids {
+        guard streams.get(id) is Some(stream) else {
+          fail("missing robot \{id}")
+        }
+        let s = match interpolate_ns {
+          Some(bound) => {
+            if !tr.lines.is_empty() {
+              fail("interpolation unavailable with flight trace")
+            }
+            interpolate(axis, stream, bound)
+          }
+          None => associate(axis, stream, tol)
+        }
+        sync[side + ":" + id] = s.diagnostics
+        let dest = if side == "reference" { planned } else { measured }
+        dest[id] = s.poses
+      }
     }
+    axis
   }
   let tetra = !cfg.leaders.is_empty()
   if !tr.lines.is_empty() && (!tetra || !ids.contains("7")) {

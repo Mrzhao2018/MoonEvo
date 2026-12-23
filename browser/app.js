@@ -32,9 +32,12 @@ function cancel(){
 }
 function changed(){
   const configured=files.has('config')
+  const nearest=el('sync_mode').value==='evo'
+  el('interpolate_ns').disabled=nearest
+  if(nearest)el('interpolate_ns').value=''
   for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns'])el(key).disabled=configured
   cancel();status('输入已变更，请点击「开始分析」重新计算。')}
-for(const id of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','interpolate_ns'])el(id).oninput=changed
+for(const id of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','sync_mode','interpolate_ns'])el(id).oninput=changed
 for(const input of document.querySelectorAll('input[type=file]')){
   const zone=input.parentElement,caption=zone.querySelector('small'),defaultText=caption.textContent
   function choose(file){
@@ -56,7 +59,7 @@ el('clear').onclick=()=>{
   clearComparison()
   for(const input of document.querySelectorAll('input[type=file]')){input.value='';input.onchange()}
   el('offset_ns').value=el('tolerance_ns').value='0'
-  el('interpolate_ns').value='';el('format').value='csv';el('estimate_format').value='';el('alignment').value='all';el('rotation').value=''
+  el('interpolate_ns').value='';el('format').value='csv';el('estimate_format').value='';el('alignment').value='all';el('rotation').value='';el('sync_mode').value='';el('interpolate_ns').disabled=false
   status('已清空。请选择文件或内置实验。')
 }
 async function run(demo=''){
@@ -72,7 +75,7 @@ async function run(demo=''){
     status('正在计算 · '+name)
     if(!demo){
       if(!files.has('reference')||!files.has('estimate'))throw Error('请选择参考和估计两份轨迹。')
-      for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','interpolate_ns'])request[key]=el(key).value.trim()
+      for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','sync_mode','interpolate_ns'])request[key]=el(key).value.trim()
       for(const [key,file] of files){
         if(file.size>16*1024*1024)throw Error('文件超过 16 MiB，请截取片段或使用 CLI。')
         request[key]=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
@@ -90,6 +93,8 @@ async function run(demo=''){
         demoName=demo;data=report;render()
         const messages={kitti_nominal_10hz_frame_index:'KITTI 按帧号使用名义 10 Hz',actual_dimension_loss:'实测队形降维',raw_components_in_different_frames:'世界坐标系不同，请核对原始误差',reconstructed_plan_vs_onboard_estimate:'重建目标与机载估计'}
         const warnings=report.summary.warnings.map(w=>messages[w]||(w.startsWith('degenerate:')?'配准退化 '+w.slice(11):w))
+        const sync=Object.values(report.summary.sync)
+        if(sync.some(s=>s.method==='evo_nearest'))warnings.unshift('evo 近邻，复用 '+sync.reduce((n,s)=>n+(s.reused||0),0)+' 帧')
         status(name+' · '+report.ids.length+' 台 · '+report.time.length+' 帧 · 计算完成'+
           (warnings.length?' · 提示 '+warnings.slice(0,4).join(' / '):''))
         el('start').disabled=el('csv').disabled=el('json').disabled=false
@@ -213,6 +218,11 @@ let yaw,pitch,zoom,center,radius,drag=null,viewFit
 const map=el('map')
 function resetView(){
   viewFit=fitKind()
+  if(panel==='path'){
+    const label={sim3:'Sim(3) 配准',shared:'共享配准',individual:'逐机配准'}[viewFit]
+    const legend=el('legend').lastElementChild
+    if(legend)legend.textContent='━ '+(label||'原始估计')
+  }
   if(panel==='formation'&&demoName==='corridor'){yaw=.27;pitch=1.19;zoom=1;paths=[];return}
   yaw=panel==='formation'?-.85:-.53;pitch=panel==='formation' ? .56 : .78;zoom=1;paths=[]
   if(demoName==='timing'){yaw=.04;pitch=Math.PI/2;zoom=1.55}

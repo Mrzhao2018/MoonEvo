@@ -181,6 +181,7 @@ dialog aside{padding:0}
 <label class="field">空间配准<select id="alignment"><option value="all">逐机 + 共享 SE(3)</option><option value="shared">共享 SE(3)</option><option value="sim3">共享 Sim(3) · 校正尺度</option><option value="none">不配准</option></select></label>
 <label class="field">姿态误差<select id="rotation"><option value="">关闭</option><option value="yes">旋转 APE / RPE（度）</option></select></label>
 <details><summary>时间关联与配置</summary>
+<label class="field">时间配对<select id="sync_mode"><option value="">一对一 · 参考轴</option><option value="evo">evo 近邻 · 单机可复用</option></select></label>
 <label class="field">估计偏移 ns<input id="offset_ns" value="0"></label>
 <label class="field">近邻容差 ns<input id="tolerance_ns" value="0"></label>
 <label class="field">插值上限 ns<input id="interpolate_ns" placeholder="留空关闭"></label>
