@@ -75,6 +75,7 @@ function syncSlam(){
   if(split||heat)el('legend').lastElementChild.textContent=heat?'━ 位置误差 / m':'━ 估计位置'
 }
 el('splitFit').onclick=()=>{
+  if(!slamView.split){following=false;perspective=false;zoom=1}
   slamView.split=!slamView.split
   if(!slamView.split)resetView()
   syncSlam();draw()

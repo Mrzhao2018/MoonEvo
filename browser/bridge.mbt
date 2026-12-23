@@ -230,6 +230,7 @@ fn run(text : String) -> Json raise {
     Some(@e.ns(get("interpolate_ns")))
   }
   let times : Array[String] = []
+  let orientations : Map[String, Array[Json]] = Map([])
   let tracks : Map[String, Array[Json]] = Map([])
   let point = fn(p : @e.V?) {
     match p {
@@ -280,6 +281,16 @@ fn run(text : String) -> Json raise {
     } else {
       None
     },
+    on_orientation=fn(id, rotation) {
+      orientations
+      .get_or_init(id, fn() { [] })
+      .push(
+        match rotation {
+          Some(rows) => @json.to_json(rows.map(row => [row.x, row.y, row.z]))
+          None => @json.null
+        },
+      )
+    },
     on_pose=fn(t, id, r, x) {
       if id == cfg.anchor {
         times.push(t.to_string())
@@ -317,6 +328,7 @@ fn run(text : String) -> Json raise {
     "overview": @e.overview(report, cfg),
     "vectors": @json.to_json(vectors),
     "time": @json.to_json(times),
+    "orientations": @json.to_json(orientations),
     "tracks": @json.to_json(tracks),
     "residuals": @json.to_json(residuals),
     "summary": report.summary,

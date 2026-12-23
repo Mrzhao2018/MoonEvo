@@ -332,6 +332,7 @@ pub fn evaluate(
   interpolate_ns? : Int64,
   on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
   on_pose? : (Int64, String, V?, V?) -> Unit,
+  on_orientation? : (String, Array[V]?) -> Unit,
   on_residual? : (String, String, V?, V?) -> Unit,
 ) -> Report raise {
   evaluate_stream(
@@ -346,6 +347,7 @@ pub fn evaluate(
     interpolate_ns?,
     on_pair?,
     on_pose?,
+    on_orientation?,
     on_residual?,
   )
 }
@@ -365,6 +367,7 @@ pub fn evaluate_stream(
   interpolate_ns? : Int64,
   on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
   on_pose? : (Int64, String, V?, V?) -> Unit,
+  on_orientation? : (String, Array[V]?) -> Unit,
   on_residual? : (String, String, V?, V?) -> Unit,
 ) -> Report raise {
   let ids = reference.keys().to_array()
@@ -611,6 +614,15 @@ pub fn evaluate_stream(
     for slot, id in ids {
       let (raw, dx, dy, dz, rpe_series, ref_key, aligned_series) = channels[slot]
       let valid = if ids.length() == 1 { ok } else { complete(f, [id], span) }
+      if on_orientation is Some(visit) {
+        visit(
+          id,
+          match f.x.get(id) {
+            Some(p) => p.rot
+            None => None
+          },
+        )
+      }
       if on_pose is Some(visit) {
         visit(t, id, f.y.get(id).map(p => p.p), f.x.get(id).map(p => p.p))
       }

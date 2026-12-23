@@ -15,6 +15,12 @@ function compare(a,b,label) {
 async function main(){
   {
   const tum=name=>read('examples/tracks/'+name+'.tum')
+  const pose=await evaluate(wasm,{format:'tum',reference:tum('truth'),estimate:tum('partial'),alignment:'none'})
+  assert.equal(pose.error,undefined)
+  const axes=pose.orientations[pose.ids[0]]
+  assert.equal(axes.length,pose.time.length)
+  assert.deepEqual(axes[0],[[1,0,0],[0,1,0],[0,0,1]])
+  assert.equal(axes[3],null)
   const request={format:'tum',estimate_format:'tum',reference:tum('truth'),alignment:'sim3',
     algorithms:['full','partial'].map(label=>({label,text:tum(label)}))}
   const tracks=await evaluate(wasm,request)

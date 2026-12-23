@@ -17,7 +17,7 @@ const presets='const publicTracks='+JSON.stringify(inputs).replace(/</g,'\\u003c
 const html=read('browser/index.html').replace('__VERSION__',version)
    .replace('__START__',()=>read('browser/start.html')).replace('__RACE__',()=>read('browser/race.html'))
   .replace('__THEME__',()=>fragment('theme')+'\n'+read('browser/workspace.css')+'\n'+read('browser/race.css')+'\n'+read('browser/start.css')).replace('__BRAND__',()=>fragment('brand'))
-  .replace('__WORKER__',()=>worker).replace('__APP__',()=>presets+read('browser/camera.js')+'\n'+read('browser/app.js')+'\n'+read('browser/formation.js')+'\n'+read('browser/matrix.js')+'\n'+read('browser/compare.js')+'\n'+read('browser/events.js')+'\n'+read('browser/slam.js')+'\n'+read('browser/guide.js')+'\n'+read('browser/workspace.js')+'\n'+read('browser/race.js')+'\n'+read('browser/distribution.js')+'\n'+read('browser/race-report.js')+'\n'+read('browser/paper.js')+'\n'+read('browser/gallery.js')+'\n'+read('browser/start.js'))
+  .replace('__WORKER__',()=>worker).replace('__APP__',()=>presets+read('browser/camera.js')+'\n'+read('browser/app.js')+'\n'+read('browser/spatial.js')+'\n'+read('browser/formation.js')+'\n'+read('browser/matrix.js')+'\n'+read('browser/compare.js')+'\n'+read('browser/events.js')+'\n'+read('browser/slam.js')+'\n'+read('browser/guide.js')+'\n'+read('browser/workspace.js')+'\n'+read('browser/race.js')+'\n'+read('browser/distribution.js')+'\n'+read('browser/race-report.js')+'\n'+read('browser/paper.js')+'\n'+read('browser/gallery.js')+'\n'+read('browser/start.js'))
 const dest=process.argv[2]||'out/MoonEvo-Studio.html'
 fs.mkdirSync(path.dirname(dest),{recursive:true})
 fs.writeFileSync(dest,html)

@@ -345,37 +345,32 @@ function formationScene(){
   hits=[]
   if(!camera.envelope.length){set('scale','无可用位置');return}
   const center=between(camera.centers[frame],camera.centers[frame+1])
-  function rotate(p){
-    const [x,y,z]=p.map((a,j)=>a-center[j])
-    const u=x*Math.cos(yaw)-y*Math.sin(yaw),v=x*Math.sin(yaw)+y*Math.cos(yaw)
-    return [u,-v*Math.sin(pitch)-z*Math.cos(pitch)]
-  }
   if(w<=60||h<=64)return
   const pass=demoName==='corridor'
   const s=pass?Math.min(w/9,h/6.2)*zoom:cameraFit(w,h)
-  function project(p){
-    const [x,y]=rotate(p)
-    if(pass)return [w*(w<540?.435:.40)+s*x,h*.47+s*y]
-    return [w/2+s*x,h/2+s*(y-camera.mid)]
-  }
+  const project=projection(center,pass?w*(w<540?.435:.40):w/2,pass?h*.47:h/2,s,
+    pass?18:4*(camera.radius+camera.height+Math.abs(camera.mid)),pass?0:camera.mid)
   const floor=center[2]+camera.low-.05
   const step=10**Math.floor(Math.log10(95/s))
   if(pass){
     routeView(get,center[0])
     passage(g,project,center[0])
-    if(Math.abs(Math.cos(pitch))>.08)for(const id of data.ids){
-      const p=get(id,1),foot=project([p[0],p[1],0])
-      const ink=id===selected?'#c1dfff99':'#8bdcd74a'
-      line(g,[foot,project(p)],ink,1,[2,4])
-      dot(g,...foot,4,'#020d1988');dot(g,...foot,1.8,ink)
-    }
-    for(const id of data.ids){
-      const trail=data.tracks[id].slice(Math.max(0,frame-20),frame+1).map(t=>project(t[1]))
-      trail.push(project(get(id,1)))
-      line(g,trail,id==='9'&&sample('holdout:9')>.001?coral+'aa':mint+'52',id==='9'?2:1.5)
-    }
   }else for(let k=-22;k<=22;k++)for(const swap of [false,true]){
-    line(g,[-22,22].map(n=>project([center[0]+step*(swap?n:k),center[1]+step*(swap?k:n),floor])),k%5?'#5e89aa30':'#80aed950',1)
+    const base=center.map(v=>Math.round(v/step))
+    const segment=[-22,22].map(n=>[step*(base[0]+(swap?n:k)),step*(base[1]+(swap?k:n)),floor])
+    line(g,project.segment(segment),(base[swap?1:0]+k)%5?'#5e89aa30':'#80aed950',1)
+  }
+  for(const id of data.ids){
+    const p=get(id,1)
+    if(!p)continue
+    const focus=id===selected
+    const color=pass&&id==='9'&&sample('holdout:9')>.001?coral:leaders.includes(id)?gold:mint
+    groundShadow(g,project([p[0],p[1],pass?0:floor]),project(p),focus?'#c1dfff99':'#8bdcd74a')
+    if(pass||focus||data.ids.length<=12){
+      const trail=data.tracks[id].slice(Math.max(0,frame-20),frame+1).map(t=>t[1]&&project(t[1]))
+      trail.push(project(p))
+      trailLight(g,trail,color,focus?3.5:1.6)
+    }
   }
   for(const side of [0,1]){
     if(pass&&!side)continue
@@ -405,7 +400,7 @@ function formationScene(){
   }
   const mode=el('tags').value
   g.textBaseline='middle';g.textAlign='center';g.font='bold 13px Consolas, monospace'
-  hits.sort((a,b)=>Number(a.ids.includes(selected))-Number(b.ids.includes(selected)))
+  hits.sort((a,b)=>Number(a.ids.includes(selected))-Number(b.ids.includes(selected))||project.depth(b.point)-project.depth(a.point))
   for(const {ids,x,y} of hits){
     const leader=ids.some(id=>leaders.includes(id))
     const color=leader?gold:pass&&ids.includes('9')&&sample('holdout:9')>.001?coral:mint
@@ -414,10 +409,13 @@ function formationScene(){
       g.strokeStyle=focus?'white':mint;g.lineWidth=1.6
       g.beginPath();g.arc(x,y,focus?13:11,0,Math.PI*2);g.stroke()
     }
-    g.save();g.shadowBlur=9;g.shadowColor=color
+    g.save();g.shadowBlur=10;g.shadowColor=color
+    const k=perspective?Math.max(.76,Math.min(1.24,1-project.depth(get(ids[0],1))/(pass?12:5*camera.radius))):1
+    g.translate(x,y);g.scale(k,k);g.translate(-x,-y)
     dot(g,x,y,8,'#0c1d30')
     if(leader){g.translate(x,y);g.rotate(Math.PI/4);g.fillStyle=color;g.fillRect(-6,-6,12,12)}
     else dot(g,x,y,5.5,color)
+    if(!leader)dot(g,x-1.4,y-1.5,1.8,'#ffffffaa')
     g.restore()
     if(ids.length>1)dot(g,x,y,3,'#11233b')
   }
@@ -428,6 +426,10 @@ function formationScene(){
     const offset=pass&&ids.includes('9')?22:-22
     g.strokeText(label,x,y+offset,72);g.fillText(label,x,y+offset,72)
   }
+  const rotation=data.orientations[selected]?.[frame]
+  const target=hits.find(t=>t.ids.includes(selected))
+  if(rotation&&target)axes3D(g,target.x,target.y,20,rotation)
+  spatialKey(g,w,h,rotation)
   const groups=hits.filter(t=>t.ids.length>1).map(t=>t.ids.join('·'))
   if(pass){set('scale','俯视空心点为 5、6 号 · 点击航线跳转');return}
   set('scale','网格 '+step.toPrecision(2)+' m'+(groups.length?' · 同位 '+groups.join(' / '):''))

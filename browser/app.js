@@ -21,7 +21,7 @@ function stop(){
   cancelAnimationFrame(playing);playing=0;set('play','▶ 播放')
   const snap=blend>0
   blend=0
-  if(snap&&panel==='formation'&&data)scene()
+  if(snap&&data&&(panel==='formation'||panel==='path'))scene()
 }
 function cancel(){
   if(tourState)endTour(false)
@@ -196,6 +196,7 @@ function selectSeries(){
   if(panel==='path'&&slamView)syncSlam()
   const id=metric.value.split(':')[1]
   if(data.ids.includes(id))selected=id
+  if(data.ids.includes(id))selected=id
   series=data.series.get(metric.value)
   peak=-1
   for(let i=0;i<series.length;i++)if(series[i]?.value!=null&&(peak<0||series[i].value>series[peak].value+1e-12))peak=i
@@ -242,6 +243,7 @@ function dot(g,x,y,r,color){
 let yaw,pitch,zoom,center,pathFit,drag=null,viewFit
 const map=el('map')
 function resetView(){
+  perspective=false;following=false;followTrack=null
   viewFit=fitKind()
   if(panel==='path'){
     const label={sim3:'Sim(3) 配准',shared:'共享配准',individual:'逐机配准'}[viewFit]
@@ -263,7 +265,7 @@ function resetView(){
         const s=tf.scale??1
         return tf.r.map((row,j)=>(row.x*p[0]+row.y*p[1]+row.z*p[2])*s+tf.t[['x','y','z'][j]])
       })
-      paths.push({id,side,points})
+      paths.push({id,side,points,tf})
       for(const p of points)if(p)for(let j=0;j<3;j++){
         lo[j]=Math.min(lo[j],p[j]);hi[j]=Math.max(hi[j],p[j])
       }
@@ -271,56 +273,59 @@ function resetView(){
   }
   center=lo.map((v,j)=>Number.isFinite(v)?(v+hi[j])/2:0)
   fitPathCamera()
+  if(panel==='path')pathFit.distance=Math.max(.1,Math.hypot(...hi.map((v,i)=>Number.isFinite(v)?v-lo[i]:0))*2.4)
 }
 function fitPathCamera(){
   if(panel!=='path')return
-  pathFit=frameTracks(paths.map(t=>t.points),center,yaw,pitch)
+  pathFit={distance:pathFit?.distance,...frameTracks(paths.map(t=>t.points),center,yaw,pitch)}
   if(slamView){slamView.angle=[yaw,pitch];slamView.key=null}
 }
 function scene(){
   if(!data)return
+  cameraControls()
+  el('bodyAxes').hidden=true
   if(panel==='formation')return formationScene()
   if(panel==='path'&&slamView?.split)return drawSplit()
   const [g,w,h]=canvas('map'),s=pathFit.scale(w-80,h-72)*zoom
-  const center=pathFit.origin
-  const project=([a,b,c])=>{
-    const x=a-center[0],y=b-center[1],z=c-center[2]
-    const u=x*Math.cos(yaw)-y*Math.sin(yaw),v=x*Math.sin(yaw)+y*Math.cos(yaw)
-    return [w/2+s*u,h/2-s*(v*Math.sin(pitch)+z*Math.cos(pitch))]
-  }
+  const center=following?followReference()||pathFit.origin:pathFit.origin
+  const project=projection(center,w/2,h/2,s,pathFit.distance)
+  const focus=robot.value||selected
+  const rotation=data.orientations[focus]?.[frame]
   const step=sceneGrid(g,project,center,pathFit.floor,s,pitch)
   g.lineJoin='round'
   const labels=[]
-  for(const {id,side,points} of paths){
-    const xy=points.map(p=>p&&project(p)),p=xy[frame]
+  for(const {id,side,points,tf} of paths){
+    const xy=points.map(p=>p&&project(p)),position=displayPoint(points),p=position&&project(position)
     for(let i=0;i<xy.length;i++)if(xy[i]&&!xy[i-1]&&!xy[i+1])dot(g,...xy[i],2,side?mint:gold)
     if(side&&slamView)slamView.xy=xy
     if(side&&slamView?.heat)colorPath(g,xy,(viewFit||'raw')+':'+id)
     else{
-      const active=side&&id===selected
+      const active=side&&id===focus
       if(active)line(g,xy,mint+'27',7)
       line(g,xy,side?(active?mint:mint+'99'):gold+'bb',active?2.4:1.6,side?[]:[5,5])
-      if(side)line(g,xy.slice(Math.max(0,frame-25),frame+1),mint,3)
+      if(active)trailLight(g,[...xy.slice(Math.max(0,frame-25),frame+1),p],mint,4)
     }
     if(!p)continue
-    if(side&&id===selected){
-      line(g,[project([points[frame][0],points[frame][1],pathFit.floor]),p],mint+'aa',1.5,[3,3])
+    if(side&&id===focus){
+      groundShadow(g,project([position[0],position[1],pathFit.floor]),p,mint+'aa')
       dot(g,...p,14,mint+'36')
     }
     dot(g,...p,side?5:7,side?mint:gold)
+    if(side&&id===focus&&rotation)axes3D(g,...p,26,rotation,tf)
     if(side&&demoName==='timing'&&sample('raw:A')!=null){
-      const target=project(data.tracks[id][frame][0])
+      const target=project(displayPoint(paths.find(t=>t.id===id&&!t.side).points))
       if(Math.hypot(target[0]-p[0],target[1]-p[1])>14){
         line(g,[target,p],coral,2,[4,4])
         g.fillStyle=coral;g.fillText(fmt(sample('raw:A')*100,1)+' cm',p[0]+14,(p[1]+target[1])/2)
       }
     }
-    if(side&&(data.ids.length<=4||id===selected||robot.value))labels.push([id,p])
+    if(side&&(data.ids.length<=4||id===focus||robot.value))labels.push([id,p])
   }
   g.fillStyle='#effbff'
   for(const [id,p] of labels)g.fillText(id,p[0]+9,p[1]-8)
   if(!labels.length)g.fillText('所选成员当前无估计位置',12,23)
-  set('scale','网格 '+step.toPrecision(2)+' m · '+zoom.toFixed(1)+'×')
+  spatialKey(g,w,h,rotation)
+  set('scale',(following?'跟随 '+focus+' · ':'')+'网格 '+step.toPrecision(2)+' m · '+zoom.toFixed(1)+'×')
 }
 map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]}
 map.onlostpointercapture=()=>drag=null
@@ -333,11 +338,14 @@ map.onpointermove=e=>{
 map.onwheel=e=>{e.preventDefault();zoom=Math.max(.25,Math.min(6,zoom*Math.exp(-e.deltaY*.001)));scene()}
 el('reset').onclick=()=>{resetView();scene()}
 el('orbit').onclick=()=>{
-  resetView()
-  if(['orb','sptam'].includes(demoName)){yaw=-.53;pitch=.78;fitPathCamera()}
+  singleScene()
+  perspective=!perspective
+  if(perspective&&(pitch===Math.PI/2||pitch===0)){
+    yaw=-.53;pitch=.78;fitPathCamera()
+  }
   scene()
 }
-el('flat').onclick=()=>{yaw=0;pitch=Math.PI/2;if(panel==='path'){zoom=1;fitPathCamera()}scene()}
+el('flat').onclick=()=>{perspective=false;yaw=0;pitch=Math.PI/2;if(panel==='path'){zoom=1;fitPathCamera()}scene()}
 function draw(){
   if(!data||workspace||panel==='compare')return
   if(panel==='matrix')heatmap();else{scene();insight()}
@@ -420,9 +428,9 @@ el('play').onclick=()=>{
     }
     const span=seconds[frame+1]-seconds[frame]
     // Only interpolate the display between adjacent high-rate observations.
-    blend=panel==='formation'&&span>0&&span<=.100000001?Math.max(0,(time-seconds[frame])/span):0
+    blend=(panel==='formation'||(panel==='path'&&following&&!slamView?.split))&&span>0&&span<=.100000001?Math.max(0,(time-seconds[frame])/span):0
     if(frame!==last)draw()
-    else if(blend)formationScene()
+    else if(blend)scene()
     if(frame===seconds.length-1)stop();else playing=requestAnimationFrame(tick)
   }
   set('play','暂停');playing=requestAnimationFrame(tick)

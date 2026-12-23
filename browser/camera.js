@@ -21,9 +21,11 @@ function sceneGrid(g,project,origin,floor,scale,angle){
   if(Math.abs(Math.sin(angle))<.1)return step
   const width=g.canvas.clientWidth,height=g.canvas.clientHeight
   const count=Math.min(55,Math.ceil(Math.max(width,height)/(step*scale)))
+  const base=origin.map(v=>Math.round(v/step)*step)
   for(let k=-count;k<=count;k++)for(const swap of [false,true]){
-    const ends=[-count,count].map(n=>project([origin[0]+step*(swap?n:k),origin[1]+step*(swap?k:n),floor]))
-    line(g,ends,k===0?'#6393b677':k%5?'#40648736':'#50789855',1)
+    const pair=[-count,count].map(n=>[base[0]+step*(swap?n:k),base[1]+step*(swap?k:n),floor])
+    const ends=project.segment?project.segment(pair):pair.map(p=>project(p))
+    line(g,ends,(Math.round(base[swap?1:0]/step)+k)%5?'#40648736':'#50789855',1)
   }
   return step
 }
