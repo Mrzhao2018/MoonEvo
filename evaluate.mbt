@@ -1,4 +1,7 @@
 ///|
+pub const VERSION = "0.9.0"
+
+///|
 pub(all) struct Trace {
   lines : Map[Int64, Int32]
   fallback : Map[Int64, String]
@@ -769,7 +772,7 @@ pub fn evaluate_stream(
     "events": @json.to_json(events),
     "control": @json.to_json(control),
     "schema_version": 1,
-    "version": "0.9.0",
+    "version": VERSION,
     "config": @json.to_json(cfg),
     "units": "m, ns, deg; shape diagnostics dimensionless",
     "frames": evals.length(),

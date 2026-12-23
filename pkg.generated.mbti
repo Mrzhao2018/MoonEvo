@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub const VERSION : String = "0.9.0"
+
 pub fn assert_demo(String, Report) -> Unit raise
 
 pub fn associate(Array[Int64], Array[Pose], Int64) -> Sync raise

@@ -50,7 +50,28 @@ fn demo(name : String, out : String) -> @e.Config raise {
 }
 
 ///|
+fn help() -> Unit {
+  println(
+    (
+      #|MoonEvo CLI
+      #|  moonevo demo pair|direction|tetra|timing --out DIR [--threshold-m M]
+      #|  moonevo eval --config FILE --out DIR [--interpolate-ns MAX] [--threshold-m M] [--no-samples]
+      #|  moonevo scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX]
+      #|  moonevo flight --data DIR --out DIR [--threshold-m M]
+      #|  moonevo compare --out DIR RUN1 RUN2 ...
+      #|Use a fresh output directory. Compare requires samples.csv (omit --no-samples).
+    ),
+  )
+}
+
+///|
 fn execute(args : Array[String]) -> Unit raise {
+  match args {
+    [_, "--version"] => return println(@e.VERSION)
+    [_, "--help"] | [_, "-h"] => return help()
+    _ => ()
+  }
+
   if args.length() >= 6 && args[1] == "compare" && args[2] == "--out" {
     compare_runs(args[3], args[4:].to_owned())
     return
@@ -105,9 +126,7 @@ fn execute(args : Array[String]) -> Unit raise {
     [_, "flight", "--data", path, "--out", dest] => ("flight", path, dest)
     [_, "eval", "--config", path, "--out", dest] => ("eval", path, dest)
     _ => {
-      println(
-        "optional final --threshold-m METRES for demo/eval/flight. moonevo demo pair|direction|tetra|timing --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] [--threshold-m M] [--no-samples] | scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
-      )
+      help()
       @env.exit(2)
     }
   }

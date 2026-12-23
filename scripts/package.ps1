@@ -1,0 +1,26 @@
+# Run after scripts/check.ps1 and node browser/build.cjs
+$ErrorActionPreference = 'Stop'
+Push-Location (Join-Path $PSScriptRoot '..')
+try {
+  $dir = 'out/MoonEvo-Windows-x64'
+  if (Test-Path "$dir.zip") { throw "Archive already exists: $dir.zip" }
+  New-Item -ItemType Directory -Path $dir | Out-Null
+  New-Item -ItemType Directory -Path "$dir/examples" | Out-Null
+  Copy-Item -LiteralPath '_build/native/release/build/cmd/moonevo.exe','out/MoonEvo-Studio.html','LICENSE','docs/portable.md' -Destination $dir
+  Copy-Item -LiteralPath 'examples/pair.json','examples/reference.csv','examples/estimate.csv' -Destination "$dir/examples"
+  $version = & "$dir/moonevo.exe" --version
+  if ($LASTEXITCODE -or !$version -or !(Select-String -SimpleMatch "version = ""$version""" moon.mod)) { throw 'Version mismatch' }
+  $usage = & "$dir/moonevo.exe" --help
+  if ($LASTEXITCODE -or !($usage -match '--no-samples')) { throw 'Missing help' }
+  Compress-Archive -Path "$dir/*" -DestinationPath "$dir.zip"
+  $test = Join-Path $env:TEMP ("MoonEvo test " + [guid]::NewGuid())
+  Expand-Archive -LiteralPath "$dir.zip" -DestinationPath $test
+  Push-Location $test
+  try {
+    & ./moonevo.exe eval --config examples/pair.json --out run
+    if ($LASTEXITCODE -or !(Test-Path run/samples.csv) -or !(Test-Path MoonEvo-Studio.html)) { throw 'Portable evaluation failed' }
+    $summary = Get-Content run/summary.json -Raw | ConvertFrom-Json
+    if ($summary.version -ne $version) { throw 'Report version mismatch' }
+  } finally { Pop-Location }
+  Get-FileHash "$dir.zip"
+} finally { Pop-Location }

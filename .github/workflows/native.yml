@@ -21,6 +21,12 @@ jobs:
           name: MoonEvo-Studio
           path: out/MoonEvo-Studio.html
           if-no-files-found: error
+      - run: ./scripts/package.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoonEvo-Windows-x64
+          path: out/MoonEvo-Windows-x64/
+          if-no-files-found: error
   reference:
     runs-on: windows-latest
     steps:
