@@ -180,6 +180,12 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 ## 验证
 
+[百万帧计算与内存优化](docs/compact-benchmark.md) · [42 次原始记录](docs/compact-runs.csv)
+
+在同一台 Windows 机器的百万帧合成 TUM 测试中，配对评估总耗时中位数从 6.94 s 降至 3.50 s，峰值工作集从 999.4 MiB 降至 575.3 MiB。常规 CLI 使用 `eval --no-samples` 从 17.22 s 降至 8.37 s。下面两轮历史测试使用较早的版本。
+
+### 历史基线
+
 [轨迹读取优化实测](docs/parser-benchmark.md) · [新旧版本逐次计时](docs/parser-runs.csv)
 
 本机百万帧合成 TUM 数据上，配对评估总耗时从 14.38 s 降至 6.99 s，常规 CLI 使用 --no-samples 从 24.64 s 降至 17.24 s。下方与 evo 的对照保留优化前的测试结果。
