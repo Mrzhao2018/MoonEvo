@@ -18,7 +18,7 @@ function stop(){
   if(snap&&panel==='formation'&&data)scene()
 }
 function cancel(){
-  cancelComparison();version++;worker?.terminate();stop()
+  clearEvents();cancelComparison();version++;worker?.terminate();stop()
   el('experiment').value=''
   for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
   data=null;camera=null;hits=[];paths=[];series=[];seconds=[]
@@ -59,7 +59,7 @@ el('clear').onclick=()=>{
 }
 async function run(demo=''){
   cancel()
-  const id=version,request={demo:demo==='tetra'?'flight':demo},name=demo?'合成示例 · '+demos[demo]:'本地文件'
+  const id=version,request={threshold_m:String(appliedThreshold),demo:demo==='tetra'?'flight':demo},name=demo?'合成示例 · '+demos[demo]:'本地文件'
   function fail(message){
     if(id!==version)return
     cancel();status('分析失败 · '+message,true)
@@ -133,7 +133,7 @@ function render(){
   }
   metric.value='raw:'+data.ids[0]
   el('results').hidden=false
-  setupPanel();resetView();table();selectSeries()
+  setupPanel();resetView();table();selectSeries();setupEvents()
 }
 function table(){
   const body=el('table').querySelector('tbody')
@@ -255,6 +255,7 @@ el('flat').onclick=()=>{yaw=0;pitch=Math.PI/2;scene()}
 function draw(){
   if(!data||panel==='compare')return
   if(panel==='matrix')heatmap();else{scene();insight()}
+  el('eventCursor').style.left=(seconds[frame]/(seconds.at(-1)||1)*100)+'%'
   slider.value=frame
   const item=series[frame],value=item?.value
   set('time',fmt(seconds[frame])+' s · '+(frame+1)+' / '+seconds.length)

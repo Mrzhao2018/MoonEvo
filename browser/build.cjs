@@ -13,7 +13,7 @@ const wasm=fs.readFileSync('_build/wasm-gc/release/build/browser/browser.wasm')
 const worker=read('browser/engine.js')+'\n'+read('browser/worker.js').replace('__WASM__',wasm.toString('base64'))
 const html=read('browser/index.html')
   .replace('__THEME__',()=>fragment('theme')).replace('__BRAND__',()=>fragment('brand'))
-  .replace('__WORKER__',()=>worker).replace('__APP__',()=>read('browser/app.js')+'\n'+read('browser/formation.js')+'\n'+read('browser/matrix.js')+'\n'+read('browser/compare.js')+'\nrun("corridor")')
+  .replace('__WORKER__',()=>worker).replace('__APP__',()=>read('browser/app.js')+'\n'+read('browser/formation.js')+'\n'+read('browser/matrix.js')+'\n'+read('browser/compare.js')+'\n'+read('browser/events.js')+'\nrun("corridor")')
 const dest=process.argv[2]||'out/MoonEvo-Studio.html'
 fs.mkdirSync(path.dirname(dest),{recursive:true})
 fs.writeFileSync(dest,html)

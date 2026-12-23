@@ -101,6 +101,14 @@ dialog aside{padding:0}
 @media(max-width:580px){#tabs{width:100%;justify-content:space-between;gap:0}#tabs button{padding-inline:2px}}
 #route{height:76px;cursor:crosshair;background:#081727;border-block:1px solid #233b55}
 #scene:has(#route:not([hidden])) #map{height:clamp(290px,36vh,460px);min-height:275px}
+#incidents{margin-top:12px}#eventLimit{width:88px;padding:6px;border-radius:6px;background:#101d30;border:1px solid var(--border)}
+#eventAxis{position:relative;margin:14px 0;height:12px;border-radius:4px;background:#243957}
+#eventAxis canvas{height:12px;cursor:pointer}
+#eventCursor{position:absolute;top:-3px;height:18px;width:2px;background:white;pointer-events:none}
+#eventList{max-height:245px;overflow:auto}#eventList>div{padding:7px 0;border-top:1px solid var(--border)}
+#eventList button{padding:6px 9px;font:13px var(--mono)}
+#eventList b{font-size:14px}#eventList span,#eventNote{color:var(--dim);font-size:13px}
+#eventNote{margin-top:8px}
 </style></head><body><main>
 <header>__BRAND__<span class="title">编队实验室</span></div>
 <div class="row wrap"><span class="tag">本地计算</span>
@@ -175,7 +183,14 @@ dialog aside{padding:0}
 <div id="controls"><div class="row wrap"><button id="play">▶ 播放</button><button id="prev" aria-label="上一帧">◀</button><button id="next" aria-label="下一帧">▶</button><select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><input type="range" min="0" value="0" id="slider" aria-label="时间轴"><output id="time"></output></div></div>
 <div id="chapters"></div>
 </article>
-<div id="analysis" class="card pad">
+<article class="card pad" id="incidents">
+<div class="row between wrap"><h2 id="eventTitle">异常时间轴</h2>
+<div class="row wrap"><label>跟踪阈值 (m) <input id="eventLimit" type="number" min="0.000000001" step="any" value="0.1" required></label>
+<button id="recheck">重新分析</button><select id="eventFilter" aria-label="事件筛选"></select></div></div>
+<div id="eventAxis"><canvas id="eventBand" aria-label="点击定位最近的事件峰值"></canvas><i id="eventCursor"></i></div>
+<div id="eventList"></div><div id="eventNote"></div>
+</article>
+<div id="analysis"  class="card pad">
 <div class="row between wrap"><h2>编队成员 · 当前跟踪误差</h2><label>间距提醒 (m) <input id="limit" type="number" min="0" step="any" placeholder="未设置"></label><button id="nearest">最小间距</button><button id="breach">下一次低于阈值</button><button id="collapse">最低体积比</button></div>
 <div id="members"></div><div id="proximity"></div></div>
 <details class="card pad" id="rows"><summary>误差统计与原始行</summary><p id="source" class="muted"></p><select id="group" aria-label="指标分类"></select>
