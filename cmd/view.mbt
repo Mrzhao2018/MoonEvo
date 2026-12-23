@@ -1,10 +1,13 @@
 ///|
-fn render_page(data : Json) -> String {
-  let html =
-    #|<!doctype html>
-    #|<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    #|<link rel="icon" href="data:,"><title>MoonEvo Studio · 飞行复盘</title>
-    #|<style>
+fn studio_brand() -> String {
+  (
+    #|<div class="brand"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="m" x2="1" y2="1"><stop stop-color="#80f8ea"/><stop offset="1" stop-color="#4887ff"/></linearGradient></defs><path d="M32 28A16 16 0 1 1 22 4A14 14 0 0 0 32 28" fill="url(#m)"/><ellipse cx="20" cy="20" rx="21" ry="6" transform="rotate(-32 20 20)" fill="none" stroke="#8cf6ff" stroke-width="1.5"/><circle cx="34" cy="9" r="3" fill="#fff"/></svg><span>MoonEvo <em>Studio</em></span>
+  )
+}
+
+///|
+fn studio_theme() -> String {
+  (
     #|:root{color-scheme:dark;--bg:#080e19;--panel:#101a2a;--border:#243348;--dim:#a2b4ca;--teal:#48e5cb;--blue:#6fbaff;--gold:#ffbf70;--pink:#ff8397;--purple:#b09bff;--mono:Consolas,'SFMono-Regular',monospace}
     #|*{box-sizing:border-box}
     #|body{margin:0;background:radial-gradient(ellipse at 28% 0,#122239 0,transparent 53%),var(--bg);color:#eaf3ff;font:14px/1.45 'Segoe UI','Microsoft Yahei UI',sans-serif;font-variant-numeric:tabular-nums;min-height:100vh}
@@ -20,6 +23,17 @@ fn render_page(data : Json) -> String {
     #|small,.muted{font-size:12px;color:var(--dim)}.num,output{font-family:var(--mono)}h2,h3{margin:0;font-size:15px;letter-spacing:.3px}h3{font-size:13px}
     #|.card,.stat{border:1px solid var(--border);border-radius:13px;background:var(--panel);box-shadow:0 5px 18px #0001}
     #|.card{min-width:0}header .title{font-size:14px;font-weight:500;color:#c8d8eb;border-left:1px solid #35455b;padding-left:18px;margin-left:8px;letter-spacing:0}
+  )
+}
+
+///|
+fn render_page(data : Json) -> String {
+  let html =
+    #|<!doctype html>
+    #|<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    #|<link rel="icon" href="data:,"><title>MoonEvo Studio · 飞行复盘</title>
+    #|<style>
+    #|__THEME__
     #|.lineIcon{display:inline-flex;align-items:center;vertical-align:middle;color:var(--teal);margin-right:8px}
     #|
     #|#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
@@ -73,7 +87,7 @@ fn render_page(data : Json) -> String {
     #| #timeline{padding:11px}#timeline .legend{gap:9px}.actions{gap:4px}.actions button,.actions select{padding:6px 8px}#time{font-size:14px}
     #| #spacing{align-items:start}#status{top:55px;font-size:11px}#stats small{font-size:11px}.scene h2{font-size:13px}header{height:56px}}
     #|</style>
-    #|<main><header><div class="brand"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="m" x2="1" y2="1"><stop stop-color="#80f8ea"/><stop offset="1" stop-color="#4887ff"/></linearGradient></defs><path d="M32 28A16 16 0 1 1 22 4A14 14 0 0 0 32 28" fill="url(#m)"/><ellipse cx="20" cy="20" rx="21" ry="6" transform="rotate(-32 20 20)" fill="none" stroke="#8cf6ff" stroke-width="1.5"/><circle cx="34" cy="9" r="3" fill="#fff"/></svg><span>MoonEvo <em>Studio</em></span><span id="title" class="title"></span></div><span class="tag" id="tag"></span></header>
+    #|<main><header>__BRAND__<span id="title" class="title"></span></div><span class="tag" id="tag"></span></header>
     #|<div id="stats"></div>
     #|<section>
     #|<article class="card scene">
@@ -543,5 +557,8 @@ fn render_page(data : Json) -> String {
     #|const observer=new ResizeObserver(()=>draw(frame))
     #|for(const canvasId of ['map','chart','ruler'])observer.observe(el(canvasId))
     #|</script></html>
-  html.replace_all(old="__DATA__", new=data.stringify())
+  html
+  .replace_all(old="__BRAND__", new=studio_brand())
+  .replace_all(old="__THEME__", new=studio_theme())
+  .replace_all(old="__DATA__", new=data.stringify())
 }
