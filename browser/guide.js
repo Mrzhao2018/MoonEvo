@@ -2,7 +2,13 @@
 let tourState=null
 function beginTour(){
   if(demoName!=='corridor'||!data)return
-  tourState={pinned,preset,tags:el('tags').value,weight:weight.value,family:family.value,step:0}
+  stop()
+  tourState={
+    pinned,preset,panel,frame,selected,pairKey,vectorYaw,vectorPitch,yaw,pitch,zoom,
+    tags:el('tags').value,rate:el('rate').value,pairType:pairType.value,robot:robot.value,
+    metric:metric.value,group:group.value,weight:weight.value,family:family.value,
+    draft:el('runName').value,step:0
+  }
   cancelComparison()
   el('tags').value='focus'
   pinned=[];preset=true;weight.value='equal_series'
@@ -13,7 +19,9 @@ function beginTour(){
 }
 function endTour(redraw=true){
   stop();cancelComparison()
-  pinned=tourState.pinned;preset=tourState.preset
+  const saved=tourState
+  pinned=saved.pinned;preset=saved.preset
+  el('rate').value=saved.rate
   el('tags').value=tourState.tags
   weight.value=tourState.weight
   family.value=tourState.family
@@ -21,7 +29,25 @@ function endTour(redraw=true){
   document.body.classList.remove('guided')
   el('guide').hidden=true;el('recap').close()
   set('tour','▶ 演示导览');el('tour').setAttribute('aria-pressed','false')
-  if(redraw){selected='9';changePanel('formation','holdout:9');el('tour').focus()}
+  if(!redraw)return
+  // Restore the paused workspace, including the direction of an inspected pair.
+  ;({panel,frame,selected,pairKey,vectorYaw,vectorPitch}=saved)
+  pairType.value=saved.pairType
+  robot.value=saved.robot
+  metric.value=saved.metric
+  selectTab()
+  if(panel==='compare'){
+    showComparison()
+    el('runName').value=saved.draft
+  }else if(panel==='matrix'){
+    selectPair()
+  }else{
+    resetView()
+    ;({yaw,pitch,zoom}=saved)
+    selectSeries()
+  }
+  if(group.value!==saved.group){group.value=saved.group;table()}
+  el('tour').focus()
 }
 function updateGuidePrompt(){
   const {step,peak}=tourState
