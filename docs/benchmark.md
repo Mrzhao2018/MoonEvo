@@ -68,4 +68,4 @@ python validation/fleet_suite.py $cli out/miluv-cache out/fleet
 python validation/benchmark_page.py out/perf out/pose out/fleet out/sync out/benchmark.html
 ~~~
 
-CI 用 1,000 帧合成输入检查数值路径，并在 Edge 离线验证仓库中的交互页。CI 不断言性能，也不自动下载完整数据集。
+CI 用 1,000 帧合成输入检查数值路径，并在 Edge 离线验证仓库中的交互页。常规 CI 不断言性能，也不下载轨迹数据。另有[公开数据回归](compatibility.md#公开数据回归)验证固定版本的真实样本。

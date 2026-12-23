@@ -1,0 +1,45 @@
+name: public trajectories
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    branches: [main]
+    paths:
+      - '.github/workflows/public.yml'
+      - 'validation/public*.py'
+      - 'validation/public.cjs'
+      - 'validation/studio_public.py'
+      - 'validation/slam_kitti.py'
+      - 'validation/pose_suite.py'
+      - 'validation/sync_suite.py'
+      - 'validation/tum_benchmark.py'
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - run: python -m pip install -r validation/requirements.txt
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - run: moon update
+      - shell: pwsh
+        run: |
+          . ./scripts/env.ps1
+          moon build --target native --release
+      - run: moon build browser --target wasm-gc --release
+      - name: Compare seven fixed pose pairs with evo
+        run: python validation/pose_suite.py _build/native/release/build/bench/bench.exe out/suite-cache out/pose
+      - name: Check timestamp association and conflicting matches
+        run: python validation/sync_suite.py _build/native/release/build/cmd/cmd.exe out/suite-cache out/sync
+      - name: Check KITTI residuals and travel windows against SciPy and NumPy
+        run: python validation/slam_kitti.py out/suite-cache
+      - run: python validation/studio_public.py
+      - name: Replay KITTI and EuRoC offline in Edge
+        run: node validation/public.cjs
