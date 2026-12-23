@@ -90,6 +90,7 @@ fn fleet_page(
   data["original"] = @json.to_json(
     axis.map(t => trace.lines.get_or_default(t, 0)),
   )
+  let frames : Array[Map[String, @e.V]] = axis.map(_ => Map([]))
   let rows : Array[Array[Json]] = axis.map(_ => [])
   for id in ids {
     guard refs.get(id) is Some(r) && measured.get(id) is Some(m) else {
@@ -104,6 +105,7 @@ fn fleet_page(
       y.push(@json.to_json(xyz(q.p)))
       match p {
         Some(a) => {
+          frames[i][id] = a.p
           rows[i].push(@json.to_json(a.line))
           x.push(@json.to_json(xyz(a.p)))
         }
@@ -116,6 +118,14 @@ fn fleet_page(
     data["raw" + id] = @json.to_json(x)
     data["ref" + id] = @json.to_json(y)
   }
+  let nearest : Array[Json] = []
+  for points in frames {
+    guard @e.closest_pair(points) is Some(n) else {
+      fail("fewer than two measured poses")
+    }
+    nearest.push(@json.to_json(n))
+  }
+  data["nearest"] = @json.to_json(nearest)
   data["rows"] = @json.to_json(rows)
   render_page(@json.to_json(data))
 }

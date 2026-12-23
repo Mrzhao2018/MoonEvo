@@ -191,6 +191,13 @@ with tempfile.TemporaryDirectory() as work:
     assert fleet["actual_rank"][240:320] == [2]*80 and fleet["target_rank"][240:320] == [3]*80
     compare("studio collapsed volume",fleet["actual_volume"][240:320],0.)
     assert fleet["actual_sigma3"][345] is None
+    from itertools import combinations
+    for i, n in enumerate(fleet["nearest"]):
+        pts = {k:fleet["raw"+k][i] for k in fleet["ids"] if fleet["raw"+k][i]}
+        gaps = [np.linalg.norm(np.subtract(a,b)) for a,b in combinations(pts.values(),2)]
+        assert len(gaps) == n["valid"]
+        compare("studio nearest", n["distance"], min(gaps))
+        compare("studio pair IDs", np.linalg.norm(np.subtract(pts[n["a"]],pts[n["b"]])), min(gaps))
     if flight:
         run("flight", "--data", flight, "--out", tmp / "flight")
         private = replay_data(tmp / "flight")

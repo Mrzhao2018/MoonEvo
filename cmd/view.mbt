@@ -15,7 +15,7 @@ fn render_page(data : Json) -> String {
     #|[hidden]{display:none!important}.scene{background:#102531;color:#d7ebee;display:flex;flex-direction:column;justify-content:space-between;border:0}
     #|.scene button{color:#afc8d1;background:transparent;border-color:#36505c;font-size:12px}.scene button[aria-pressed=true]{background:#335665;color:white}
     #|canvas{width:100%;display:block}#map{cursor:grab;touch-action:none}#map:active{cursor:grabbing}#chart{cursor:crosshair}
-    #|footer{margin-top:14px}input[type=range]{flex:1;min-width:90px;accent-color:#116960}
+    #|footer,#spacing{margin-top:12px}input[type=range]{flex:1;min-width:90px;accent-color:#116960}
     #|h2{font-size:16px;margin:0}strong{display:block;font:600 32px/1.5 system-ui}hr{border:0;border-top:1px solid #e1e8ea;margin:16px 0}
     #|#note{color:#506774;margin:4px 0}#legend{font-size:13px}.scene small{color:#98b4c2}
     #|@media(max-width:850px){section{grid-template-columns:1fr}main,article,footer{padding:12px}button{padding:6px 9px}}
@@ -38,6 +38,11 @@ fn render_page(data : Json) -> String {
     #|<canvas id="chart" width="800" height="290" aria-label="点击曲线跳转"></canvas>
     #|<small id="source"></small>
     #|</article></section>
+    #|<article id="spacing" hidden class="row between">
+    #| <div><h2>最近机对 <span id="nearest"></span></h2><small id="coverage"></small></div>
+    #| <label>间距提醒 (m) <input style="width:85px;padding:7px" id="threshold" type="number" min="0" step="any" placeholder="未设置"></label>
+    #| <span id="below" role="status"></span><button id="minimum">最小间距</button><button id="breach">下一次低于阈值</button>
+    #|</article>
     #|<footer><button id="play">播放</button><button id="back" aria-label="上一帧">◀</button><button id="next" aria-label="下一帧">▶</button>
     #|<input id="slider" aria-label="时间轴" type="range" min="0" step="1" value="0">
     #|<output id="time"></output><select id="rate" aria-label="播放速度"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></footer></main>
@@ -106,6 +111,10 @@ fn render_page(data : Json) -> String {
     #|  const a=[0,0,0];a[i]=i===2?.8:1.32
     #|  const p=project(a);path(ctx,[origin,p],'#7897a4',2,[4,6]);ctx.fillStyle='#bbd0d7';ctx.fillText(axis,p[0]+6,p[1]-5)
     #| }
+    #| if(fleet&&el('threshold').valueAsNumber>d.nearest[frame].distance){
+    #|  const n=d.nearest[frame]
+    #|  path(ctx,[n.a,n.b].map(id=>project(d['raw'+id][frame])),'#ff536e',8)
+    #| }
     #| if(fleet&&el('edges').checked){
     #|  for(const kind of ['ref','raw']){
     #|   const vertices=d.leaders.map(id=>d[kind+id][frame])
@@ -168,6 +177,25 @@ fn render_page(data : Json) -> String {
     #| const i=a.reduce((k,v,j)=>v!=null&&(k===-1||v<a[k])?j:k,-1)
     #| if(i>=0)seek(i)
     #|}
+    #|function closest(){
+    #| const bar=el('threshold'),limit=bar.valueAsNumber,n=d.nearest[frame]
+    #| const count=ids.length*(ids.length-1)/2
+    #| el('spacing').hidden=false
+    #| el('nearest').textContent=n.a+' ↔ '+n.b+' · '+n.distance.toFixed(3)+' m'
+    #| el('coverage').textContent='有效机对 '+n.valid+' / '+count+(n.valid<count?' · 仅统计可见飞机':'')
+    #| const lows=d.nearest.filter(m=>m.distance<limit).length
+    #| el('below').textContent=!(limit>0)?'输入正数设置分析阈值':(n.distance<limit?'当帧低于阈值 · ':'')+lows+' 帧低于阈值'
+    #| el('below').style.color=n.distance<limit?'#b82b41':'#476670'
+    #| el('breach').disabled=!(limit>0&&lows)
+    #|}
+    #|el('threshold').oninput=()=>draw(frame)
+    #|el('minimum').onclick=()=>seek(d.nearest.reduce((k,n,i)=>n.distance<d.nearest[k].distance?i:k,0))
+    #|el('breach').onclick=()=>{
+    #| for(let j=1;j<=last+1;j++){
+    #|  const k=(frame+j)%(last+1)
+    #|  if(d.nearest[k].distance<el('threshold').valueAsNumber)return seek(k)
+    #| }
+    #|}
     #|function present(i){return ids.filter(id=>d['raw'+id][i])}
     #|function series(){return d[el('measure').value+':'+selected]}
     #|function peakOf(a){
@@ -198,6 +226,7 @@ fn render_page(data : Json) -> String {
     #|function details(){
     #| if(fleet){
     #|  for(const id of ids)el('robot'+id).setAttribute('aria-pressed',id===selected)
+    #|  closest()
     #|  el('shapePanel').hidden=false
     #|  const rank=d.actual_rank[frame],vol=d.actual_volume[frame]
     #|  el('shape').textContent=rank==null?'领机缺测 · 暂停形变评估':
