@@ -144,7 +144,7 @@ dialog aside{padding:0}
 <div id="dashboard">
 <article class="card" id="scene">
 <div class="row between wrap pad"><div class="row"><h2 id="sceneName">空间轨迹</h2><select id="robot" aria-label="机器人" class="picker"></select></div>
-<div class="row"><button id="orbit">3D</button><button id="flat">俯视 XY</button><button id="reset">复位</button></div></div>
+<div class="row"><select id="tags" aria-label="队形编号"><option value="focus">选中编号</option><option value="all">全部编号</option><option value="none">隐藏编号</option></select><button id="orbit">3D</button><button id="flat">俯视 XY</button><button id="reset">复位</button></div></div>
 <canvas id="map" aria-label="空间轨迹，拖动旋转，滚轮缩放"></canvas>
 <div class="row between wrap pad"><div id="legend"></div><small id="scale"></small></div>
 </article>

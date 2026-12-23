@@ -10,6 +10,7 @@ const chapters=[
 const formationReady=()=>leaders.length===4
 const sample=(key,i=frame)=>data.series.get(key)?.[i]?.value??null
 function setupPanel(){
+  camera=null;hits=[]
   leaders=data.summary.config.leaders
   selected=demoName==='tetra'?'9':data.ids[0]
   panel=formationReady()?'formation':'path'
@@ -17,6 +18,7 @@ function setupPanel(){
   el('limit').value=''
   nearest=[]
   if(formationReady()){
+    prepareCamera()
     nearest=data.time.map((_,i)=>{
       let d=Infinity,pair='',valid=0
       for(let j=0;j<data.ids.length;j++){
@@ -69,6 +71,7 @@ function selectTab(){
   const pairs=panel==='matrix'
   for(const id of ['matrix','vectorCard','pairSize'])el(id).hidden=!pairs
   for(const id of ['scene','story','stats','series'])el(id).hidden=pairs
+  el('tags').hidden=!forming
   el('robot').hidden=forming
   el('analysis').hidden=!forming
   el('chapters').hidden=!forming
@@ -148,26 +151,64 @@ el('breach').onclick=()=>{
 el('prev').onclick=()=>seek(Math.max(0,frame-1))
 el('next').onclick=()=>seek(Math.min(seconds.length-1,frame+1))
 el('rate').onchange=stop
+// Follow the reference centroid. Fit the entire recording once, including
+// every yaw, so closing a gap or rotating the view never pumps the zoom.
+let camera
+function prepareCamera(){
+  const centers=data.time.map((_,i)=>{
+    const refs=data.ids.map(id=>data.tracks[id][i][0])
+    if(!refs.every(Boolean))return null
+    return [0,1,2].map(j=>refs.reduce((v,p)=>v+p[j],0)/refs.length)
+  })
+  let last=-1
+  centers.forEach((p,i)=>{
+    if(!p)return
+    for(let k=last+1;k<i;k++)centers[k]=last<0?p:p.map((v,j)=>v+(centers[last][j]-v)*(i-k)/(i-last))
+    last=i
+  })
+  const fallback=data.ids.flatMap(id=>data.tracks[id][0]).find(Boolean)||[0,0,0]
+  for(let i=last+1;i<centers.length;i++)centers[i]=centers[last]||fallback
+  let radius=.05,low=Infinity
+  const envelope=[]
+  centers.forEach(([x,y,z],i)=>{
+    for(const id of data.ids)for(const p of data.tracks[id][i])if(p){
+      const r=Math.hypot(p[0]-x,p[1]-y),dz=p[2]-z
+      radius=Math.max(radius,r);low=Math.min(low,dz)
+      envelope.push([r,dz])
+    }
+  })
+  camera={centers,radius,low,envelope}
+}
+function cameraFit(w,h){
+  if(camera.pitch!==pitch){
+    let top=Infinity,bottom=-Infinity
+    for(const [r,z] of camera.envelope){
+      const y=-z*Math.cos(pitch),dy=r*Math.abs(Math.sin(pitch))
+      top=Math.min(top,y-dy);bottom=Math.max(bottom,y+dy)
+    }
+    Object.assign(camera,{pitch,mid:(top+bottom)/2,height:Math.max(.1,bottom-top)})
+  }
+  return Math.min((w-60)/(2*camera.radius),(h-64)/camera.height)*zoom
+}
+el('tags').onchange=scene
 function formationScene(){
   const [g,w,h]=canvas('map')
   const get=(id,k)=>data.tracks[id][frame][k]
-  const points=data.ids.flatMap(id=>data.tracks[id][frame]).filter(Boolean)
   hits=[]
-  if(!points.length){set('scale','无可用位置');return}
-  const center=[0,1,2].map(j=>points.reduce((a,p)=>a+p[j],0)/points.length)
+  if(!camera.envelope.length){set('scale','无可用位置');return}
+  const center=camera.centers[frame]
   function rotate(p){
     const [x,y,z]=p.map((a,j)=>a-center[j])
     const u=x*Math.cos(yaw)-y*Math.sin(yaw),v=x*Math.sin(yaw)+y*Math.cos(yaw)
     return [u,-v*Math.sin(pitch)-z*Math.cos(pitch)]
   }
-  const bounds=[0,1].map(j=>points.map(p=>rotate(p)[j]))
-  const mid=bounds.map(a=>(Math.max(...a)+Math.min(...a))/2)
-  const s=Math.min(...bounds.map((a,j)=>(j?h*.73:w*.76)/Math.max(.1,Math.max(...a)-Math.min(...a))))*zoom
+  if(w<=60||h<=64)return
+  const s=cameraFit(w,h)
   function project(p){
     const [x,y]=rotate(p)
-    return [w/2+s*(x-mid[0]),h/2+s*(y-mid[1])]
+    return [w/2+s*x,h/2+s*(y-camera.mid)]
   }
-  const floor=Math.min(...points.map(p=>p[2]))-.05
+  const floor=center[2]+camera.low-.05
   const step=10**Math.floor(Math.log10(95/s))
   for(let k=-22;k<=22;k++)for(const swap of [false,true]){
     line(g,[-22,22].map(n=>project([center[0]+step*(swap?n:k),center[1]+step*(swap?k:n),floor])),k%5?'#5e89aa30':'#80aed950',1)
@@ -186,31 +227,45 @@ function formationScene(){
     const r=get(id,0),m=get(id,1)
     if(r)dot(g,...project(r),4,sky)
     if(!m)continue
-    const p=project(m),color=leaders.includes(id)?gold:mint
-    const tail=data.tracks[id].slice(Math.max(0,frame-15),frame+1).map(t=>t[1]&&project(t[1]))
-    if(!tail.some((p,i)=>i&&p&&tail[i-1]&&Math.hypot(p[0]-tail[i-1][0],p[1]-tail[i-1][1])>s*.09))line(g,tail,color+'8c',2)
-    if(r)line(g,[project(r),p],coral,1.8,[4,4])
-    let tag=p
-    for(let n=0;n<80&&hits.some(t=>Math.hypot(t.x-tag[0],t.y-tag[1])<34);n++){
-      const a=n*2.4,d=35+Math.floor(n/8)*12
-      tag=[Math.max(16,Math.min(w-16,p[0]+d*Math.cos(a))),Math.max(16,Math.min(h-16,p[1]+d*Math.sin(a)))]
+    const [x,y]=project(m)
+    if(r)line(g,[project(r),[x,y]],coral,1.8,[4,4])
+    // Only merge coincident 3D positions. Never displace a marker to fit text.
+    let hit=hits.find(t=>t.point.every((v,j)=>v===m[j]))
+    if(!hit){hit={x,y,point:m,ids:[]};hits.push(hit)}
+    hit.ids.push(id)
+  }
+  const mode=el('tags').value
+  g.textBaseline='middle';g.textAlign='center';g.font='bold 13px Consolas, monospace'
+  hits.sort((a,b)=>Number(a.ids.includes(selected))-Number(b.ids.includes(selected)))
+  for(const {ids,x,y} of hits){
+    const leader=ids.some(id=>leaders.includes(id)),color=leader?gold:mint
+    const focus=ids.includes(selected)
+    if(focus||ids.length>1){
+      g.strokeStyle=focus?'white':mint;g.lineWidth=1.6
+      g.beginPath();g.arc(x,y,focus?13:11,0,Math.PI*2);g.stroke()
     }
-    hits.push({id,x:tag[0],y:tag[1],color})
-    if(tag!==p){line(g,[p,tag],color,1,[3,3]);dot(g,...p,4,color)}
+    g.save();g.shadowBlur=9;g.shadowColor=color
+    dot(g,x,y,8,'#0c1d30')
+    if(leader){g.translate(x,y);g.rotate(Math.PI/4);g.fillStyle=color;g.fillRect(-6,-6,12,12)}
+    else dot(g,x,y,5.5,color)
+    g.restore()
+    if(ids.length>1)dot(g,x,y,3,'#11233b')
   }
-  g.textBaseline='middle';g.textAlign='center';g.font='bold 14px Consolas'
-  for(const {id,x,y,color} of hits){
-    if(id===selected){g.strokeStyle='white';g.lineWidth=2;g.beginPath();g.arc(x,y,20,0,7);g.stroke()}
-    g.shadowBlur=15;g.shadowColor=color
-    dot(g,x,y,15,'#102338');g.shadowBlur=0
-    if(leaders.includes(id)){g.save();g.translate(x,y);g.rotate(Math.PI/4);g.fillStyle=color;g.fillRect(-11,-11,22,22);g.restore()}
-    else dot(g,x,y,12,color)
-    g.fillStyle='#051928';g.fillText(id.slice(0,4),x,y,23)
+  for(const {ids,x,y} of hits){
+    if(mode==='none'||(mode==='focus'&&!ids.includes(selected)))continue
+    const label=mode==='focus'?selected:ids.join('·')
+    g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#091322';g.fillStyle='#f3faff'
+    g.strokeText(label,x,y-22,72);g.fillText(label,x,y-22,72)
   }
-  set('scale','网格 '+step.toPrecision(2)+' m · 短引线连接重叠点')
+  const groups=hits.filter(t=>t.ids.length>1).map(t=>t.ids.join('·'))
+  set('scale','网格 '+step.toPrecision(2)+' m'+(groups.length?' · 同位 '+groups.join(' / '):''))
 }
 map.onpointerup=e=>{
   if(panel!=='formation'||!drag||Math.hypot(e.clientX-drag[0],e.clientY-drag[1])>5)return
-  const t=hits.find(p=>Math.hypot(e.offsetX-p.x,e.offsetY-p.y)<17)
-  if(t)focusRobot(t.id)
+  const distance=p=>Math.hypot(e.offsetX-p.x,e.offsetY-p.y)
+  const near=hits.filter(t=>distance(t)<17).sort((a,b)=>distance(a)-distance(b))
+  if(near.length){
+    const ids=near[0].ids
+    focusRobot(ids[(ids.indexOf(selected)+1)%ids.length])
+  }
 }

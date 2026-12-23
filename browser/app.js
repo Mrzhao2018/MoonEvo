@@ -17,7 +17,7 @@ function cancel(){
   cancelComparison();version++;worker?.terminate();stop()
   el('experiment').value=''
   for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
-  data=null;paths=[];series=[];seconds=[]
+  data=null;camera=null;hits=[];paths=[];series=[];seconds=[]
   el('table').querySelector('tbody').replaceChildren()
   robot.replaceChildren();metric.replaceChildren();group.replaceChildren()
   set('source','')
@@ -172,8 +172,9 @@ robot.onchange=()=>{
 
 function canvas(id){
   const c=el(id),w=c.clientWidth,h=c.clientHeight
-  c.width=w*2;c.height=h*2
-  const g=c.getContext('2d');g.scale(2,2);g.font='12px Consolas, monospace'
+  if(c.width!==w*2||c.height!==h*2){c.width=w*2;c.height=h*2}
+  const g=c.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,w,h)
+  g.textAlign='start';g.textBaseline='alphabetic';g.font='12px Consolas, monospace'
   return [g,w,h]
 }
 function line(g,points,color,width,dash=[]){
