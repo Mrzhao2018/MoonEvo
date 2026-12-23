@@ -120,6 +120,17 @@ dialog aside{padding:0}
 #motionData td::before{content:attr(data-name);font:12px system-ui;color:var(--dim)}
 #motionData td button{white-space:normal}
 }
+#widthGauge{height:62px;margin-top:7px}
+#insights:has(#widthGauge:not([hidden])){background:radial-gradient(ellipse at 95% 0%,#233349,transparent 68%),#0e1929}
+#insights:has(#widthGauge:not([hidden])) #story{padding-bottom:6px}
+#insights:has(#widthGauge:not([hidden])) .stat{padding-block:6px}
+#insights:has(#widthGauge:not([hidden])) .stat:first-child b{color:var(--pink)}
+#scene:has(#route:not([hidden])) #map{height:clamp(315px,39vh,480px)}
+#scene:has(#route:not([hidden])){justify-content:space-between}
+#slider{accent-color:var(--teal)}
+#curve{touch-action:pan-y}
+#curveTip{position:fixed;z-index:2;pointer-events:none;padding:7px 11px;border:1px solid #4d6a83;border-radius:7px;background:#071321f5;color:#e6f3ff;font:13px var(--mono);box-shadow:0 5px 16px #0005}
+@media(max-width:580px){#scene:has(#route:not([hidden])) #map{min-height:225px;height:245px}}
 </style></head><body><main>
 <header>__BRAND__<span class="title">编队实验室</span></div>
 <div class="row wrap"><span class="tag">本地计算</span>
@@ -185,10 +196,11 @@ dialog aside{padding:0}
 <canvas id="vectors" aria-label="相对向量，拖动旋转，双击复位"></canvas>
 <div class="row wrap"><small style="color:var(--gold)">━ 参考</small><small style="color:var(--teal)">━ 估计</small><small style="color:var(--pink)">┅ 偏差</small><small>拖动旋转 · 双击复位</small></div>
 <p id="pairNote"></p></div>
-<div id="story" class="pad"><div class="row between"><b id="phase"></b><small id="stamp"></small></div><h1 id="headline"></h1><div id="detail"></div></div>
+<div id="story" class="pad"><div class="row between"><b id="phase"></b><small id="stamp"></small></div><h1 id="headline"></h1><div id="detail"></div>
+<canvas id="widthGauge" hidden role="img"></canvas></div>
 <div id="stats"></div>
 <div class="row between wrap pad"><select id="series" aria-label="误差序列"></select><small id="pairSize" hidden></small><output id="current"></output><button id="peak">定位峰值</button></div>
-<canvas id="curve" aria-label="误差曲线，点击定位"></canvas>
+<output id="curveTip" hidden></output><canvas id="curve" aria-label="误差曲线，点击定位"></canvas>
 </article></div>
 <article class="card" id="transport">
 <div id="controls"><div class="row wrap"><button id="play">▶ 播放</button><button id="prev" aria-label="上一帧">◀</button><button id="next" aria-label="下一帧">▶</button><select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><input type="range" min="0" value="0" id="slider" aria-label="时间轴"><output id="time"></output></div></div>

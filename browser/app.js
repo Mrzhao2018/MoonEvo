@@ -18,7 +18,7 @@ function stop(){
   if(snap&&panel==='formation'&&data)scene()
 }
 function cancel(){
-  clearEvents();cancelComparison();version++;worker?.terminate();stop()
+  el("curveTip").hidden=true;clearEvents();cancelComparison();version++;worker?.terminate();stop()
   el('experiment').value=''
   for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
   data=null;camera=null;hits=[];paths=[];series=[];seconds=[]
@@ -292,6 +292,15 @@ function draw(){
   }
   const points=series.map((row,i)=>row?.value==null?null:[x(i),y(row.value)])
   for(let i=0;i<points.length;i++)if(points[i]&&!points[i-1]&&!points[i+1])dot(g,...points[i],2,mint)
+  const fill=g.createLinearGradient(0,0,0,h-20)
+  fill.addColorStop(0,'#48e5cb55');fill.addColorStop(1,'#48e5cb03')
+  g.fillStyle=fill
+  for(let i=0;i<points.length;i++){
+    if(!points[i])continue
+    g.beginPath();g.moveTo(points[i][0],h-23)
+    while(points[i])g.lineTo(...points[i++])
+    g.lineTo(points[i-1][0],h-23);g.closePath();g.fill()
+  }
   line(g,points,mint,2)
   line(g,[[x(frame),6],[x(frame),h-18]],'white',1)
   if(value!=null)dot(g,x(frame),y(value),4,'white')
@@ -299,10 +308,23 @@ function draw(){
 }
 function seek(i){stop();frame=i;draw()}
 slider.oninput=()=>seek(Number(slider.value))
-el('curve').onclick=e=>{
+function curveIndex(e){
   const t=(e.offsetX-65)/(e.target.clientWidth-85)*seconds.at(-1)
-  seek(seconds.reduce((j,v,i)=>Math.abs(v-t)<Math.abs(seconds[j]-t)?i:j,0))
+  return seconds.reduce((j,v,i)=>Math.abs(v-t)<Math.abs(seconds[j]-t)?i:j,0)
 }
+const tip=el('curveTip')
+el('curve').onclick=e=>seek(curveIndex(e))
+el('curve').onpointermove=e=>{
+  if(e.pointerType==='touch'||!data)return
+  const i=curveIndex(e),v=series[i]?.value
+  const suffix=panel==='matrix'?(pairType.value==='angle'?'°':' cm'):unit(metric.value)
+  tip.textContent=fmt(seconds[i],3)+' s  ·  '+(v==null?'无值':fmt(v,4)+suffix)
+  tip.hidden=false
+  tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-5,e.clientX-tip.offsetWidth/2))+'px'
+  tip.style.top=Math.max(4,e.clientY-46)+'px'
+}
+el('curve').onpointerleave=()=>{tip.hidden=true}
+window.addEventListener('scroll',()=>{tip.hidden=true})
 el('play').onclick=()=>{
   if(playing)return stop()
   if(frame===seconds.length-1)seek(0)

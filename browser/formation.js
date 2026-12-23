@@ -3,7 +3,7 @@ const coral='#ff8297',sky='#7ec3ff',lilac='#bd9aff'
 const mission=[
  [0,'巡航接近',mint,'4 米宽的队形，怎样过窄道？','十架飞机沿直线前进。前方通道只有 2.4 米宽，需要在入口前收窄。','holdout:9'],
  [40,'开始收拢',sky,'横向收拢，高度保持','四架领机开始向中线靠拢。9 号机的横向动作会比计划晚 1.2 秒。','holdout:9'],
- [92,'9 号滞后峰值',coral,'9 号机晚收拢 1.2 秒','收拢延迟是预设条件。9 号机向外偏了 63.6 cm，切到机间矩阵看哪些机对受影响。','holdout:9'],
+ [92,'9 号滞后峰值',coral,'9 号机晚收拢 1.2 秒','模拟延迟让 9 号机向外偏了 63.6 cm。此时尚未进窄道，下图只对照宽度。','holdout:9'],
  [200,'穿过窄道',gold,'队形变窄，误差回到零','十架飞机已同步。队宽从 4 米缩到 1.6 米，左右各留 40 cm。这里按机体中心计算。','holdout:9'],
  [360,'恢复巡航',mint,'通过出口，恢复 4 米队宽','全队已重新展开。打开实验对比，检查这次滞后对各架飞机的影响。','holdout:9']
 ]
@@ -102,6 +102,33 @@ for(const b of document.querySelectorAll('[data-panel]'))b.onclick=()=>changePan
 function focusRobot(id){
   selected=id;metric.value='raw:'+id;selectSeries()
 }
+// Fixed ±2.4 m lateral scale. Compare widths regardless of longitudinal position.
+function widthGauge(lateral){
+  const [g,w]=canvas('widthGauge')
+  const actual=[Math.min(...lateral),Math.max(...lateral)]
+  const targets=data.ids.map(id=>data.tracks[id][frame][0][1])
+  const goal=[Math.min(...targets),Math.max(...targets)]
+  const x=v=>w*(.5+v/4.8)
+  const width=a=>fmt(a[1]-a[0],2)+' m'
+  el('widthGauge').setAttribute('aria-label','宽度对照，目标 '+width(goal)+'，实测 '+width(actual)+'，通道 2.40 m')
+  g.font='12px system-ui'
+  g.textAlign='center'
+  g.fillStyle=gold;g.fillText('通道宽 2.40 m',w/2,13)
+  g.fillStyle=sky;g.textAlign='left';g.fillText('目标 '+width(goal),0,13)
+  g.fillStyle=mint;g.textAlign='right';g.fillText('实测 '+width(actual),w,13)
+  g.fillStyle='#070f1b';g.fillRect(0,20,w,36)
+  g.fillStyle='#ffbf7017';g.fillRect(w*.25,20,w*.5,36)
+  for(const v of [-1.2,0,1.2])line(g,[[x(v),20],[x(v),56]],v?gold:'#62809c',1,[3,3])
+  for(const [range,y,color] of [[goal,30,sky],[actual,46,mint]]){
+    line(g,range.map(v=>[x(v),y]),color,3)
+    for(const v of range)dot(g,x(v),y,3.5,color)
+  }
+  const target=data.tracks['9'][frame][0][1],observed=data.tracks['9'][frame][1][1]
+  if(Math.abs(target-observed)>.001){
+    line(g,[[x(target),46],[x(observed),46]],coral,4)
+    dot(g,x(observed),46,4,coral)
+  }
+}
 function insight(){
   const forming=panel==='formation'
   const rank=sample('actual_rank:team'),vol=sample('actual_volume:team'),goal=sample('target_volume:team')
@@ -111,6 +138,8 @@ function insight(){
   const pass=forming&&demoName==='corridor'
   const points=pass?data.ids.map(id=>data.tracks[id][frame][1]):[]
   const lateral=points.map(p=>p[1])
+  el('widthGauge').hidden=!pass
+  if(pass)widthGauge(lateral)
   const walls=points.map(([x,y])=>Math.hypot(Math.max(0,Math.abs(x)-1.5),Math.max(0,1.2-Math.abs(y))))
   const timing=demoName==='timing'?data.summary.control.A:null
   const stats=timing?[
@@ -315,6 +344,12 @@ function formationScene(){
   if(pass){
     routeView(get,center[0])
     passage(g,project,center[0])
+    if(Math.abs(Math.cos(pitch))>.08)for(const id of data.ids){
+      const p=get(id,1),foot=project([p[0],p[1],0])
+      const ink=id===selected?'#c1dfff99':'#8bdcd74a'
+      line(g,[foot,project(p)],ink,1,[2,4])
+      dot(g,...foot,4,'#020d1988');dot(g,...foot,1.8,ink)
+    }
     for(const id of data.ids){
       const trail=data.tracks[id].slice(Math.max(0,frame-20),frame+1).map(t=>project(t[1]))
       trail.push(project(get(id,1)))
@@ -337,6 +372,10 @@ function formationScene(){
   for(const id of data.ids){
     const r=get(id,0),m=get(id,1)
     if(r)dot(g,...project(r),4,sky)
+    if(pass&&id==='9'&&sample('holdout:9')>.08){
+      g.strokeStyle=sky;g.lineWidth=1.5;g.beginPath()
+      g.arc(...project(r),8,0,Math.PI*2);g.stroke()
+    }
     if(!m)continue
     const [x,y]=project(m)
     if(r)line(g,[project(r),[x,y]],coral,pass?3:1.8,[4,4])

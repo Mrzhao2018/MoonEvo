@@ -13,7 +13,12 @@ async function main(){
     await p.goto(pathToFileURL(process.argv[2] || 'out/MoonEvo-Studio.html').href)
     const done = ()=>p.locator('#status').filter({hasText:'计算完成'}).waitFor()
     await done()
+    const width=()=>p.getAttribute('#widthGauge','aria-label')
+    assert.match(await width(),/目标 2.16 m，实测 2.80 m/)
+    await p.hover('#curve')
+    assert.match(await p.innerText('#curveTip'),/s ·/)
     await p.locator('#slider').press('Home')
+    assert.match(await width(),/目标 4.00 m，实测 4.00 m/)
     await p.click('#play')
     await p.waitForFunction(()=>Number(document.getElementById('slider').value)>=6)
     for(const rate of ['2','0.5']){
