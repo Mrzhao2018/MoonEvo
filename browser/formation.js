@@ -74,7 +74,7 @@ function selectTab(){
   }
   const forming=panel==='formation'
   const comparing=panel==='compare'
-  for(const id of ['dashboard','transport','rows','incidents'])el(id).hidden=comparing
+  for(const id of ['dashboard','transport','rows','incidents','motion'])el(id).hidden=comparing
   el('comparison').hidden=!comparing
   const pairs=panel==='matrix'
   for(const id of ['matrix','vectorCard','pairSize'])el(id).hidden=!pairs

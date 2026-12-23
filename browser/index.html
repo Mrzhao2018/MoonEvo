@@ -101,7 +101,7 @@ dialog aside{padding:0}
 @media(max-width:580px){#tabs{width:100%;justify-content:space-between;gap:0}#tabs button{padding-inline:2px}}
 #route{height:76px;cursor:crosshair;background:#081727;border-block:1px solid #233b55}
 #scene:has(#route:not([hidden])) #map{height:clamp(290px,36vh,460px);min-height:275px}
-#incidents{margin-top:12px}#eventLimit{width:88px;padding:6px;border-radius:6px;background:#101d30;border:1px solid var(--border)}
+#motion,#incidents{margin-top:12px}#eventLimit{width:88px;padding:6px;border-radius:6px;background:#101d30;border:1px solid var(--border)}
 #eventAxis{position:relative;margin:14px 0;height:12px;border-radius:4px;background:#243957}
 #eventAxis canvas{height:12px;cursor:pointer}
 #eventCursor{position:absolute;top:-3px;height:18px;width:2px;background:white;pointer-events:none}
@@ -190,7 +190,11 @@ dialog aside{padding:0}
 <div id="eventAxis"><canvas id="eventBand" aria-label="点击定位最近的事件峰值"></canvas><i id="eventCursor"></i></div>
 <div id="eventList"></div><div id="eventNote"></div>
 </article>
-<div id="analysis"  class="card pad">
+<details class="card pad" id="motion"><summary>控制表现 · 速度、加速度与响应</summary>
+<p class="muted">速度与加速度使用相邻有效位置差分。延迟按轴选取最强运动段，正数表示滞后。超调和稳定时间仅适用于单次阶跃。缺测、不等间隔或无法可靠估计时显示 —。</p>
+<div style="overflow:auto"><table><thead><tr><th>成员</th><th>速度 RMSE · m/s</th><th>加速度 RMSE · m/s²</th><th>延迟 · s（参考时段）</th><th>超调 / 稳定时间</th></tr></thead><tbody id="motionData"></tbody></table></div>
+</details>
+<div id="analysis"   class="card pad">
 <div class="row between wrap"><h2>编队成员 · 当前跟踪误差</h2><label>间距提醒 (m) <input id="limit" type="number" min="0" step="any" placeholder="未设置"></label><button id="nearest">最小间距</button><button id="breach">下一次低于阈值</button><button id="collapse">最低体积比</button></div>
 <div id="members"></div><div id="proximity"></div></div>
 <details class="card pad" id="rows"><summary>误差统计与原始行</summary><p id="source" class="muted"></p><select id="group" aria-label="指标分类"></select>

@@ -32,6 +32,15 @@ async function main(){
       minWall=Math.min(minWall,Math.hypot(Math.max(0,Math.abs(p[0])-1.5),Math.max(0,1.2-Math.abs(p[1]))))
     }
   }
+  const control=pass.summary.control['9']
+  compare(control.axes.y.lag.seconds,1.2,'estimated lateral lag')
+  assert.equal(control.axes.x.lag,null)
+  assert.equal(control.axes.y.step,null)
+  const dy=pass.tracks['9'].map(([r,m])=>m[1]-r[1])
+  const diff=v=>v.slice(1).map((a,i)=>(a-v[i])*20)
+  const rms=v=>Math.sqrt(v.reduce((s,x)=>s+x*x,0)/v.length)
+  compare(control.velocity_rmse_m_s,rms(diff(dy)),'velocity derivative')
+  compare(control.acceleration_rmse_m_s2,rms(diff(diff(dy))),'acceleration derivative')
   assert.equal(peak,92)
   assert.equal(pass.summary.events.length,1)
   const event=pass.summary.events[0]
@@ -46,6 +55,8 @@ async function main(){
   // The Studio flight eases into the same five checkpoints as the step fixture.
   const flight=await evaluate(wasm,{demo:'flight'})
   assert.equal(flight.error,undefined)
+  assert.equal(flight.summary.control['4'].velocity_samples,378)
+  assert.equal(flight.summary.control['4'].acceleration_samples,376)
   const altitude=(id,i)=>flight.tracks[id][i][1]?.[2]
   assert.equal(altitude('9',100),.92)
   assert.equal(altitude('8',240),.3)

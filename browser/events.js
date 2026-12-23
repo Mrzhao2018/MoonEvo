@@ -4,6 +4,7 @@ const endNames={recovered:'回到阈值内',observed:'恢复观测',gap:'时间�
 function clearEvents(){
   incidents=[]
   scope.replaceChildren()
+  el('motionData').replaceChildren()
   el('eventList').replaceChildren()
 }
 el('recheck').onclick=()=>{
@@ -13,6 +14,20 @@ el('recheck').onclick=()=>{
 }
 function setupEvents(){
   cutoff.value=appliedThreshold
+  const body=el('motionData')
+  for(const id of data.ids){
+    const c=data.summary.control[id],row=body.insertRow()
+    part(row.insertCell(),'button',id).onclick=()=>jumpEvent({id},frame)
+    for(const [key,n] of [['velocity_rmse_m_s','velocity_samples'],['acceleration_rmse_m_s2','acceleration_samples']]){
+      row.insertCell().textContent=fmt(c[key],4)+' ('+c[n]+')'
+    }
+    const lag=row.insertCell(),response=row.insertCell()
+    for(const [axis,{lag:l,step:s}] of Object.entries(c.axes)){
+      if(l)part(lag,'button',axis.toUpperCase()+' '+fmt(l.seconds)+' ('+fmt(seconds[l.from],2)+'–'+fmt(seconds[l.to],2)+' s)').onclick=()=>jumpEvent({id},l.from)
+      if(s)part(response,'button',axis.toUpperCase()+' '+fmt(s.overshoot_pct,1)+'% / '+(s.settling_s==null?'—':fmt(s.settling_s)+' s')).onclick=()=>jumpEvent({id},s.start)
+    }
+    for(const cell of [lag,response])if(!cell.childElementCount)cell.textContent='—'
+  }
   scope.add(new Option('全部成员',''))
   for(const id of data.ids)scope.add(new Option(id,id))
   listEvents()

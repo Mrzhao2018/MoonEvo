@@ -692,14 +692,17 @@ pub fn evaluate(
     ),
   ]
   let events = []
+  let control : Map[String, Json] = Map([])
   let ticks = evals.map(f => f.t)
   for id in ids {
     let errors = c.plots["raw:" + id].map(p => p.map(q => q.1))
     events.append(detect_events(ticks, errors, id, threshold_m~))
+    control[id] = dynamics(evals, id, span, ticks)
   }
   let summary : Json = {
     "threshold_m": threshold_m,
     "events": @json.to_json(events),
+    "control": @json.to_json(control),
     "schema_version": 1,
     "version": "0.6.0",
     "config": @json.to_json(cfg),
