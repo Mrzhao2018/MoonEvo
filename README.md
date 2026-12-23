@@ -6,6 +6,20 @@
 
 [浏览器快速开始](#浏览器快速开始) · [原生工具](#原生工具) · [算法与数据格式](docs/methods.md) · [MILUV 实验](docs/miluv.md) · [路线图](ROADMAP.md) · [English](#english-quick-start)
 
+### 百万帧配对评估 · 3.75 秒
+
+在同一台 Windows 电脑上，MoonEvo Native 处理百万帧合成轨迹的**速度为 evo 1.38.0 Python API 的 21.58 倍，峰值内存低 62.9%**。
+
+| 百万帧 TUM · 三轮中位数 | MoonEvo Native | evo Python API |
+|---|---:|---:|
+| 进程总耗时（含启动、读入） | **3.75 s** | 80.91 s |
+| 其中三项指标计算 | **1.36 s** | 35.68 s |
+| 峰值工作集 | **575 MiB** | 1,548 MiB |
+
+测试使用已配对的参考与估计轨迹，计算原始 APE、相邻帧 RPE 和刚体配准后 APE 的平移误差。另测常规 CLI，含关联、诊断和报告，关闭逐样本导出后为 **8.37 s**。速度比仅适用于上述预配对测试。
+
+[完整结果与复现命令](docs/benchmark.md) · [逐轮计时](docs/suite-runs.csv) · [交互报告（下载后打开）](docs/benchmark.html) · [精度验证](#验证)
+
 ![MoonEvo Studio 十机穿越窄道，9 号机在 4.60 秒出现最大横向偏差](docs/studio-browser.png)
 
 ## 浏览器快速开始
@@ -182,23 +196,16 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 [MoonEvo × evo 全面对照报告](docs/benchmark.md) · [离线交互页](docs/benchmark.html)（下载 HTML 后打开）
 
-7 组公开轨迹、12,989 对位姿，共核对 155,050 个平移和旋转误差值。最大绝对差分别为 9.36 × 10⁻¹³ m、8.53 × 10⁻¹⁴ °。Windows 单机百万帧合成数据上，三项平移指标的预配对进程总耗时中位数为 3.75 s（MoonEvo Native）和 80.91 s（evo 1.38.0 Python API）。不同配对规则、输入格式、指标和运行环境会影响结果。
+7 组公开轨迹、12,989 对位姿，共核对 155,050 个平移和旋转误差值。最大绝对差分别为 9.36 × 10⁻¹³ m、8.53 × 10⁻¹⁴ °。详见[逐项数值](docs/suite-accuracy.json)和[时间关联差异](docs/suite-sync.json)。
 
-### 先前的版本内优化
+<details>
+<summary>历次性能优化与早期基线</summary>
 
-[百万帧计算与内存优化](docs/compact-benchmark.md) · [42 次原始记录](docs/compact-runs.csv)
+- [向量布局、分块解码与指标统计](docs/compact-benchmark.md) · [42 次原始记录](docs/compact-runs.csv)
+- [CSV 和 TUM 解析器优化](docs/parser-benchmark.md) · [原始计时](docs/parser-runs.csv)
+- [优化前的 evo 对照](docs/evo-benchmark.md) · [原始计时](docs/evo-runs.csv)
 
-在同一台 Windows 机器的百万帧合成 TUM 测试中，配对评估总耗时中位数从 6.94 s 降至 3.50 s，峰值工作集从 999.4 MiB 降至 575.3 MiB。常规 CLI 使用 `eval --no-samples` 从 17.22 s 降至 8.37 s。下面两轮历史测试使用较早的版本。
-
-### 历史基线
-
-[轨迹读取优化实测](docs/parser-benchmark.md) · [新旧版本逐次计时](docs/parser-runs.csv)
-
-本机百万帧合成 TUM 数据上，配对评估总耗时从 14.38 s 降至 6.99 s，常规 CLI 使用 --no-samples 从 24.64 s 降至 17.24 s。下方与 evo 的对照保留优化前的测试结果。
-
-[MoonEvo 与 evo 1.38.0 数值及性能对照](docs/evo-benchmark.md) · [逐次计时](docs/evo-runs.csv)
-
-在两组公开 TUM RGB-D 轨迹的相同配对上，平移 APE、RPE 逐样本差异均低于 3.23 × 10⁻¹⁵ m。本机 100 万帧预配对合成轨迹测试中，原始 APE、相邻帧 RPE 及刚体配准后 APE 合计用时中位数为 4.25 s（MoonEvo Native）和 29.25 s（evo Python API）。常规 MoonEvo 命令行另含关联与报告，使用 --no-samples 时总耗时为 24.93 s。详细口径与限制见上方报告。
+</details>
 
 ```powershell
 # 先运行上面的原生检查和工作台构建
@@ -211,6 +218,8 @@ node validation/wasm.cjs out/check
 - [原生基线与独立数值验证](docs/validation.md)包含 NumPy、SciPy、evo 的复现命令及性能记录。
 
 ## English quick start
+
+**One million pre-paired poses in 3.75 s.** MoonEvo Native ran **21.58×** as fast as the evo 1.38.0 Python API with **62.9% less peak working set** on our Windows host. This [three-run benchmark](docs/benchmark.md) includes startup, TUM input and three translation metrics. [Raw timings](docs/suite-runs.csv)
 
 MoonEvo evaluates individual trajectories, relative poses and formation geometry in MoonBit. Run `moon update`, `moon build browser --target wasm-gc --release` and `node browser/build.cjs`. Open `out/MoonEvo-Studio.html` in a WasmGC-capable browser. In the default corridor example, select **演示导览** to replay the peak, inspect affected pairs and compare with a synchronized baseline. Choose a built-in experiment or drop one UTF-8 file per side. CSV uses integer nanoseconds and TUM uses decimal seconds. Positions are in metres and quaternion order is xyzw. Computation stays on the device.
 
