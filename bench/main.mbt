@@ -1,6 +1,10 @@
 ///|
 fn bench() -> Unit raise {
   let args = @env.args()
+  if args is [_, "--paired", folder] {
+    paired(folder)
+    return
+  }
   if args is [_, "--fixture", frames, dest] {
     let n = @string.parse_int(frames)
     guard n >= 4 else { fail("fixture needs at least four frames") }

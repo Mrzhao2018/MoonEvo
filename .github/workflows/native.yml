@@ -48,3 +48,7 @@ jobs:
           moon build --target native --release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python validation/verify.py _build/native/release/build/cmd/cmd.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python validation/evo_perf.py out/evo-smoke 1 1000
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python validation/evo_report.py out/evo-smoke 1
