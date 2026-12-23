@@ -91,3 +91,36 @@ test "evaluate text uses actual IDs and config offsets" {
     (Some(@moonevo.evaluate_text(t, t, tum_id="")) catch { _ => None }) is None,
   )
 }
+
+///|
+test "invalid settings never call the samples sink" {
+  let cfg = @moonevo.example("pair")
+  let a = @moonevo.parse(@moonevo.pair(false), "a.csv")
+  let tr = @moonevo.trace("", "")
+  let mut rows = 0
+  let bad = Some(
+    @moonevo.evaluate_stream(cfg, a, a, tr, threshold_m=0.0, emit=fn(_) {
+      rows += 1
+    }),
+  ) catch {
+    _ => None
+  }
+  assert_true(bad is None)
+  assert_eq(rows, 0)
+  let other = { ..cfg.estimate[0], clock: "unrelated", }
+  for
+    c in [
+      { ..cfg, eval_ns: ["-100", "-1"], },
+      { ..cfg, estimate: [other], },
+      { ..cfg, reference: [], },
+      { ..cfg, estimate: [], },
+    ] {
+    let r = Some(
+      @moonevo.evaluate_stream(c, a, a, tr, emit=fn(_) { rows += 1 }),
+    ) catch {
+      _ => None
+    }
+    assert_true(r is None)
+    assert_eq(rows, 0)
+  }
+}

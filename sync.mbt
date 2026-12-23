@@ -219,6 +219,13 @@ pub(all) struct Config {
 pub fn decode(text : String) -> Config raise {
   let j = @json.parse(text, reject_duplicate_keys=true)
   let c : Config = @json.from_json(j)
+  validate_config(c)
+  c
+}
+
+///|
+/// Also check directly constructed Config values at the evaluation boundary.
+fn validate_config(c : Config) -> Unit raise {
   if ns(c.tolerance_ns) < 0L || ns(c.max_span_ns) < 0L {
     fail("negative timing bounds")
   }
@@ -260,7 +267,6 @@ pub fn decode(text : String) -> Config raise {
   if c.reference[0].clock != c.estimate[0].clock {
     fail("declare common corrected clock")
   }
-  c
 }
 
 ///|

@@ -296,17 +296,13 @@ pub fn evaluate_stream(
   if !reference.contains(cfg.anchor) || ids.is_empty() {
     fail("missing anchor")
   }
-  if !["all", "shared", "individual", "none"].contains(cfg.alignment) ||
-    !cfg.max_condition.is_finite() ||
-    cfg.max_condition < 1.0 {
-    fail("invalid evaluation config")
+  validate_config(cfg)
+  guard threshold_m.is_finite() && threshold_m > 0.0 else {
+    fail("expected positive event threshold (m)")
   }
   let axis = reference[cfg.anchor].map(p => p.t)
   let tol = ns(cfg.tolerance_ns)
   let span = ns(cfg.max_span_ns)
-  if span < 0L || tol < 0L || cfg.step <= 0 {
-    fail("bad sync parameters")
-  }
   let fw = interval(cfg.fit_ns)
   let ew = interval(cfg.eval_ns)
   let frames = axis.map(t => Frame::{ t, x: Map([]), y: Map([]), })
@@ -373,6 +369,10 @@ pub fn evaluate_stream(
     }
     seen[key] = true
   }
+  let evals = frames.filter(f => inside(f.t, ew))
+  if evals.is_empty() {
+    fail("empty evaluation")
+  }
   let train = frames.filter(f => inside(f.t, fw) && complete(f, ids, span))
   if !tr.lines.is_empty() &&
     (axis.length() != tr.lines.length() || ids.length() != 10) {
@@ -423,10 +423,6 @@ pub fn evaluate_stream(
     )
   }
   let shapes : Array[Json] = []
-  let evals = frames.filter(f => inside(f.t, ew))
-  if evals.is_empty() {
-    fail("empty evaluation")
-  }
   let repeats : Map[String, Int32] = Map([])
   let run_lengths : Map[String, Int32] = Map([])
   let mut full = 0
