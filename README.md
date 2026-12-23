@@ -10,13 +10,19 @@
 
 ## 浏览器快速开始
 
-1. 在 [GitHub Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) 打开最近一次成功的 v0.8 构建，下载 **Artifacts → MoonEvo-Studio**。解压后用支持 WasmGC 的浏览器打开 `MoonEvo-Studio.html`。也可以按下方命令从源码生成。
+1. 在 [GitHub Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) 打开最近一次成功的 v0.9 构建，下载 **Artifacts → MoonEvo-Studio**。解压后用支持 WasmGC 的浏览器打开 `MoonEvo-Studio.html`。也可以按下方命令从源码生成。
 2. 默认打开 **十机 · 穿越窄道**，停在 9 号机偏差最大的 4.60 秒。点击 **巡航接近** 从头播放，或点击俯视航线跳转。俯视图的空心点代表水平位置相同、高度不同的 5、6 号机。
 3. 点击 **导入轨迹**，分别拖入参考和估计数据，选择格式并开始分析。点击曲线查看原始行，从右上角导出本次结果。
 
 队形视图跟随参考中心，默认只标注选中的成员。多个成员位于同一空间点时，点击同位标记可轮换选中，也可通过下方成员列表选择。播放时仅在相邻且相隔不超过 100 ms 的有效位置之间补绘画面。暂停、逐帧、指标与导出均使用实际评估帧。
 
 工作台在 Web Worker 内运行 HTML 内嵌的 MoonBit WasmGC 模块。无需服务器，页面不上传轨迹。导出的报告可能包含原始行号和数据来源。
+
+### v0.9 · 批量评估与 MoonBit 接入
+
+同一构建的 **MoonEvo-Windows-x64** 包含命令行、离线 Studio 和双机示例。[解压试跑](docs/portable.md)无需安装 MoonBit。十机各一万帧、45 个机对的完整导出测试中，峰值工作集从约 1.25 GiB 降至 149 MiB。只需要报告时可在 eval 命令末尾加 `--no-samples`，省去约 303 MB 明细。后续需要 compare 时请保留明细。
+
+[MoonBit 接入与性能复现](docs/developers.md) · [原始测量记录](docs/benchmark-v09.csv)
 
 ### v0.8 · 区分采样时差与运动滞后
 
@@ -153,6 +159,8 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 ## 作为 MoonBit 库使用
 
+两份 CSV 文本可直接调用 `@e.evaluate_text(ref, est)`，TUM 文本另传 `tum_id="U"`。默认精确匹配，不做空间配准。参见[独立项目示例](docs/developers.md)。
+
 核心包 `mrzhao2018/moonevo` 不依赖文件系统。可直接传入内存轨迹，通过 `evaluate` 获取统计和配准结果，用逐行回调处理明细，或通过 `on_pose` 读取关联后的参考与估计位置。参见[公共 API 示例](api_test.mbt)、[接口清单](pkg.generated.mbti)和[计算约定](docs/methods.md)。
 
 ## 验证
@@ -163,13 +171,15 @@ moon test . --target wasm-gc
 node validation/wasm.cjs out/check
 ```
 
-- 原生与 WasmGC 在三组合成实验和一组 CSV 配置上对照 110,838 行结果。时间戳、有效性、来源和缺测原因逐行比对，数值容差为绝对 1e-8 加相对 1e-8。
+- 原生与 WasmGC 在四组合成实验和一组 CSV 配置上对照 112,037 行结果。时间戳、有效性、来源和缺测原因逐行比对，数值容差为绝对 1e-8 加相对 1e-8。
 - [MILUV 三机动捕留出实验](docs/miluv.md)比较两种降采样步长的重建误差，使用 2,517 个相同的评估时刻。它不衡量独立定位算法的精度。
 - [原生基线与独立数值验证](docs/validation.md)包含 NumPy、SciPy、evo 的复现命令及性能记录。
 
 ## English quick start
 
 MoonEvo evaluates individual trajectories, relative poses and formation geometry in MoonBit. Run `moon update`, `moon build browser --target wasm-gc --release` and `node browser/build.cjs`. Open `out/MoonEvo-Studio.html` in a WasmGC-capable browser. Choose a built-in experiment or drop one UTF-8 file per side. CSV uses integer nanoseconds and TUM uses decimal seconds. Positions are in metres and quaternion order is xyzw. Computation stays on the device.
+
+Download the **MoonEvo-Windows-x64** artifact from [Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) for the [portable CLI](docs/portable.md). See the [developer guide and benchmarks](docs/developers.md) for local MoonBit integration and chunked export.
 
 For native batch evaluation on Windows x64 with MSVC, run `./scripts/check.ps1 -Out out/check` in PowerShell. See the [sample configuration](examples/pair.json) and [library example](api_test.mbt).
 
