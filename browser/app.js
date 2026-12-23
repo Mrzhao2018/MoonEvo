@@ -303,6 +303,7 @@ el('flat').onclick=()=>{yaw=0;pitch=Math.PI/2;scene()}
 function draw(){
   if(!data||panel==='compare')return
   if(panel==='matrix')heatmap();else{scene();insight()}
+  if(slamView)drawAxes()
   el('eventCursor').style.left=(seconds[frame]/(seconds.at(-1)||1)*100)+'%'
   if(tourState)updateGuidePrompt()
   slider.value=frame

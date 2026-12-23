@@ -49,3 +49,25 @@ test "pair output uses configured direction and spans" {
   assert_true((metric.rmse.unwrap() - 0.2).abs() < 1.0e-12)
   assert_true(report.metrics["relative_rotation_deg:B|A"].maximum == Some(0.0))
 }
+
+///|
+test "rotation vector sign, tiny angles, half turns and unavailable orientation" {
+  let a = parse(
+      "0 0 0 0 0 0 0 1\n1 0 0 0 0 0 -1 1\n2 0 0 0 1 -2 3 0\n3 0 0 0 0 -1 0 1.0e-9\n4 0 0 0 1.0e-12 0 0 1",
+      "test",
+      tum_id="A",
+    )["A"]
+  for p in a {
+    let w = rotation_vector_deg(a[0], p).unwrap()
+    assert_true(
+      (w.norm() - rotation_error_deg(a[0], p).unwrap()).abs() < 1.0e-10,
+    )
+  }
+  assert_true(
+    (rotation_vector_deg(a[0], a[1]).unwrap().z + 90.0).abs() < 1.0e-10,
+  )
+  assert_true(rotation_vector_deg(a[0], a[2]).unwrap().z > 140.0)
+  assert_true(rotation_vector_deg(a[0], a[3]).unwrap().y < -179.99)
+  assert_true(rotation_vector_deg(a[0], a[4]).unwrap().x > 1.0e-10)
+  assert_true(rotation_vector_deg(a[0], { ..a[0], rot: None, }) is None)
+}

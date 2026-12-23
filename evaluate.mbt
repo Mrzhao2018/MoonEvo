@@ -332,6 +332,7 @@ pub fn evaluate(
   interpolate_ns? : Int64,
   on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
   on_pose? : (Int64, String, V?, V?) -> Unit,
+  on_residual? : (String, String, V?, V?) -> Unit,
 ) -> Report raise {
   evaluate_stream(
     cfg,
@@ -345,6 +346,7 @@ pub fn evaluate(
     interpolate_ns?,
     on_pair?,
     on_pose?,
+    on_residual?,
   )
 }
 
@@ -363,6 +365,7 @@ pub fn evaluate_stream(
   interpolate_ns? : Int64,
   on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
   on_pose? : (Int64, String, V?, V?) -> Unit,
+  on_residual? : (String, String, V?, V?) -> Unit,
 ) -> Report raise {
   let ids = reference.keys().to_array()
   ids.sort()
@@ -622,6 +625,18 @@ pub fn evaluate_stream(
       let why = "missing_or_span"
       let err = delta.map(d => d.norm())
       raw.record(c, t, err, lines, why)
+      if on_residual is Some(visit) {
+        visit(
+          "raw",
+          id,
+          delta,
+          if valid {
+            rotation_vector_deg(f.y[id], f.x[id])
+          } else {
+            None
+          },
+        )
+      }
       if rotation {
         c.record(
           t,
@@ -700,6 +715,14 @@ pub fn evaluate_stream(
           Some(if similarity is Some(s) { s.apply(p) } else { a.apply(p) })
         } else {
           None
+        }
+        if on_residual is Some(visit) {
+          let angular = if ok && tf is Some(a) {
+            rotation_vector_deg(f.y[id], a.pose(f.x[id]))
+          } else {
+            None
+          }
+          visit(channel.metric, id, aligned.map(p => p.sub(f.y[id].p)), angular)
         }
         channel.record(
           c,

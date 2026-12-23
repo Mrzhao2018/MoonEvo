@@ -172,6 +172,13 @@ dialog aside{padding:0}
 #heatKey i{display:inline-block;width:90px;height:7px;border-radius:5px;vertical-align:middle;background:linear-gradient(90deg,#40e8db,#ffcf66,#ff587c)}
 #slamTools small{color:var(--dim)}
 @media(max-width:620px){#scene.split #map{height:520px;flex:none}}
+#residualPanel{margin-top:12px}
+#axesGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}
+#axesGrid section{background:#091624;border-radius:10px;min-width:0}
+#axesGrid h3{font-size:14px;padding:10px 12px 0;margin:0}
+#axesGrid small,#residualPanel>small{color:var(--dim);font-weight:400}
+#axesGrid canvas{height:210px;cursor:crosshair}
+@media(max-width:740px){#axesGrid{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><main>
 <header>__BRAND__<span class="title">编队实验室</span></div>
 <div class="row wrap"><span class="tag">本地计算</span><button id="tour" hidden>▶ 演示导览</button>
@@ -266,6 +273,15 @@ dialog aside{padding:0}
 <article class="card" id="transport">
 <div id="controls"><div class="row wrap"><button id="play">▶ 播放</button><button id="prev" aria-label="上一帧">◀</button><button id="next" aria-label="下一帧">▶</button><select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><input type="range" min="0" value="0" id="slider" aria-label="时间轴"><output id="time"></output></div></div>
 <div id="chapters"></div>
+</article>
+<article class="card pad" id="residualPanel" hidden>
+<div class="row wrap between"><h2>六自由度误差</h2>
+<div class="row wrap"><select id="residualMode" aria-label="误差坐标对照"></select><button id="axisExport">↓ 分量 CSV</button></div></div>
+<div id="axesGrid">
+<section><h3>位置偏差　<small>参考世界系 · m</small></h3><canvas id="positionPlot" aria-label="位置分量，点击跳转"></canvas></section>
+<section><h3>旋转向量　<small>参考机体系 · °</small></h3><canvas id="anglePlot" aria-label="旋转向量分量，点击跳转"></canvas></section>
+</div>
+<small>位置为估计减参考，旋转向量为 log(Rᵣᵀ Rₑ)。每列共用对称纵轴，灰紫色表示缺测。点击曲线跳转。</small>
 </article>
 <article class="card pad" id="incidents">
 <div class="row between wrap"><h2 id="eventTitle">异常时间轴</h2>

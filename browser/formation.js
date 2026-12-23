@@ -80,6 +80,7 @@ function selectTab(){
   const comparing=panel==='compare'
   for(const id of ['dashboard','transport','rows','incidents','motion'])el(id).hidden=comparing
   el('comparison').hidden=!comparing
+  el('residualPanel').hidden=comparing||data.ids.length!==1
   const pairs=panel==='matrix'
   for(const id of ['matrix','vectorCard','pairSize'])el(id).hidden=!pairs
   for(const id of ['scene','story','stats','series'])el(id).hidden=pairs

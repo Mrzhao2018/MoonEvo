@@ -32,9 +32,9 @@ pub fn direction(Bool) -> String
 
 pub fn distance_error(V, V, V, V) -> Double
 
-pub fn evaluate(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, (String) -> Unit, threshold_m? : Double, rotation? : Bool, evo_sync? : Bool, interpolate_ns? : Int64, on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit, on_pose? : (Int64, String, V?, V?) -> Unit) -> Report raise
+pub fn evaluate(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, (String) -> Unit, threshold_m? : Double, rotation? : Bool, evo_sync? : Bool, interpolate_ns? : Int64, on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit, on_pose? : (Int64, String, V?, V?) -> Unit, on_residual? : (String, String, V?, V?) -> Unit) -> Report raise
 
-pub fn evaluate_stream(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, emit? : (String) -> Unit raise, threshold_m? : Double, rotation? : Bool, evo_sync? : Bool, interpolate_ns? : Int64, on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit, on_pose? : (Int64, String, V?, V?) -> Unit) -> Report raise
+pub fn evaluate_stream(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, emit? : (String) -> Unit raise, threshold_m? : Double, rotation? : Bool, evo_sync? : Bool, interpolate_ns? : Int64, on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit, on_pose? : (Int64, String, V?, V?) -> Unit, on_residual? : (String, String, V?, V?) -> Unit) -> Report raise
 
 pub fn evaluate_text(String, String, config_json? : String, tum_id? : String, threshold_m? : Double, interpolate_ns? : Int64, emit? : (String) -> Unit raise) -> Report raise
 
@@ -77,6 +77,8 @@ pub fn relative_errors(Pose, Pose, Pose, Pose) -> (Double?, Double?)
 pub fn rotation_error_deg(Pose, Pose) -> Double?
 
 pub fn rotation_rpe_deg(Pose, Pose, Pose, Pose) -> Double?
+
+pub fn rotation_vector_deg(Pose, Pose) -> V?
 
 pub fn rpe(Pose, Pose, Pose, Pose) -> Double?
 

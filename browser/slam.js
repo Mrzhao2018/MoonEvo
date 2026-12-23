@@ -24,6 +24,7 @@ function setupSlam(){
   slamView=null
   el('scene').classList.remove('split')
   el('slamTools').hidden=true
+  el('residualPanel').hidden=true
   if(data.ids.length!==1||formationReady())return
   const mode=fits.sim3?'sim3':fits.shared?'shared':fits['individual:'+id]?'individual':''
   const tf=mode&&fits[mode==='individual'?'individual:'+id:mode]
@@ -34,6 +35,14 @@ function setupSlam(){
   const p95=data.summary.metrics[(mode||'raw')+':'+id].p95
   const limit=Math.max(.001,p95||0)
   slamView={id,ref,raw,aligned,mode,limit,heat:demoName==='slam',split:demoName==='slam'}
+  el('residualPanel').hidden=false
+  const options=el('residualMode')
+  options.replaceChildren()
+  for(const name of Object.keys(data.residuals)){
+    if(name==='raw'||fits[name==='individual'?'individual:'+id:name])
+      options.add(new Option(labels[name],name))
+  }
+  options.value=mode||'raw'
   el('splitFit').disabled=!tf
   el('slamTools').hidden=false
   syncSlam()
@@ -160,3 +169,75 @@ map.addEventListener('click',e=>{
   }
   if(nearest>=0)seek(nearest)
 })
+
+// Cache the traces. The playhead and readouts are the only per-frame layers.
+function plotBands(id,bands,colors){
+  const [g,w,h]=canvas(id),left=36,right=w-82,step=(h-24)/bands.length
+  if(right<=left)return
+  const x=i=>left+(right-left)*seconds[i]/(seconds.at(-1)||1)
+  const cache=slamView.charts??={}
+  let chart=cache[id]
+  if(!chart||chart.w!==w||chart.h!==h||chart.source!==bands[0].values){
+    const layer=document.createElement('canvas')
+    layer.width=w*2;layer.height=h*2
+    const ctx=layer.getContext('2d')
+    ctx.scale(2,2);ctx.font='12px Consolas,monospace'
+    let max=0
+    for(const band of bands)for(const v of band.values)if(v!=null)max=Math.max(max,Math.abs(v))
+    max=Math.max(.0001,max)
+    const y=(i,v)=>(i+.5)*step-(step*.39)*v/max
+    bands.forEach(({name,values},k)=>{
+      const tone=colors[k],mid=y(k,0)
+      ctx.fillStyle=tone;ctx.fillText(name,10,mid+4)
+      line(ctx,[[left,mid],[right,mid]],'#3a5369',1,[4,4])
+      const points=values.map((v,i)=>v==null?null:[x(i),y(k,v)])
+      for(let j=0;j<points.length;j++){
+        if(!points[j]){
+          ctx.fillStyle='#ab99e429'
+          ctx.fillRect(x(j),k*step,Math.max(1,x(Math.min(j+1,points.length-1))-x(j)),step-1)
+        }else if(!points[j-1]&&!points[j+1])dot(ctx,...points[j],1.8,tone)
+      }
+      line(ctx,points,tone,1.6)
+    })
+    ctx.fillStyle=dim
+    ctx.fillText('0 s',left,h-6)
+    ctx.textAlign='center'
+    ctx.fillText('±'+max.toPrecision(3),(left+right)/2,h-6)
+    ctx.textAlign='right';ctx.fillText(fmt(seconds.at(-1),1)+' s',right,h-6)
+    chart=cache[id]={w,h,source:bands[0].values,layer,y}
+  }
+  g.drawImage(chart.layer,0,0,w,h)
+  line(g,[[x(frame),0],[x(frame),h-24]],'#deefff99',1)
+  bands.forEach(({values},k)=>{
+    const value=values[frame]
+    g.fillStyle=value==null?dim:colors[k];g.textAlign='right'
+    g.fillText(value==null?'—':fmt(value,4),w-9,(k+.5)*step+4)
+    if(value!=null)dot(g,x(frame),chart.y(k,value),3,colors[k])
+  })
+}
+function axisSeek(event){
+  const span=event.target.clientWidth-118
+  if(span<=0)return
+  const t=(event.offsetX-36)/span*seconds.at(-1)
+  seek(seconds.reduce((best,x,i)=>Math.abs(x-t)<Math.abs(seconds[best]-t)?i:best,0))
+}
+function drawAxes(){
+  const mode=el('residualMode').value,v=slamView
+  if(v.axisMode!==mode){
+    v.axisMode=mode
+    v.axes=[0,1].map(k=>['X','Y','Z'].map((name,j)=>({
+      name,values:data.residuals[mode].map(row=>row[k]?.[j]??null)
+    })))
+  }
+  for(const [k,id] of ['positionPlot','anglePlot'].entries()){
+    plotBands(id,v.axes[k],[mint,gold,lilac])
+  }
+}
+el('positionPlot').onclick=el('anglePlot').onclick=axisSeek
+el('residualMode').onchange=drawAxes
+el('axisExport').onclick=()=>{
+  const mode=el('residualMode').value
+  const lines=data.residuals[mode].map(([p,r],i)=>
+    [data.time[i],mode,...(p||Array(3)),...(r||Array(3))].join(','))
+  download('residuals.csv','t_ns,mode,dx_m,dy_m,dz_m,rx_deg,ry_deg,rz_deg\n'+lines.join('\n')+'\n')
+}

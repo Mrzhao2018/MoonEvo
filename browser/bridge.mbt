@@ -170,6 +170,7 @@ fn run(text : String) -> Json raise {
   }
   let vectors : Map[String, Array[Json]] = Map([])
   let csv = StringBuilder()
+  let residuals : Map[String, Array[Json]] = Map([])
   let report = @e.evaluate(
     cfg,
     refs,
@@ -196,6 +197,15 @@ fn run(text : String) -> Json raise {
         }
       }
     },
+    on_residual?=if n == 1 {
+      Some(fn(mode, _, delta, angle) {
+        residuals
+        .get_or_init(mode, fn() { [] })
+        .push(@json.to_json([point(delta), point(angle)]))
+      })
+    } else {
+      None
+    },
     on_pose=fn(t, id, r, x) {
       if id == cfg.anchor {
         times.push(t.to_string())
@@ -211,6 +221,7 @@ fn run(text : String) -> Json raise {
     "vectors": @json.to_json(vectors),
     "time": @json.to_json(times),
     "tracks": @json.to_json(tracks),
+    "residuals": @json.to_json(residuals),
     "summary": report.summary,
     "csv": csv.to_string(),
     "ids": @json.to_json(ids),

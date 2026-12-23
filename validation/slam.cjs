@@ -15,6 +15,18 @@ async function main(){
     assert.equal(await p.inputValue('#series'),'sim3:A')
     const [before,after]=await p.evaluate(()=>slamView.views.map(v=>data.summary.metrics[v.metric].rmse))
     assert.ok(before>2&&after<.5&&after>.1)
+    assert.equal(await p.inputValue('#residualMode'),'sim3')
+    const diffs=await p.evaluate(()=>data.residuals.sim3.map(([p,r],i)=>[
+      Math.hypot(...p)-sample('sim3:A',i),Math.hypot(...r)-sample('sim3_rotation_deg:A',i)]))
+    assert.ok(diffs.flat().every(x=>Math.abs(x)<1e-9))
+    await p.selectOption('#residualMode','raw')
+    await p.selectOption('#residualMode','sim3')
+    const downloading=p.waitForEvent('download')
+    await p.click('#axisExport')
+    const exported=await downloading
+    const lines=require('node:fs').readFileSync(await exported.path(),'utf8').trim().split('\n')
+    assert.equal(lines.length,482)
+    assert.equal(lines[301].split(',')[0],'15000000000')
     if(process.env.SLAM_SHOT)await p.screenshot({path:process.env.SLAM_SHOT})
     assert.ok(await p.isVisible('#heatKey'))
     const point=await p.evaluate(()=>{
@@ -38,6 +50,7 @@ async function main(){
     await p.selectOption('#experiment','pair')
     await p.locator('#status').filter({hasText:'201 帧'}).waitFor()
     assert.ok(await p.isHidden('#slamTools'))
+    assert.ok(await p.isHidden('#residualPanel'))
     assert.deepEqual(errors,[])
     console.log('SLAM comparison passed',before,after)
   }finally{await browser.close()}
