@@ -7,7 +7,7 @@ async function main(){
     const p=await browser.newPage({offline:true,viewport:{width:1400,height:960}})
     const errors=[]
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
-    await p.goto(pathToFileURL('out/MoonEvo-Public.html').href)
+    await p.goto(pathToFileURL('out/MoonEvo-Public.html').href+'#corridor')
     await p.locator('#status').filter({hasText:'计算完成'}).waitFor()
     // NumPy SVD fit on the same pairs, enforcing det(R) = +1.
     const expected={

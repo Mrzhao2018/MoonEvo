@@ -7,7 +7,7 @@ async function main(){
     const p=await browser.newPage({offline:true,viewport:{width:1400,height:960}})
     const errors=[]
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
-    await p.goto(pathToFileURL(process.argv[2]).href)
+    await p.goto(pathToFileURL(process.argv[2]).href+'#corridor')
     await p.locator('#status').filter({hasText:'计算完成'}).waitFor()
     await p.selectOption('#experiment','slam')
     await p.locator('#status').filter({hasText:'481 帧'}).waitFor({timeout:8000}).catch(async e=>{console.error(await p.innerText('#status'));throw e})

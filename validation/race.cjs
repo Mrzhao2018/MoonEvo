@@ -8,7 +8,17 @@ async function main(){
     const errors=[]
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
     const local=pathToFileURL(process.argv[2]).href
+    await p.goto(local)
+    await p.click('[data-task=multi]')
+    await p.setInputFiles('#raceRef','examples/tracks/truth.tum')
+    await p.setInputFiles('#raceEst',['examples/tracks/full.tum','examples/tracks/partial.tum'])
+    await p.click('#raceLoad')
+    await p.waitForSelector('#raceView')
+    assert.match(await p.innerText('#raceScores'),/partial.tum/)
+    await p.click('[data-work=paper]')
+    assert.equal(await p.inputValue('#paperSource'),'race')
     await p.goto(local+'#compare')
+    await p.reload()
     await p.locator('#race:not([hidden])').waitFor()
     const ready=async()=>{
       await p.waitForFunction(()=>!document.querySelector('#raceView').hidden||document.querySelector('#raceState').classList.contains('error'),null,{timeout:12000})
@@ -88,8 +98,7 @@ async function main(){
     await p.getByText('↓ 误差曲线 SVG').click()
     const xml=require('node:fs').readFileSync(await (await svg).path(),'utf8')
     assert.equal(await p.evaluate(x=>new DOMParser().parseFromString(x,'image/svg+xml').querySelectorAll('parsererror').length,xml),0)
-    await p.selectOption('#paperSource','single')
-    assert.doesNotMatch(await p.innerText('#paperText'),/partial.tum/)
+    assert.ok(await p.isDisabled('#paperSource option[value=single]'))
     await p.click('[data-work=race]')
     await p.click('#raceImport')
     await p.setInputFiles('#raceEst',[file('full')])
@@ -100,7 +109,9 @@ async function main(){
       await p.setViewportSize({width,height:900})
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)
     }
-    await p.click('[data-panel=formation]')
+    await p.click('#examples')
+    await p.click('[data-case=corridor]')
+    await p.waitForSelector('#results')
     assert.equal(await p.inputValue('#slider'),'92')
     assert.deepEqual(errors,[])
     console.log('Offline comparison passed')

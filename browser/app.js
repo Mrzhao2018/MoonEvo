@@ -44,13 +44,14 @@ function changed(){
   el('interpolate_ns').disabled=nearest
   if(nearest)el('interpolate_ns').value=''
   for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns'])el(key).disabled=configured
-  cancel();status('输入已变更，请点击「开始分析」重新计算。')}
+  if(!data)status('输入已变更，请点击「开始分析」重新计算。')}
 for(const id of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','sync_mode','interpolate_ns'])el(id).oninput=changed
 for(const input of document.querySelectorAll('#inputs input[type=file]')){
   const zone=input.parentElement,caption=zone.querySelector('small'),defaultText=caption.textContent
   function choose(file){
     if(file)files.set(input.id,file);else files.delete(input.id)
-    changed()
+    zone.classList.toggle('chosen',!!file)
+    changed();inspectFile(input.id,file)
     caption.textContent=file?file.name+' · '+Math.ceil(file.size/1024)+' KiB':defaultText
   }
   input.onchange=()=>choose(input.files[0])
@@ -64,21 +65,24 @@ for(const input of document.querySelectorAll('#inputs input[type=file]')){
 }
 for(const name of ['dragover','drop'])window.addEventListener(name,e=>e.preventDefault())
 el('clear').onclick=()=>{
-  clearComparison()
+  cancel();clearComparison()
+  el('raceRef').value=el('raceEst').value=''
+  el('raceRef').onchange();el('raceEst').onchange()
   leaveRace();raceLocal=null;race=null
   raceExample.querySelector('[value=local]')?.remove()
-  el('raceRef').value=el('raceEst').value=''
   for(const input of document.querySelectorAll('#inputs input[type=file]')){input.value='';input.onchange()}
   el('offset_ns').value=el('tolerance_ns').value='0'
   el('interpolate_ns').value='';el('format').value='csv';el('estimate_format').value='';el('alignment').value='all';el('rotation').value='';el('sync_mode').value='';el('interpolate_ns').disabled=false
   status('已清空。请选择文件或内置实验。')
 }
 async function run(demo=''){
-  cancel()
+  const fromStart=!el('startPage').hidden
+  hideStart();cancel()
   const id=version,request={threshold_m:String(appliedThreshold),demo:demo==='tetra'?'flight':demo},name=datasets[demo]?datasets[demo]:demo?'合成示例 · '+demos[demo]:'本地文件'
   function fail(message){
     if(id!==version)return
     cancel();status('分析失败 · '+message,true)
+    if(fromStart){showStart();set('inputMessage',message)}
   }
   try{
     if(el('inputs').open)el('inputs').close()
@@ -141,7 +145,7 @@ el('svg').onclick=()=>download('overview.svg',data.overview)
 el('json').onclick=()=>download('summary.json',JSON.stringify(data.summary,null,2))
 el('csv').onclick=()=>download('samples.csv',data.csv)
 
-let openBenchmark=location.hash==='#compare'
+
 function render(){
   for(const b of document.querySelectorAll('[data-work]'))b.disabled=false
   frame=0;slider.max=data.time.length-1
@@ -166,7 +170,7 @@ function render(){
   el('results').hidden=false
   setupPanel();setupSlam();resetView();table();selectSeries();setupEvents()
   el('tour').hidden=demoName!=='corridor'
-  if(openBenchmark){openBenchmark=false;workspaceTab('race')}
+  el('experiment').hidden=!demoName
 }
 function table(){
   const body=el('table').querySelector('tbody')

@@ -40,10 +40,10 @@
 <dialog id="raceDialog">
 <div class="row between"><h1>导入多算法轨迹</h1><button data-close>关闭</button></div>
 <p class="muted">各文件须使用同一校正时钟、同一刚体，每份只含一条轨迹。文件名作为算法名。</p>
+<label class="drop"><strong>参考轨迹</strong><small>点击选择或拖入文件</small><input type="file" id="raceRef"></label>
+<label class="drop"><strong>估计轨迹 · 同时选择 2–4 份</strong><small>点击选择或拖入文件</small><input type="file" multiple id="raceEst"></label>
 <label class="field">参考格式<select id="raceRefType" aria-label="对比参考格式"></select></label>
-<label>参考轨迹<input type="file" id="raceRef"></label>
 <label class="field">估计格式<select id="raceEstType" aria-label="对比估计格式"></select></label>
-<label>估计轨迹 · 同时选择 2–4 份<input type="file" multiple id="raceEst"></label>
 <label class="field">时间容差 ns<input id="raceTol" value="0" inputmode="numeric"></label>
 <p class="muted">按参考轴一对一配对。每份 ≤ 16 MiB，参考帧数 × 算法数 ≤ 40,000。KITTI 两侧按行配对。</p>
 <p id="raceError" role="alert"></p><button id="raceLoad">开始对比 →</button>

@@ -14,7 +14,7 @@ const chapters=[
  [240,'立体队形压平',gold,'留出残差为零，队形却塌了','6 架跟随机仍符合领机确定的仿射关系。但 4 架领机落在同一平面，编队失去了高度。','actual_volume:team'],
  [340,'领机信号缺失',lilac,'4 号机缺测，暂停形变判断','17–18 秒无法重建完整的领机结构。仍有测量的飞机可以继续查看，不把缺失值算成零。','holdout:9']
 ]
-const formationReady=()=>leaders.length===4
+const formationReady=()=>leaders.length===4||(!demoName&&data.ids.length>1)
 const sample=(key,i=frame)=>data.series.get(key)?.[i]?.value??null
 function setupPanel(){
   camera=null;hits=[]
@@ -89,9 +89,10 @@ function selectTab(){
   el('tags').hidden=!forming
   el('robot').hidden=forming
   el('analysis').hidden=!forming
-  el('chapters').hidden=!forming
+  el('chapters').hidden=!forming||!demoName
+  el('collapse').hidden=leaders.length!==4
   set('sceneName',forming&&demoName==='corridor'?'窄道 · 2.4 m':forming?'三维队形':'空间轨迹')
-  el('legend').innerHTML=forming&&demoName==='corridor'?'<i style="color:var(--gold)">◆ 领机</i><i style="color:var(--teal)">● 跟随机</i><i style="color:var(--blue)">● 目标</i><i style="color:var(--pink)">┅ 滞后</i>':forming?'<i style="color:var(--gold)">◆ 领机</i><i style="color:var(--teal)">● 跟随机</i><i style="color:var(--blue)">┅ 目标</i><i>━ 实测</i>':'<i style="color:var(--gold)">┅ 参考</i><i style="color:var(--teal)">━ 原始估计</i>'
+  el('legend').innerHTML=forming&&!leaders.length?'<i style="color:var(--blue)">● 参考</i><i style="color:var(--teal)">● 实测</i><i>┅ 偏差</i>':forming&&demoName==='corridor'?'<i style="color:var(--gold)">◆ 领机</i><i style="color:var(--teal)">● 跟随机</i><i style="color:var(--blue)">● 目标</i><i style="color:var(--pink)">┅ 滞后</i>':forming?'<i style="color:var(--gold)">◆ 领机</i><i style="color:var(--teal)">● 跟随机</i><i style="color:var(--blue)">┅ 目标</i><i>━ 实测</i>':'<i style="color:var(--gold)">┅ 参考</i><i style="color:var(--teal)">━ 原始估计</i>'
 }
 function changePanel(name,key){
   if(!data)return
@@ -153,6 +154,9 @@ function insight(){
   ]:pass?[
     ['9 号留出残差',fmt(sample('holdout:9')*100,1)+' cm'],['实测队宽',fmt(Math.max(...lateral)-Math.min(...lateral),2)+' m'],
     ['最近机间距',fmt(nearest[frame].d,2)+' m'],['中心至侧墙',fmt(Math.min(...walls),2)+' m']
+  ]:forming&&!leaders.length?[
+    ['完整帧',complete+' / '+frames],['最近机间距',nearest[frame].valid?fmt(nearest[frame].d)+' m':'—'],
+    ['当前有效机对',String(nearest[frame].valid)],['原始 RMSE',fmt(metrics['raw:team']?.rmse)+' m']
   ]:forming?[
     ['最大留出残差',err],['实测 / 目标秩',fmt(rank,0)+' / '+fmt(sample('target_rank:team'),0)],
     ['体积比 · 实测 / 目标',fmt(vol,2)+' / '+fmt(goal,2)],['最小奇异值 σ₃',fmt(sample('actual_sigma3:team'))]
@@ -167,7 +171,10 @@ function insight(){
   set('stamp',fmt(seconds[frame],2)+' s')
   let caption=forming?'FORMATION':'TRAJECTORY',title=forming?'编队几何与跟踪':'轨迹与参考对照',desc=forming?'点选机号查看跟踪误差。秩与体积比反映领机结构，留出残差描述跟随机相对于领机的偏差。':'拖动空间图旋转，点击下方曲线跳转。统计范围为整个评估窗口。',ink=mint
   if(forming){
-    if(rank==null)title='领机数据不完整'
+    if(!leaders.length){
+      title='当前队形与机间距'
+      desc='点击成员查看跟踪误差，设置最小间距后可跳到下一次越界。蓝点表示参考位置。'
+    }else if(rank==null)title='领机数据不完整'
     else if(rank<sample('target_rank:team'))title='实测队形发生降维'
     if(pass){
       const index=mission.findLastIndex(([i])=>frame>=i)
@@ -373,7 +380,7 @@ function formationScene(){
   for(const side of [0,1]){
     if(pass&&!side)continue
     const four=leaders.map(id=>get(id,side))
-    if(!four.every(Boolean))continue
+    if(four.length!==4||!four.every(Boolean))continue
     const p=four.map(project)
     for(let i=0;i<4;i++){
       g.beginPath();p.forEach(([x,y],j)=>{if(i!==j)g.lineTo(x,y)})

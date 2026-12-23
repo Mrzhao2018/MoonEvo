@@ -1,0 +1,48 @@
+body.starting main>:not(header,#startPage,dialog,footer){display:none!important}
+body.starting header :is(#tour,#experiment,#export,#import,#newTask,#examples){display:none}
+body.starting header .tag{display:flex}
+.guided #newTask{display:none}
+#newTask{color:var(--teal);border-color:#29636b}
+#startPage{max-width:1120px;margin:clamp(20px,4vh,48px) auto 0}
+.startHeading h1{font-size:clamp(26px,3vw,34px);line-height:1.2;letter-spacing:.02em;margin-top:7px}
+#startPage p,.startFoot,#formatTips{color:#adbed2;line-height:1.75;font-size:13px}
+#tasks,#startGrid{display:grid;gap:14px}
+#tasks{grid-template-columns:repeat(3,minmax(0,1fr));margin:19px 0}
+#tasks button{padding:18px;display:flex;align-items:center;text-align:left;gap:14px;background:#101d30;white-space:normal;font-size:16px;font-weight:600;color:#e8f1ff;border-radius:12px;border:1px solid #2a405a}
+#tasks svg{flex:none;width:36px;fill:none;stroke:var(--blue);stroke-linecap:round;stroke-width:2.5}
+#tasks small{display:block;font-weight:400;font-size:12px;color:#b0c6da;margin-top:4px}
+#tasks button:hover{border-color:var(--blue)}
+#tasks [aria-pressed=true]{background:linear-gradient(115deg,#113d46,#102936);border-color:#39c9ba;color:var(--teal);box-shadow:inset 0 -2px #37cbbc}
+#tasks [aria-pressed=true] svg{stroke:var(--teal)}
+#startGrid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}
+#startGrid article{min-width:0;padding:23px;border:1px solid var(--edge)}
+#startPage h2{font-size:17px;margin:0}
+#startPage #resetFiles,#getTemplate,#tryCase{color:#98cbff;background:none;border:none;font-size:13px}
+#startPage dialog[open]{display:block;position:static;margin:0;padding:0;max-height:none;width:100%;max-width:none;border:0;background:none;overflow:visible}
+#startPage #inputs aside{padding:0}
+#startPage :is(#inputs aside,#raceDialog)>:is(.row:first-child,p.muted){display:none}
+#startPage .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:115px;margin:0;padding:13px;min-width:0}
+#startPage .drop strong{font-size:15px;color:#bcdaff}
+#startPage .drop small{color:#9cb6cd;font-size:12px;white-space:normal}
+#startPage .drop.chosen{border-color:#35bca9;background:#102c36}
+#startPage .drop.chosen small{color:var(--teal)}
+#startPage .drop em{font-size:12px;color:#829db6;font-style:normal}
+#startPage #inputs aside,#startPage #raceDialog[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+#startPage :is(#inputs aside,#raceDialog)>:not(.drop,.field){grid-column:1/-1}
+#startPage .field{display:grid;gap:6px;justify-content:stretch;min-width:0;color:#a5c0dc;margin:4px 0}
+#startPage .field :is(input,select){width:100%;min-width:0;color:#daeafa;padding:8px}
+#startPage summary{padding-block:5px}
+#startPage #inputs details .drop{margin-top:8px}
+#startPage #raceLoad,#startPage #start{font-weight:bold;margin:0;padding:11px;font-size:15px}
+#startPage :is(#inputMessage,#raceError):empty{display:none}
+#startPage #inputMessage,#startPage #raceError{color:#ffbd94;margin:6px 0}
+#startPage .setup{background:linear-gradient(135deg,#122a40,#0e1c30 70%)}
+#startPage .setup h2{margin-top:7px}
+#taskHelp{min-height:52px}
+#sampleType,.outputGuide b{font:600 13px var(--mono);color:#bdd1e5}
+#template{padding:15px 13px;font:13px/1.8 var(--mono);border:1px solid #29435c;border-radius:9px;background:#081522;color:#78e4d8;overflow:auto;margin:6px 0 12px}
+.outputGuide{border-top:1px solid var(--edge);margin-top:16px;padding-top:14px}
+.startFoot{margin:16px 0;justify-content:center}
+#startPage+footer{max-width:1120px}
+@media(max-width:900px){#tasks button{padding:12px;gap:8px}#tasks svg{width:24px}#startGrid{grid-template-columns:1fr}#startGrid article{padding:17px}#taskHelp{min-height:0}}
+@media(max-width:630px){#tasks{gap:6px;margin:10px 0}#tasks svg,#tasks small{display:none}#tasks button{justify-content:center;font-size:14px;padding:12px 2px}#startPage{margin-top:15px}#startPage #inputs aside,#startPage #raceDialog[open]{gap:9px}#startPage .drop{min-height:98px;padding:8px}#startPage .drop em{display:none}#startPage .drop strong{font-size:13px}#startPage .field select{font-size:12px;padding-inline:3px}.startFoot{gap:0}}

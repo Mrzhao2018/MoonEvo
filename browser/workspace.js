@@ -17,7 +17,8 @@ function workspaceTab(name){
   if(name==='paper')reportView()
 }
 for(const b of document.querySelectorAll('[data-work]'))b.onclick=()=>{
-  if(data)workspaceTab(b.dataset.work)
+  if(b.dataset.work==='race'&&!race&&!demoName)return showStart('multi')
+  if(data||race)workspaceTab(b.dataset.work)
 }
 function overview(){
   const {frames,complete,metrics,events}=data.summary
@@ -60,11 +61,12 @@ function overview(){
 el('paperSource').onchange=reportView
 function reportView(){
   const src=el('paperSource')
+  src.options[0].disabled=!data
   src.options[1].disabled=!race
   if(!race)src.value='single'
   document.body.classList.toggle('raceReport',src.value==='race')
   set('reportTitle',demos[demoName]||'本地轨迹')
-  set('paperText',data.documents['report.md'])
+  set('paperText',data?.documents['report.md']||'')
   const holder=el('paperFiles')
   holder.replaceChildren()
   if(src.value==='race'){comparisonReport(holder);paperPreview();return}

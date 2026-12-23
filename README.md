@@ -25,9 +25,11 @@
 ## 浏览器快速开始
 
 1. 在 [GitHub Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) 打开最近一次成功的 main 构建，下载 **Artifacts → MoonEvo-Studio**。解压后用支持 WasmGC 的浏览器打开 `MoonEvo-Studio.html`。也可以按下方命令从源码生成。
-2. 点击顶部 **案例库** 可以按问题选择实验。默认打开 **十机 · 穿越窄道**。点顶部 **演示导览** 从头播放，系统在偏差峰值暂停。可随时按 Esc 返回自由分析。
-3. 点 **查看机间矩阵 → 与同步组对比 → 查看结论**。可导出包含六架跟随机的 Markdown 摘要和对比 JSON。退出后恢复之前保存的实验组。
-4. 点击 **导入轨迹**，分别拖入参考和估计数据，选择格式并开始分析。点击曲线查看原始行，从右上角导出本次结果。
+2. 选择 **轨迹评估**，把参考和估计分别拖入左侧。可用 [truth.tum](examples/tracks/truth.tum) 和 [full.tum](examples/tracks/full.tum) 练习。确认识别出的格式，点击 **开始分析**，点击误差曲线核对原始行，再导出结果。
+3. 点击 **新分析 → 算法对比**，用同一份真值，同时选择 full.tum 和 [partial.tum](examples/tracks/partial.tum)。检查共同帧数与缺测，框选路段重新比较。
+4. 选择 **编队分析**，导入 [reference.csv](examples/reference.csv) 和 [estimate.csv](examples/estimate.csv)。每侧一个文件，按 robot_id 区分成员。查看最近机间距、逐机误差和机间矩阵，无需四领机模板。
+
+没有数据时可下载首页的格式模板，或在 **浏览案例** 里选择十机窄道。点击 **演示导览** 从头播放，在峰值暂停后查看机间矩阵、同步组和结论。可按 Esc 退出。
 
 队形视图跟随参考中心，默认只标注选中的成员。多个成员位于同一空间点时，点击同位标记可轮换选中，也可通过下方成员列表选择。播放时仅在相邻且相隔不超过 100 ms 的有效位置之间补绘画面。暂停、逐帧、指标与导出均使用实际评估帧。
 
@@ -35,7 +37,7 @@
 
 ### 单机 SLAM · 配准后还剩多少漂移？
 
-在 Studio 顶部选择 **单机 · 回环漂移**。这条 24 秒的合成轨迹有 25% 的整体放大、坐标系偏移和一段局部形变。Sim(3) 配准将位置 RMSE 从 **3.346 m 降到 0.323 m**，第 15 秒仍有约 **0.95 m** 偏差。
+在首页点击 **浏览案例**，选择回环漂移。这条 24 秒的合成轨迹有 25% 的整体放大、坐标系偏移和一段局部形变。Sim(3) 配准将位置 RMSE 从 **3.346 m 降到 0.323 m**，第 15 秒仍有约 **0.95 m** 偏差。
 
 ![回环示例的原始轨迹与 Sim(3) 校正结果、位置误差着色和六自由度分量](docs/studio-slam.png)
 
@@ -302,7 +304,7 @@ node validation/wasm.cjs out/check
 
 **One million pre-paired poses in 4.02 s.** MoonEvo Native ran **19.29×** as fast as the evo 1.38.0 Python API with **62.8% less peak working set** on our Windows host. This [three-run benchmark](docs/benchmark.md) includes startup, TUM input and three translation metrics. [Raw timings](docs/suite-runs.csv)
 
-MoonEvo evaluates individual trajectories, relative poses and formation geometry in MoonBit. Run `moon update`, `moon build browser --target wasm-gc --release` and `node browser/build.cjs`. Open `out/MoonEvo-Studio.html` in a WasmGC-capable browser. In the default corridor example, select **演示导览** to replay the peak, inspect affected pairs and compare with a synchronized baseline. Choose a built-in experiment or drop one UTF-8 file per side. CSV uses integer nanoseconds and TUM uses decimal seconds. Positions are in metres and quaternion order is xyzw. Computation stays on the device.
+MoonEvo evaluates individual trajectories, relative poses and formation geometry in MoonBit. Run `moon update`, `moon build browser --target wasm-gc --release` and `node browser/build.cjs`. Open `out/MoonEvo-Studio.html` in a WasmGC-capable browser. Start with your own files or choose the corridor in **浏览案例**, then select **演示导览** to replay the peak, inspect affected pairs and compare with a synchronized baseline. Choose a built-in experiment or drop one UTF-8 file per side. CSV uses integer nanoseconds and TUM uses decimal seconds. Positions are in metres and quaternion order is xyzw. Computation stays on the device.
 
 Download the **MoonEvo-Windows-x64** artifact from [Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) for the [portable CLI](docs/portable.md). See the [developer guide and benchmarks](docs/developers.md) for local MoonBit integration and chunked export.
 

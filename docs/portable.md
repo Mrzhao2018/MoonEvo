@@ -4,11 +4,11 @@
 
 Extract the entire archive. Open PowerShell beside moonevo.exe and choose a new output directory for each run. No MoonBit installation is required.
 
-双击 MoonEvo-Studio.html，点击顶部“演示导览”。动画在 4.60 秒暂停。依次查看机间矩阵、同步对照和结论，导出 Markdown 摘要。
+双击 MoonEvo-Studio.html，在首页导入参考和估计文件。也可以点击“浏览案例”，选十机窄道，再点击顶部“演示导览”。动画在 4.60 秒暂停。依次查看机间矩阵、同步对照和结论，导出 Markdown 摘要。
 
-点击“算法对比”可播放回环缺测案例。也可在“＋ 多文件”中选择 TUM 格式，使用 examples/tracks/truth.tum 作为参考，同时选择 full.tum 和 partial.tum 作为估计。在逐帧误差图中横向拖选可单独评价该路段，保留全程配准参数。“科研报告”提供对比表与三种 SVG 图表。
+在首页选择“算法对比”，确认格式为 TUM 格式，使用 examples/tracks/truth.tum 作为参考，同时选择 full.tum 和 partial.tum 作为估计。在逐帧误差图中横向拖选可单独评价该路段，保留全程配准参数。“科研报告”提供对比表与三种 SVG 图表。
 
-Open MoonEvo-Studio.html and select 演示导览. The replay pauses at 4.60 s. Follow the highlighted buttons to inspect the matrix, compare runs and export the findings.
+Open MoonEvo-Studio.html and import your files, or open the corridor in 浏览案例 and select 演示导览. The replay pauses at 4.60 s. Follow the highlighted buttons to inspect the matrix, compare runs and export the findings.
 
 ~~~powershell
 .\moonevo.exe --version

@@ -36,8 +36,7 @@ for(const [key,category,title,detail,a,b] of galleryItems){
     if(key==='loop'||key==='kitti'){
       leaveRace();race=null
       raceFit.value='se3';raceExample.value=key
-      if(!data){openBenchmark=true;run('corridor')}
-      else workspaceTab('race')
+      openComparison()
     }else run(key)
   }
 }

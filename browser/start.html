@@ -1,0 +1,26 @@
+<section id="startPage" hidden>
+<div class="startHeading row between wrap"><div><small class="kicker">MOONEVO　/　LOCAL WORKSPACE</small>
+<h1>分析你的轨迹</h1><p>选择分析任务，导入文件。数据只在当前浏览器中处理。</p></div>
+<button id="resume">返回当前结果 ↗</button></div>
+<div id="tasks">
+<button data-task="track"><svg viewBox="0 0 40 40"><path d="M6 29C8 6 33 37 34 10"/><circle cx="6" cy="31" r="3"/><circle cx="34" cy="8" r="3"/></svg><span>轨迹评估<small>一组估计与真值，查误差和漂移</small></span></button>
+<button data-task="multi"><svg viewBox="0 0 40 40"><path d="M5 34H36M9 28V14M20 28V5M31 28V19"/></svg><span>算法对比<small>同一份真值，比较 2–4 个算法</small></span></button>
+<button data-task="fleet"><svg viewBox="0 0 40 40"><path d="M20 6L5 31L20 24L35 31ZM20 6V24"/><circle cx="20" cy="6" r="3"/><circle cx="5" cy="31" r="3"/><circle cx="35" cy="31" r="3"/></svg><span>编队分析<small>按成员编号检查队形和机间距</small></span></button>
+</div>
+<div id="startGrid">
+<article class="card intake">
+<div class="row between wrap"><h2>导入轨迹文件</h2><button id="resetFiles">清空文件</button></div>
+<div id="intakeForm"></div>
+<p id="inputMessage" role="status"></p>
+</article>
+<article class="card setup">
+<small class="kicker">QUICK GUIDE</small><h2 id="taskTitle"></h2>
+<p id="taskHelp"></p>
+<div class="row between wrap"><b id="sampleType"></b><button id="getTemplate">下载模板 ↓</button></div>
+<pre id="template"></pre>
+<div id="formatTips"></div>
+<div class="outputGuide"><b>分析后可以查看</b><p id="outcome"></p></div>
+</article>
+</div>
+<div class="startFoot row between wrap"><span>还没有数据？可以用内置案例熟悉操作。</span><button id="tryCase">浏览案例 →</button></div>
+</section>

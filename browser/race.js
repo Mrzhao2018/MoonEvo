@@ -4,7 +4,6 @@ const raceNames={raw_m:'原始位置',raw_deg:'原始旋转',ape_m:'位置 APE',
 const raceExample=el('raceExample'),raceFit=el('raceFit'),raceMetric=el('raceMetric')
 let race=null,raceWorker=null,raceLocal=null,raceAnimation=0
 if(publicTracks){
-  document.querySelector('[data-work=race]').textContent='算法对比 · KITTI'
   raceExample.add(new Option('KITTI 00 · 城市道路','kitti'),0)
   raceExample.value='kitti'
 }
@@ -42,7 +41,7 @@ el('raceLoad').onclick=async()=>{
     raceLocal=request
     if(!raceExample.querySelector('[value=local]'))raceExample.add(new Option('本地轨迹','local'))
     raceExample.value='local'
-    set('raceError','');el('raceDialog').close();startRace()
+    set('raceError','');el('raceDialog').close();openComparison()
   }catch(e){set('raceError',e.message)}finally{btn.disabled=false}
 }
 function raceStop(){
@@ -53,6 +52,7 @@ function enterRace(){if(!race)startRace();else paintRace()}
 function startRace(selection){
   leaveRace()
   const source=raceExample.value,alignment=raceFit.value
+  raceExample.hidden=source==='local'
   const same=race?.source===source&&(source!=='local'||race.local===raceLocal)
   const range=Array.isArray(selection)?selection:same?race.range:[]
   const keep=same&&range===race.range?race.i:null
@@ -85,6 +85,7 @@ function startRace(selection){
     const epoch=origin??r.times_ns[0]
     const offset=Number(BigInt(r.times_ns[0])-BigInt(epoch))/1e9
     race={source,range,origin:epoch,offset,local:source==='local'?requestLocal:null,r,times,n:times.length,i:keep??0,tracks:[truth,...positions],visible:[true,...positions.map(()=>true)]}
+    document.querySelector('[data-work=paper]').disabled=false
     el('raceView').hidden=false;el('raceSave').disabled=false
     el('raceSeek').max=times.length-1
     const info=source==='kitti'||request.format==='kitti'?'名义 10 Hz · 按行配对':source==='loop'?'20 Hz · B 在回环附近缺测 45 帧':'参考轴一对一 · 容差 '+r.tolerance_ns+' ns'
