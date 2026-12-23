@@ -10,7 +10,7 @@
 
 ## 浏览器快速开始
 
-1. 在 [GitHub Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) 打开最近一次成功的 v0.7 构建，下载 **Artifacts → MoonEvo-Studio**。解压后用支持 WasmGC 的浏览器打开 `MoonEvo-Studio.html`。也可以按下方命令从源码生成。
+1. 在 [GitHub Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) 打开最近一次成功的 v0.8 构建，下载 **Artifacts → MoonEvo-Studio**。解压后用支持 WasmGC 的浏览器打开 `MoonEvo-Studio.html`。也可以按下方命令从源码生成。
 2. 默认打开 **十机 · 穿越窄道**，停在 9 号机偏差最大的 4.60 秒。点击 **巡航接近** 从头播放，或点击俯视航线跳转。俯视图的空心点代表水平位置相同、高度不同的 5、6 号机。
 3. 点击 **导入轨迹**，分别拖入参考和估计数据，选择格式并开始分析。点击曲线查看原始行，从右上角导出本次结果。
 
@@ -18,13 +18,22 @@
 
 工作台在 Web Worker 内运行 HTML 内嵌的 MoonBit WasmGC 模块。无需服务器，页面不上传轨迹。导出的报告可能包含原始行号和数据来源。
 
-### v0.7 · 从超限事件跳回现场
+### v0.8 · 区分采样时差与运动滞后
+
+选 **单机 · 异步变道**，打开 **采样质量与控制表现**。参考与估计的配对时差最多 9 ms，Y 轴运动却滞后 400 ms。点击紫色缺测段查看 9.00–9.50 秒的断流，再点时移按钮回到估计所用的横向运动段。
+
+![异步变道的采样与有效时移窗口](docs/studio-sampling.png)
+
+- [TUM RGB-D 与 evo 逐帧对照](docs/tum.md) 覆盖两组公开参考与估计轨迹，共 2959 个匹配位姿。两边分别拟合刚体变换，逐帧核对平移 APE 和 RPE。
+- [MILUV 三机验证](docs/miluv.md) 包含降采样重建和异步丢帧两组实验。给公开动捕轨迹注入三种时移，每组 9 个轴中 8 个有结果，另一个留空。具体条件与复现命令见链接。
+
+### 从超限事件跳回现场
 
 **异常时间轴** 默认按 0.10 m 的原始位置误差检测。点击开始、峰值或恢复按钮，查看对应成员的轨迹与原始行。输入新的跟踪阈值并点击 **重新分析**。该值用于当前页面后续分析，与最小机间距提醒相互独立。
 
 ![9 号机在 2.95 秒首次超限，6.30 秒回到阈值内](docs/studio-events.png)
 
-展开 **控制表现**，点击 9 号机的 Y 轴时移。程序选取了 2.10–5.90 秒的参考运动段，从位置增量估计出 1.20 秒滞后。该值恰好与合成实验的预设一致。实际日志还需核查时钟与采样条件。
+展开 **采样质量与控制表现**，点击 9 号机的 Y 轴时移。程序选取了 2.10–5.90 秒的参考运动段，从位置增量估计出 1.20 秒滞后。该值恰好与合成实验的预设一致。实际日志还需核查时钟与采样条件。
 
 ![各成员的速度、加速度与分轴时移](docs/studio-control.png)
 
@@ -93,17 +102,19 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 & $exe demo pair --out out/pair
 & $exe demo direction --out out/direction
 & $exe demo tetra --out out/tetra
+& $exe demo timing --out out/timing
 & $exe eval --config examples/pair.json --out out/custom --threshold-m 0.10
 ```
 
-`demo` 生成可直接打开的专用 `studio.html` 回放。自定义 `eval` 输出统计、逐帧数据、配准变换和 SVG 概览。配置中路径相对于 JSON 文件。退出码 0 表示成功，2 表示命令、配置或输出目录无效，1 表示读取、计算或写入失败。
+双机示例与十机退化实验会生成专用 `studio.html` 回放。`demo timing` 输出 CSV、配置与报告，交互回放使用单文件 Studio。自定义 `eval` 输出统计、逐帧数据、配准变换和 SVG 概览。配置中路径相对于 JSON 文件。退出码 0 表示成功，2 表示命令、配置或输出目录无效，1 表示读取、计算或写入失败。
 
 在评估、演示或实飞命令末尾追加 `--threshold-m` 和正数即可调整阈值。新增输出包括 `events.csv`、`report.md`、`metrics.tex`，对比命令另存 `comparison.md`。
 
-### 三个可复现实验
+### 四个可复现实验
 
 | 示例 | 观察要点 |
 |---|---|
+| 异步变道 `timing` | 240 帧中有效配对 230 帧，前 180 帧为最长连续段，取两侧重叠时间得到 179 个网格点 |
 | 双机间距 `pair` | 逐机配准 RMSE 接近 0，共享配准为 0.10 m，原始间距偏差为 0.20 m |
 | 等距转向 `direction` | B 同时转动机头，6 秒后 A → B 和 B → A 的相对位置误差分别为 1.414 m 和 0 m |
 | 十机编队 `tetra` | 5–7 秒 9 号机偏移 12 cm，12–16 秒队形降维，17–18 秒领机缺测 |
