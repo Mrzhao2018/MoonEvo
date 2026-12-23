@@ -36,6 +36,7 @@ function grid(){
   }
   const available=Object.keys(data.vectors)
   pairKey=demoName==='corridor'?'4|9':demoName==='tetra'?'2|9':available[0]
+  holder.classList.toggle('corridor',demoName==='corridor')
   holder.classList.toggle('small',ids.length<=4)
   pairType.options[2].disabled=!Object.entries(data.summary.metrics).some(([k,m])=>k.startsWith('relative_rotation_deg:')&&m.valid)
   pairType.value=['direction','corridor'].includes(demoName)?'position':'distance'

@@ -50,6 +50,13 @@ async function main(){
     await p.click('#advance')
     assert.match(await p.innerText('#pairName'),/4 → 9/)
     assert.match(await p.innerText('#pairNote'),/63.56 cm/)
+    const viewport=p.viewportSize()
+    for(const width of [320,390,881,948,1280]){
+      await p.setViewportSize({width,height:768})
+      const overflow=await p.locator('#grid').evaluate(el=>el.scrollWidth-el.clientWidth)
+      assert.ok(overflow<=1,'corridor matrix overflow at '+width+': '+overflow)
+    }
+    await p.setViewportSize(viewport)
     await p.locator('#slider').press('Home')
     assert.match(await p.innerText('#prompt'),/已离开/)
     await p.selectOption('#pairType','distance')
