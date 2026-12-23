@@ -168,6 +168,8 @@ dialog aside{padding:0}
 @media(max-width:1180px){header .title,header .tag{display:none}}
 #slamTools{padding:0 16px 10px;gap:12px}
 #slamTools button[aria-pressed=true]{background:#143e43;color:var(--teal);border-color:#297d78}
+#heatKey{color:#dceaf4;font:12px Consolas,monospace}
+#heatKey i{display:inline-block;width:90px;height:7px;border-radius:5px;vertical-align:middle;background:linear-gradient(90deg,#40e8db,#ffcf66,#ff587c)}
 #slamTools small{color:var(--dim)}
 @media(max-width:620px){#scene.split #map{height:520px;flex:none}}
 </style></head><body><main>
@@ -237,7 +239,8 @@ dialog aside{padding:0}
 <div class="row between wrap pad"><div class="row"><h2 id="sceneName">空间轨迹</h2><select id="robot" aria-label="机器人" class="picker"></select></div>
 <div class="row"><select id="tags" aria-label="队形编号"><option value="focus">选中编号</option><option value="all">全部编号</option><option value="none">隐藏编号</option></select><button id="orbit">3D</button><button id="flat">俯视 XY</button><button id="reset">复位</button></div></div>
 <div class="row wrap" id="slamTools" hidden>
-<button id="splitFit" aria-pressed="false">配准前后</button><small id="fitNote"></small></div>
+<button id="splitFit" aria-pressed="false">配准前后</button><button id="heatPath" aria-pressed="false">位置误差着色</button>
+<span id="heatKey" hidden>0 m <i></i> <span id="heatMax"></span></span><small id="fitNote"></small></div>
 <canvas id="map" aria-label="空间轨迹，拖动旋转，滚轮缩放"></canvas>
 <canvas id="route" hidden aria-label="航线俯视图，点击按编队中心跳转"></canvas>
 <div class="row between wrap pad"><div id="legend"></div><small id="scale"></small></div>

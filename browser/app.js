@@ -23,7 +23,7 @@ function cancel(){
   el("curveTip").hidden=true;clearEvents();cancelComparison();version++;worker?.terminate();stop()
   el('experiment').value=''
   for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
-  data=null;camera=null;hits=[];paths=[];series=[];seconds=[]
+  data=null;slamView=null;camera=null;hits=[];paths=[];series=[];seconds=[]
   el('table').querySelector('tbody').replaceChildren()
   robot.replaceChildren();metric.replaceChildren();group.replaceChildren()
   set('source','')
@@ -225,6 +225,7 @@ function resetView(){
     const legend=el('legend').lastElementChild
     if(legend)legend.textContent='━ '+(label||'原始估计')
   }
+  if(slamView&&panel==='path')syncSlam()
   if(panel==='formation'&&demoName==='corridor'){yaw=.27;pitch=1.19;zoom=1;paths=[];return}
   yaw=panel==='formation'?-.85:-.53;pitch=panel==='formation' ? .56 : .78;zoom=1;paths=[]
   if(demoName==='timing'){yaw=.04;pitch=Math.PI/2;zoom=1.55}
@@ -266,8 +267,12 @@ function scene(){
   for(const {id,side,points} of paths){
     const xy=points.map(p=>p&&project(p)),p=xy[frame]
     for(let i=0;i<xy.length;i++)if(xy[i]&&!xy[i-1]&&!xy[i+1])dot(g,...xy[i],2,side?mint:gold)
-    line(g,xy,side?mint+'99':gold+'bb',1.6,side?[]:[5,5])
-    if(side)line(g,xy.slice(Math.max(0,frame-25),frame+1),mint,3)
+    if(side&&slamView)slamView.xy=xy
+    if(side&&slamView?.heat)colorPath(g,xy,(viewFit||'raw')+':'+id)
+    else{
+      line(g,xy,side?mint+'99':gold+'bb',1.6,side?[]:[5,5])
+      if(side)line(g,xy.slice(Math.max(0,frame-25),frame+1),mint,3)
+    }
     if(!p)continue
     dot(g,...p,side?5:7,side?mint:gold)
     if(side&&demoName==='timing'&&sample('raw:A')!=null){

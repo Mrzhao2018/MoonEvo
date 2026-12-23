@@ -16,6 +16,16 @@ async function main(){
     const [before,after]=await p.evaluate(()=>slamView.views.map(v=>data.summary.metrics[v.metric].rmse))
     assert.ok(before>2&&after<.5&&after>.1)
     if(process.env.SLAM_SHOT)await p.screenshot({path:process.env.SLAM_SHOT})
+    assert.ok(await p.isVisible('#heatKey'))
+    const point=await p.evaluate(()=>{
+      const v=slamView.views[1],q=v.tracks[1][110]
+      return {x:q[0]+v.left,y:q[1]+v.top}
+    })
+    await p.locator('#map').click({position:point})
+    assert.ok(Math.abs(Number(await p.inputValue('#slider'))-110)<3)
+    await p.click('#heatPath')
+    assert.ok(await p.isHidden('#heatKey'))
+    await p.click('#heatPath')
     await p.click('#splitFit')
     assert.equal(await p.getAttribute('#splitFit','aria-pressed'),'false')
     await p.click('#splitFit')

@@ -31,7 +31,9 @@ function setupSlam(){
   const ref=tracks.map(pair=>pair[0]),raw=tracks.map(pair=>pair[1])
   const aligned=tf?raw.map(p=>p&&tf.r.map((row,j)=>
     (row.x*p[0]+row.y*p[1]+row.z*p[2])*(tf.scale??1)+tf.t[['x','y','z'][j]])):null
-  slamView={id,ref,raw,aligned,mode,split:demoName==='slam'}
+  const p95=data.summary.metrics[(mode||'raw')+':'+id].p95
+  const limit=Math.max(.001,p95||0)
+  slamView={id,ref,raw,aligned,mode,limit,heat:demoName==='slam',split:demoName==='slam'}
   el('splitFit').disabled=!tf
   el('slamTools').hidden=false
   syncSlam()
@@ -41,7 +43,12 @@ function syncSlam(){
   el('scene').classList.toggle('split',split)
   el('splitFit').setAttribute('aria-pressed',split)
   set('fitNote',!mode?'无可用配准':split?'同步旋转与缩放 · 各自取景':'拖动旋转 · 滚轮缩放')
-  if(split)el('legend').lastElementChild.textContent='━ 估计位置'
+  const {heat,limit}=slamView
+  el('heatPath').setAttribute('aria-pressed',heat)
+  el('heatKey').hidden=!heat
+  set('heatMax','≥ '+limit.toPrecision(3)+' m')
+  if(heat)set('fitNote',(mode?'配准后':'原始')+' P95 封顶（最低 1 mm） · 灰色无值 · 点轨迹跳转')
+  if(split||heat)el('legend').lastElementChild.textContent=heat?'━ 位置误差 / m':'━ 估计位置'
 }
 el('splitFit').onclick=()=>{
   slamView.split=!slamView.split
@@ -62,7 +69,7 @@ function slamBounds(ref,est){
 function drawSplit(){
   const [g,w,h]=canvas('map'),v=slamView
   const vertical=w<540,W=vertical?w:w/2,H=vertical?h/2:h
-  const key=[w,h,yaw,pitch,zoom].join('/')
+  const key=[w,h,yaw,pitch,zoom,v.heat].join('/')
   if(v.key!==key){
     v.key=key
     const layer=document.createElement('canvas')
@@ -90,9 +97,10 @@ function drawSplit(){
       for(let j=0;j<W;j+=36)line(ctx,[[j,48],[j,H]],'#203548',.6)
       for(let j=48;j<H;j+=36)line(ctx,[[0,j],[W,j]],'#203548',.6)
       line(ctx,tracks[0],gold,1.9,[5,4])
-      line(ctx,tracks[1],mint,1.8)
+      if(v.heat)colorPath(ctx,tracks[1],metric)
+      else line(ctx,tracks[1],mint,1.8)
       ctx.restore()
-      return {tracks,left,top,metric}
+      return {tracks,left,top,metric,W,H}
     })
     v.layer=layer
   }
@@ -110,3 +118,45 @@ function drawSplit(){
   }
   set('scale',fmt(zoom,1)+'×')
 }
+
+// The same absolute metre scale is used on both sides. Cap outliers at P95.
+const heatPalette=Array.from({length:65},(_,i)=>{
+  const mid=[255,207,102],a=i<32?[64,232,219]:mid,b=i<32?mid:[255,88,124]
+  const t=i<32?i/32:(i-32)/32
+  return 'rgb('+a.map((v,k)=>Math.round(v+(b[k]-v)*t)).join(',')+')'
+})
+function colorPath(g,xy,key){
+  const values=data.series.get(key)
+  g.save();g.lineCap='round'
+  for(let i=0;i<xy.length;i++){
+    const p=xy[i],q=xy[i-1]
+    if(!p)continue
+    const d=values[i]?.value
+    const tone=d==null?'#718598':heatPalette[Math.min(64,Math.round(d/slamView.limit*64))]
+    if(q)line(g,[q,p],tone,2.7)
+    else dot(g,...p,1.7,tone)
+  }
+  g.restore()
+}
+el('heatPath').onclick=()=>{
+  slamView.heat=!slamView.heat
+  if(!slamView.heat&&!slamView.split)resetView()
+  syncSlam();scene()
+}
+let pressPoint=null
+map.addEventListener('pointerdown',e=>{pressPoint=[e.clientX,e.clientY]})
+map.addEventListener('click',e=>{
+  if(panel!=='path'||!slamView||!pressPoint||Math.hypot(e.clientX-pressPoint[0],e.clientY-pressPoint[1])>4)return
+  let nearest=-1,best=14
+  const views=slamView.split?slamView.views:[{tracks:[null,slamView.xy],left:0,top:0,W:map.clientWidth,H:map.clientHeight}]
+  for(const {tracks,left,top,W,H} of views){
+    const x=e.offsetX-left,y=e.offsetY-top
+    if(x<0||x>W||y<0||y>H||slamView.split&&(y<48||y>H-27))continue
+    tracks[1]?.forEach((p,i)=>{
+      if(!p)return
+      const d=Math.hypot(p[0]-x,p[1]-y)
+      if(d<best){best=d;nearest=i}
+    })
+  }
+  if(nearest>=0)seek(nearest)
+})
