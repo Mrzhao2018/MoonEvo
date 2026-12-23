@@ -185,8 +185,14 @@ with tempfile.TemporaryDirectory() as work:
     compare("studio holdout", fleet["holdout:9"][100:140], .12)
     assert fleet["holdout:9"][340:360] == [None]*20 and fleet["raw:9"][341] == 0
     assert "holdout:1" not in fleet
+    a = np.array([x if x is not None else -1 for x in fleet["holdout:9"]])
+    peaks = np.flatnonzero(np.isclose(a, a.max(), atol=1e-12))
+    assert [fleet["time"][i] for i in (peaks[0], peaks[-1])] == [5.0, 6.95]
     if flight:
         run("flight", "--data", flight, "--out", tmp / "flight")
+        private = replay_data(tmp / "flight")
+        i = int(np.argmax(private["raw:7"]))
+        assert private["original"][i] == int(read(flight / "trace.csv")[i]["jsonl_line"])
         times = {r["t_ns"]: i for i, r in enumerate(read(flight / "trace.csv"))}
         formation(tmp / "flight", flight)
 print("numpy", np.__version__, "evo", evo.__version__, "seed 20261223")

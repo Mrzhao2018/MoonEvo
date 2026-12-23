@@ -32,7 +32,8 @@ fn render_page(data : Json) -> String {
     #|<nav id="modes"><button data-mode="raw">原始</button><button data-mode="individual">逐机对齐</button><button data-mode="shared">共享对齐</button></nav>
     #|<div hidden id="roster"></div><small id="coord"></small><hr><small id="label">全时段位置 RMSE</small><strong id="rmse"></strong><p id="note"></p>
     #|<hr><div class="row between"><h2 id="metric">原始间距误差</h2><b id="gap"></b></div>
-    #|<div class="row" id="series" hidden><select id="measure" aria-label="误差指标"><option value="raw">目标跟踪</option><option id="residual" value="holdout">仿射留出</option></select></div>
+    #|<div class="row" id="series" hidden><select id="measure" aria-label="误差指标"><option value="raw">目标跟踪</option><option id="residual" value="holdout">仿射留出</option></select><button id="peak">定位峰值</button><button id="worst">全队最大</button></div>
+    #|<small id="peakLabel"></small>
     #|<canvas id="chart" width="800" height="290" aria-label="点击曲线跳转"></canvas>
     #|<small id="source"></small>
     #|</article></section>
@@ -147,6 +148,23 @@ fn render_page(data : Json) -> String {
     #|const X=t=>40+710*(t-d.time[0])/(d.time[last]-d.time[0])
     #|function present(i){return ids.filter(id=>d['raw'+id][i])}
     #|function series(){return d[el('measure').value+':'+selected]}
+    #|function peakOf(a){
+    #| let i=-1
+    #| for(let j=0;j<a.length;j++)if(a[j]!=null&&(i<0||a[j]>a[i]+1e-12))i=j
+    #| return i
+    #|}
+    #|function jump(all){
+    #| let index=-1,robot=selected,value=-1
+    #| for(const id of all?ids:[selected]){
+    #|  const a=d[el('measure').value+':'+id]
+    #|  if(!a)continue
+    #|  const j=peakOf(a)
+    #|  if(j>=0&&a[j]>value+1e-12){index=j;robot=id;value=a[j]}
+    #| }
+    #| if(index>=0){selected=robot;seek(index)}
+    #|}
+    #|el('peak').onclick=()=>jump(false)
+    #|el('worst').onclick=()=>jump(true)
     #|function chartSeries(a,top,ink){
     #| const y=v=>220-162*v/top
     #| path(g,a.map((v,j)=>v==null?null:[X(d.time[j]),y(v)]),ink,4)
@@ -171,6 +189,15 @@ fn render_page(data : Json) -> String {
     #|  const a=series(),v=a[frame],top=Math.max(.01,...a)
     #|  el('metric').textContent='当帧误差 · '+selected
     #|  el('gap').textContent=v==null?'不可用':(v*100).toFixed(2)+' cm'
+    #|  const peak=peakOf(a)
+    #|  el('peak').disabled=peak<0
+    #|  if(peak>=0){
+    #|   let end=peak
+    #|   while(end<last&&a[end+1]!=null&&Math.abs(a[end+1]-a[peak])<=1e-12)end++
+    #|   el('peakLabel').textContent='峰值 '+(a[peak]*100).toFixed(2)+' cm · '+d.time[peak].toFixed(2)+(peak===end?'':' – '+d.time[end].toFixed(2))+' s'
+    #|   const start=X(d.time[peak])
+    #|   g.fillStyle='#ffdfb5';g.fillRect(start,44,Math.max(3,X(d.time[end])-start),180)
+    #|  }else el('peakLabel').textContent='缺少有效样本'
     #|  chartSeries(a,top,'#137d79')
     #|  return
     #| }
