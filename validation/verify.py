@@ -265,6 +265,21 @@ with tempfile.TemporaryDirectory() as work:
     assert matched["holdout:9"]["common"] == 40
     assert [x["available"] for x in matched["holdout:9"]["runs"]] == [380,60]
     assert matched["raw:1"]["runs"][1]["rmse_m"] == 0
+    group = comparison["aggregates"]["raw"][0]
+    entries = [row for k,row in matched.items() if k.startswith("raw:")]
+    assert group["samples"] == 580 and group["series"] == 10
+    squared = [e["runs"][0]["rmse_m"]**2 for e in entries]
+    compare("equal series", group["equal_series"], np.sqrt(np.mean(squared)))
+    compare("equal samples", group["equal_samples"], np.sqrt(np.average(squared, weights=[e["common"] for e in entries])))
+    # Include nonzero errors with unequal counts to distinguish weightings.
+    run("compare", "--out", tmp / "weighted", tmp / "tetra", tmp / "tetra")
+    full = json.loads((tmp / "weighted/comparison.json").read_text())
+    full_rows = [r for r in full["rows"] if r["metric"].startswith("raw:")]
+    sq = [r["runs"][0]["rmse_m"]**2 for r in full_rows]
+    agg = full["aggregates"]["raw"][0]
+    assert abs(agg["equal_series"]-agg["equal_samples"]) > 1e-5
+    compare("series weighted", agg["equal_series"], np.sqrt(np.mean(sq)))
+    compare("sample weighted", agg["equal_samples"], np.sqrt(np.average(sq, weights=[r["common"] for r in full_rows])))
     row = matched["raw:4"]
     assert [p["frames"] for p in row["common_segments"]] == [20, 20]
     assert row["union_frames"] == 400
@@ -276,7 +291,10 @@ with tempfile.TemporaryDirectory() as work:
     job.write_text(json.dumps(config))
     run("eval","--config",job,"--out",tmp/"early")
     run("compare","--out",tmp/"disjoint",tmp/"tetra",tmp/"partial",tmp/"early")
-    for row in json.loads((tmp/"disjoint/comparison.json").read_text())["rows"]:
+    disjoint = json.loads((tmp/"disjoint/comparison.json").read_text())
+    assert all(a["equal_series"] is None and a["equal_samples"] is None
+               for group in disjoint["aggregates"].values() for a in group)
+    for row in disjoint["rows"]:
         assert row["common_segments"] == []
         assert row["common"] == 0 and all(x["rmse_m"] is None for x in row["runs"])
     run("compare","--out",tmp/"mismatch",tmp/"tetra",tmp/"pair",status=1)

@@ -113,6 +113,32 @@ fn common_segments(axis : Array[Int64], common : Array[Int64]) -> Array[Json] {
 }
 
 ///|
+priv struct Aggregate {
+  mut groups : Int32
+  mut samples : Int32
+  mut mean_squares : Double
+  mut squares : Double
+}
+
+///|
+fn Aggregate::json(a : Aggregate) -> Json {
+  {
+    "series": a.groups,
+    "samples": a.samples,
+    "equal_series": if a.groups == 0 {
+      @json.null
+    } else {
+      @json.to_json((a.mean_squares / a.groups.to_double()).sqrt())
+    },
+    "equal_samples": if a.samples == 0 {
+      @json.null
+    } else {
+      @json.to_json((a.squares / a.samples.to_double()).sqrt())
+    },
+  }
+}
+
+///|
 fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
   let root = folder.replace_all(old="\\", new="/")
   if root == "" ||
@@ -136,8 +162,18 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
       fail("incompatible sources, timing, template or IDs")
     }
   }
+  let aggregates : Map[String, Array[Aggregate]] = Map([])
   let rows : Array[Json] = []
   for key in keys {
+    let mode = key.split(":").to_array()[0].to_owned()
+    let totals = aggregates.get_or_init(mode, fn() {
+      runs.map(_ => Aggregate::{
+        groups: 0,
+        samples: 0,
+        mean_squares: 0.0,
+        squares: 0.0,
+      })
+    })
     let times = base.series[key]
       .keys()
       .filter(t => runs.iter().all(r => r.series[key].contains(t)))
@@ -152,9 +188,16 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     let axis = union.keys().to_array()
     axis.sort()
     let values : Array[Json] = []
-    for r in runs {
+    for i, r in runs {
       let samples = times.map(t => r.series[key][t])
       let stats = @e.stats(samples, times.length())
+      if stats.rmse is Some(value) {
+        let acc = totals[i]
+        acc.groups += 1
+        acc.samples += samples.length()
+        acc.mean_squares += value * value
+        acc.squares += value * value * samples.length().to_double()
+      }
       let ticks = r.ticks[key]
       let mut longest = 0
       let mut streak = 0
@@ -199,7 +242,12 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
   if rows.is_empty() {
     fail("no tracking metrics")
   }
+  let groups : Map[String, Json] = Map([])
+  for mode, totals in aggregates {
+    groups[mode] = @json.to_json(totals.map(a => a.json()))
+  }
   let summary : Json = {
+    "aggregates": @json.to_json(groups),
     "schema_version": 1,
     "labels": @json.to_json(runs.map(r => r.label)),
     "rows": @json.to_json(rows),
@@ -234,6 +282,9 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #|<div class="stat">最大 RMSE · cm<b id="max"></b></div>
     #|</div>
     #|<style>summary{cursor:pointer;color:#9dd9fa;font:12px system-ui}details{font:12px/1.7 var(--mono);white-space:nowrap}td:nth-child(2){min-width:116px}td small{display:block}td:nth-child(n+3){min-width:245px}</style>
+    #|<style>#summaryPanel{padding:14px 20px;margin-bottom:14px}#sumValues{display:flex;flex-wrap:wrap;gap:12px 36px;margin-top:12px}#sumValues strong{font:600 19px var(--mono);color:var(--blue)}#sumValues div{overflow-wrap:anywhere}</style>
+    #|<article class="card" id="summaryPanel"><div class="row between"><h2>整体 RMSE</h2><select aria-label="聚合方式" id="weight"><option value="equal_series">每条序列等权</option><option value="equal_samples">每个样本等权</option></select></div>
+    #|<div id="sumValues"></div><small id="sumNote"></small></article>
     #|<div class="card scroll"><table><thead></thead><tbody></tbody></table></div>
     #|<p>参与比例为共同帧占本次有效帧的百分比。展开段数可查看首末时间戳。全表条形共用同一刻度，单位为厘米。箭头显示相对首列实验的 RMSE 变化，↓ 表示误差减少。缺少共同帧时不计算差值。</p></main>
     #|<script>
@@ -242,7 +293,21 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #|for(const label of ['飞机','共同帧',...data.labels.map((x,i)=>(i?'实验 '+(i+1):'基准')+' · '+x)]){
     #| const th=document.createElement('th');th.textContent=label;head.appendChild(th)
     #|}
+    #|const weight=document.getElementById('weight')
+    #|function totals(mode){
+    #| const list=document.getElementById('sumValues'),group=data.aggregates[mode]
+    #| list.replaceChildren()
+    #| for(const [i,item] of group.entries()){
+    #|  const card=document.createElement('div'),score=document.createElement('strong'),name=document.createElement('small')
+    #|  name.textContent=(i===0?'基准':'实验 '+(i+1))+' · '+data.labels[i]
+    #|  const v=item[weight.value]
+    #|  score.textContent=v==null?'无共同帧':(100*v).toFixed(3)+' cm'
+    #|  card.append(name,score);list.append(card)
+    #| }
+    #| document.getElementById('sumNote').textContent=group[0].series+' 条可比序列 · 每次实验 '+group[0].samples+' 个共同样本 · '+(weight.value==='equal_series'?'各序列均方误差等权后开方':'所有共同样本的平方误差等权后开方')
+    #|}
     #|function show(mode){
+    #| totals(mode);weight.onchange=()=>totals(mode)
     #| body.replaceChildren()
     #| for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',mode===b.id)
     #| const rows=data.rows.filter(r=>r.metric.startsWith(mode+':'))
@@ -290,7 +355,7 @@ fn compare_runs(folder : String, dirs : Array[String]) -> Unit raise {
     #|  }
     #| }
     #|}
-    #|for(const b of document.querySelectorAll('button'))b.onclick=()=>show(b.id)
+    #|for(const b of document.querySelectorAll('button')){b.disabled=!data.aggregates[b.id];b.onclick=()=>show(b.id)}
     #|show('raw')
     #|</script></html>
   create(root)
