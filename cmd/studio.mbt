@@ -8,9 +8,27 @@ fn studio(
   report : @e.Report,
   reference : Map[String, Array[@e.Pose]],
   poses : Map[String, Array[@e.Pose]],
+  direction : Bool,
 ) -> String {
   let data : Map[String, Json] = Map([])
   data["ids"] = @json.to_json(["A", "B"])
+  data["direction"] = @json.to_json(direction)
+  for (a, b) in [("A", "B"), ("B", "A")] {
+    let pairs : Array[Json] = []
+    for i, x in poses[a] {
+      let y = poses[b][i]
+      let r = reference[a][i]
+      let s = reference[b][i]
+      let (position, angle) = @e.relative_errors(r, s, x, y)
+      pairs.push({
+        "target": @json.to_json(xyz(@e.body_vector(r, s).unwrap())),
+        "actual": @json.to_json(xyz(@e.body_vector(x, y).unwrap())),
+        "position": position.unwrap(),
+        "angle": angle.unwrap(),
+      })
+    }
+    data[a + "|" + b] = @json.to_json(pairs)
+  }
   for id in ["A", "B"] {
     data["raw" + id] = @json.to_json(poses[id].map(p => xyz(p.p)))
     data["ref" + id] = @json.to_json(reference[id].map(p => xyz(p.p)))

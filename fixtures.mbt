@@ -13,7 +13,7 @@ pub fn input(path : String, source : String) -> Input {
 
 ///|
 pub fn example(name : String) -> Config {
-  let pair = name == "pair"
+  let pair = name == "pair" || name == "direction"
   let template : Map[String, V] = if pair {
     Map([])
   } else {

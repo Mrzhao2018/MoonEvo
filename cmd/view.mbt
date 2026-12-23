@@ -86,10 +86,42 @@ fn render_page(data : Json) -> String {
     #| .side{display:flex}.scene{min-height:412px}.scene header{padding:10px}#sceneFoot{padding:10px}#legend{gap:7px}.scene small{display:none}#shape{font-size:12px}
     #| #timeline{padding:11px}#timeline .legend{gap:9px}.actions{gap:4px}.actions button,.actions select{padding:6px 8px}#time{font-size:14px}
     #| #spacing{align-items:start}#status{top:55px;font-size:11px}#stats small{font-size:11px}.scene h2{font-size:13px}header{height:56px}}
+    #|#views{margin:0 0 12px;flex-wrap:wrap}#views small{margin-left:auto}
+    #|#relations{grid-template-columns:minmax(0,1.24fr) minmax(340px,1fr)}
+    #|#relations article{padding:16px;min-width:0}
+    #|#cells{overflow:auto;text-align:center;margin:8px 0}
+    #|#cells table{width:100%;border-spacing:3px;font:13px var(--mono)}
+    #|#cells th{height:23px;min-width:20px;color:var(--dim)}
+    #|#cells td{padding:0}
+    #|#cells button{padding:0 2px;height:clamp(28px,3.4vh,40px);border-color:transparent;width:100%;min-width:43px;font:13px var(--mono);color:white}
+    #|#cells button:hover,#cells button[aria-pressed=true]{border-color:white;box-shadow:0 0 0 1px white}
+    #|#cells.pair button{height:74px;font-size:19px}
+    #|#vectors{width:100%;height:245px;touch-action:none;cursor:grab;display:block;background:radial-gradient(ellipse,#193654,transparent 73%)}
+    #|#relativePlot{width:100%;height:120px;display:block;cursor:crosshair}
+    #|#readings{font:15px/1.8 var(--mono);margin:9px 0}
+    #|#pairValue{font:600 21px var(--mono);color:var(--teal)}
+    #|#pairRows{overflow-wrap:anywhere}
+    #|@media(max-width:1050px){#relations{grid-template-columns:1fr}#relations article{padding:12px}#views small{display:none}#cells th:first-child{position:sticky;left:0;background:var(--panel)}}
     #|</style>
     #|<main><header>__BRAND__<span id="title" class="title"></span></div><span class="tag" id="tag"></span></header>
     #|<div id="stats"></div>
-    #|<section>
+    #|<div class="row" id="views"><button id="pathView">轨迹复盘</button><button id="pairView">机间关系</button><small>两个视图共用时间轴</small></div>
+    #|<section id="relations" hidden>
+    #|<article class="card">
+    #|<div class="row between wrap"><h2>机间误差矩阵</h2><select id="pairMetric" aria-label="机对指标"><option value="distance">间距绝对误差 · cm</option><option value="position">相对位置误差 · cm</option><option value="angle">相对旋转误差 · °</option></select></div>
+    #|<p class="muted" id="basis"></p><div id="cells"></div>
+    #|<div class="row between"><small>行 → 列　·　点选机对</small><small id="heatScale"></small></div>
+    #|<p id="explain" class="muted" hidden>B 绕 A 转过 90°，自身也转过 90°。从 A 看，B 从正前方移到左侧。从 B 看，A 始终在正后方。试试交换行和列。</p>
+    #|<div id="readings"></div><small id="pairRows"></small>
+    #|</article>
+    #|<article class="card">
+    #|<div class="row between wrap"><h2 id="pairTitle"></h2><output id="pairValue"></output></div>
+    #|<canvas id="vectors" aria-label="拖动旋转相对向量"></canvas>
+    #|<div class="row between wrap"><div class="legend"><i style="color:var(--gold)">━ 参考</i><i style="color:var(--teal)">━ 测量</i><i style="color:var(--pink)">┅ 偏差</i></div><button id="vectorReset">复位视角</button></div>
+    #|<canvas id="relativePlot" aria-label="机对误差曲线，点击定位"></canvas>
+    #|<div class="row between wrap"><small id="pairPeak"></small><button id="pairJump">定位峰值</button></div>
+    #|</article></section>
+    #|<section id="trajectory">
     #|<article class="card scene">
     #|<canvas width="1400" height="840" id="map" aria-label="三维位置，拖动旋转，滚轮缩放"></canvas>
     #|<header><h2><span class="lineIcon" data-icon="cube"></span>空间轨迹</h2>
@@ -130,11 +162,11 @@ fn render_page(data : Json) -> String {
     #|const d=__DATA__, el=id=>document.getElementById(id), slider=el('slider'), last=d.time.length-1
     #|const ctx=el('map').getContext('2d')
     #|const fleet=d.ids.length>2
-    #|let frame=0,mode=fleet?'raw':'shared',yaw=fleet?1.72:-.55,pitch=fleet ? .53:.78,zoom=1,drag=null,playing=false,prev=0,clock=0
+    #|let frame=0,mode=fleet||d.direction?'raw':'shared',yaw=fleet?1.72:-.55,pitch=fleet ? .53:.78,zoom=1,drag=null,playing=false,prev=0,clock=0
     #|slider.max=last
     #|slider.style.pointerEvents='none'
     #|const colors=['#48e5cb','#ffbf70'], ids=d.ids
-    #|let center=[0,0,0],scale=278
+    #|let center=d.direction?[.5,.5,0]:[0,0,0],scale=278
     #|let selected=fleet?ids.find(id=>!d.leaders.includes(id)):ids[0],hits=[]
     #|const leader=id=>fleet&&d.leaders.includes(id)
     #|function choose(id){selected=id;draw(frame)}
@@ -142,7 +174,7 @@ fn render_page(data : Json) -> String {
     #|const home=[yaw,pitch],blue='#6fbaff',pink='#ff8397',purple='#b09bff',[mint,gold]=colors
     #|const icons={cube:'M12 2 22 7.5V17L12 22 2 17V7.5L12 2M2 7.5 12 13 22 7.5M12 13V22',wave:'M1 12H6L10 3 14 21 18 12H23',span:'M2 5V19M22 5V19M5 12H19M8 9L5 12 8 15M16 9L19 12 16 15',aim:'M12 1V6M12 18V23M1 12H6M18 12H23M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M14 12A2 2 0 1 1 10 12A2 2 0 1 1 14 12'}
     #|const icon=k=>'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>'
-    #|el('title').textContent=fleet?'十机仿射编队复盘':'双机间距复盘'
+    #|el('title').textContent=d.direction?'等距转向实验':fleet?'十机仿射编队复盘':'双机间距复盘'
     #|el('tag').textContent=(d.flight?'本地实飞':'合成示例')+'  /  '+ids.length+' 机'
     #|el('modes').hidden=fleet
     #|el('series').hidden=!fleet
@@ -355,7 +387,7 @@ fn render_page(data : Json) -> String {
     #| const valid=ids.map(id=>d[kind+':'+id]?.[i]).filter(v=>v!=null)
     #| return valid.length?cm(Math.max(...valid)):null
     #|}
-    #|const tracking=d.time.map((_,i)=>fleet?maximum('raw',i):cm(d.measured[i]-d.target[i]))
+    #|const tracking=d.time.map((_,i)=>fleet?maximum('raw',i):d.direction?0:cm(d.measured[i]-d.target[i]))
     #|const missing=d.time.map((_,i)=>fleet&&present(i).length<ids.length)
     #|const stats=fleet?[
     #| ['aim','最大跟踪误差',tracking,'cm',mint],
@@ -433,12 +465,13 @@ fn render_page(data : Json) -> String {
     #| if(!fleet)trace(c,d.target,x,y,h-25,gold)
     #| trace(c,a,x,y,h-25,mint)
     #|}
-    #|el('events').innerHTML='<i style="color:var(--teal)">▰ '+(fleet?'最大跟踪误差':'间距偏差')+'</i>'+(missing.some(Boolean)?'<i style="color:var(--pink)">▰ 缺测</i>':'')
     #|function timeline(){
-    #| const [c,w,h]=canvas(el('ruler')),max=Math.max(.00001,...tracking.map(Math.abs))
+    #| const seriesValues=relations?historyValues:tracking
+    #| el('events').innerHTML='<i style="color:var(--teal)">▰ '+(relations?from+' → '+to+' '+metric.selectedOptions[0].textContent:fleet?'最大跟踪误差':'间距偏差')+'</i>'+(missing.some(Boolean)?'<i style="color:var(--pink)">▰ 缺测</i>':'')
+    #| const [c,w,h]=canvas(el('ruler')),max=Math.max(.00001,...seriesValues.map(Math.abs))
     #| const x=i=>6+(w-12)*frac(i)
     #| c.fillStyle='#1b2d43';c.fillRect(6,6,w-12,h-26)
-    #| tracking.forEach((v,i)=>{
+    #| seriesValues.forEach((v,i)=>{
     #|  const size=(h-28)*Math.abs(v)/max
     #|  c.fillStyle=missing[i]?pink:mint
     #|  c.fillRect(x(i),h-20-(missing[i]?h-26:size),Math.max(1,((i<last?x(i+1):w-5)-x(i))*.86),missing[i]?h-26:size)
@@ -489,7 +522,7 @@ fn render_page(data : Json) -> String {
     #| el('peakLabel').textContent='间距 (m)　━ 目标 '+fmt(d.target[frame])+'　'
     #| const measurement=document.createElement('span');measurement.style.color=mint
     #| measurement.textContent='━ 测量 '+fmt(d.measured[frame]);el('peakLabel').append(measurement)
-    #| el('note').textContent=mode==='individual'?'分别平移后，位置误差消失，原始间距仍然偏大。':'两机向相反方向偏移，共同刚体变换无法消除间距偏差。'
+    #| el('note').textContent=d.direction?'B 绕 A 转过 90°，两机间距始终为 1 m。':mode==='individual'?'分别平移后，位置误差消失，原始间距仍然偏大。':'两机向相反方向偏移，共同刚体变换无法消除间距偏差。'
     #| el('gap').textContent=((d.measured[frame]-d.target[frame])*100).toFixed(1)+' cm'
     #| el('source').textContent='estimate.csv · A 第 '+d.rows[frame][0]+' 行，B 第 '+d.rows[frame][1]+' 行'
     #|
@@ -498,7 +531,7 @@ fn render_page(data : Json) -> String {
     #| frame=Math.max(0,Math.min(last,i));slider.value=frame
     #| el('time').textContent=fmt(d.time[frame])+' s'
     #| el('count').textContent='第 '+(frame+1)+' / '+(last+1)+' 帧'
-    #| details();scene();chart();timeline();summary()
+    #| if(relations){paintRelations();if(fleet)closest()}else{details();scene();chart()}timeline();summary()
     #|}
     #|function stop(){playing=false;cancelAnimationFrame(timer);el('play').textContent='▶ 播放'}
     #|let timer=0
@@ -551,11 +584,129 @@ fn render_page(data : Json) -> String {
     #| draw(frame)
     #|}
     #|for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>switchMode(b.dataset.mode)
+    #|let relations=!!d.direction,from=fleet&&!d.flight?"2":ids[0],to=fleet&&!d.flight?"9":ids[1],az=-.46,tilt=.72
+    #|const metric=el('pairMetric'),unit=()=>metric.value==='angle'?'°':'cm'
+    #|if(d.direction){metric.value='position';el('explain').hidden=false}
+    #|if(fleet){
+    #| metric.options[1].textContent='世界系向量误差 · cm'
+    #| metric.options[2].disabled=true
+    #|}
+    #|el('basis').textContent=fleet?'向量使用世界坐标系。'+(d.flight?'参考取各机跟踪目标，与按领机计划推算的间距口径不同。':'缺测处显示 —。'):'从行机器人看列机器人，使用原始位姿。'
+    #|const diff=(b,a)=>b.map((v,i)=>v-a[i])
+    #|function relation(a,b,i){
+    #| const p=d['raw'+a][i],q=d['raw'+b][i]
+    #| if(!p||!q)return null
+    #| const r=d[a+'|'+b]?.[i]
+    #| const actual=r?r.actual:diff(q,p),target=r?r.target:diff(d['ref'+b][i],d['ref'+a][i])
+    #| const distance=Math.abs(Math.hypot(...actual)-Math.hypot(...target))
+    #| return {actual,target,distance:distance<1e-12?0:100*distance,position:100*(r?r.position:Math.hypot(...diff(actual,target))),angle:r?.angle}
+    #|}
+    #|const valueAt=(a,b,i)=>relation(a,b,i)?.[metric.value]??null
+    #|const cells=[],table=document.createElement('table')
+    #|el('cells').append(table);el('cells').classList.toggle('pair',!fleet)
+    #|const heading=(row,text)=>{const th=document.createElement('th');th.textContent=text;row.append(th)}
+    #|const topRow=table.insertRow()
+    #|for(const id of ['↘',...ids])heading(topRow,id)
+    #|for(const a of ids){
+    #| const row=table.insertRow();heading(row,a)
+    #| for(const b of ids){
+    #|  const td=row.insertCell()
+    #|  if(a===b){td.textContent='·';continue}
+    #|  const button=document.createElement('button')
+    #|  button.onclick=()=>{from=a;to=b;refreshPair()}
+    #|  td.append(button);cells.push({a,b,button})
+    #| }
+    #|}
+    #|let historyValues=[],peakIndex=-1
+    #|function refreshPair(){
+    #| historyValues=d.time.map((_,i)=>valueAt(from,to,i))
+    #| peakIndex=peakOf(historyValues)
+    #| el('pairPeak').textContent=peakIndex<0?'无有效帧':'峰值 '+fmt(historyValues[peakIndex])+' '+unit()+' · '+fmt(d.time[peakIndex])+' s'
+    #| el('pairJump').disabled=peakIndex<0
+    #| if(relations){paintRelations();timeline()}
+    #|}
+    #|metric.onchange=refreshPair
+    #|el('pairJump').onclick=()=>seek(peakIndex)
+    #|el('relativePlot').onclick=e=>seek(sample(e))
+    #|function paintRelations(){
+    #| const limit=metric.value==='angle'?90:metric.value==='position'?150:50
+    #| el('heatScale').textContent='色阶 0 – '+limit+' '+unit()
+    #| for(const {a,b,button} of cells){
+    #|  const v=valueAt(a,b,frame)
+    #|  button.textContent=fmt(v,fleet?1:2)
+    #|  button.setAttribute('aria-label',a+' → '+b+' '+(v==null?'缺测':fmt(v)+' '+unit()))
+    #|  button.setAttribute('aria-pressed',a===from&&b===to)
+    #|  button.style.background=v==null?'#142132':'hsl('+(188-182*Math.sqrt(Math.min(1,v/limit)))+' 58% 26%)'
+    #| }
+    #| const r=relation(from,to,frame)
+    #| el('pairTitle').textContent=from+' → '+to+' · '+(fleet?'世界系':from+' 机体系')
+    #| el('pairValue').textContent=fmt(historyValues[frame])+' '+unit()
+    #| el('readings').textContent=r?'间距误差 '+fmt(r.distance)+' cm　向量误差 '+fmt(r.position)+' cm　旋转 '+(r.angle==null?'不可用':fmt(r.angle)+'°'):'当前机对缺测'
+    #| el('pairRows').textContent=d.flight?'JSONL 第 '+d.original[frame]+' 行':'estimate.csv　'+[from,to].map(id=>id+' 行 '+(d.rows[frame][ids.indexOf(id)]??'—')).join('　')
+    #| vectors()
+    #| const [c,w,h]=canvas(el('relativePlot')),max=Math.max(.1,...historyValues)
+    #| const x=i=>43+frac(i)*(w-53),y=v=>h-25-(h-40)*v/max
+    #| for(const t of [0,.5,1]){
+    #|  path(c,[[43,y(t*max)],[w-10,y(t*max)]],'#31415a',1)
+    #|  c.fillStyle='#adc1d8';c.fillText(fmt(t*max,max<1?2:1),0,y(t*max)+3)
+    #| }
+    #| ticks(c,w,h,43,10);trace(c,historyValues,x,y,h-25,mint)
+    #| path(c,[[x(frame),4],[x(frame),h-20]],'white',1)
+    #|}
+    #|function vectors(){
+    #| const [c,w,h]=canvas(el('vectors')),r=relation(from,to,frame)
+    #| if(!r)return
+    #| const origin=[w/2,h/2],length=Math.max(.001,Math.hypot(...r.target),Math.hypot(...r.actual))
+    #| const size=Math.min(w,h)*.4/length
+    #| function projectVector([x,y,z]){
+    #|  const u=x*Math.cos(az)-y*Math.sin(az),v=x*Math.sin(az)+y*Math.cos(az)
+    #|  return [w/2+size*u,h/2-size*(v*Math.sin(tilt)+z*Math.cos(tilt))]
+    #| }
+    #| for(let k=-5;k<=5;k++){
+    #|  for(const swap of [false,true])path(c,[-length,length].map(s=>projectVector(swap?[s,k*length/5,0]:[k*length/5,s,0])),'#5380a54a',1)
+    #| }
+    #| for(let i=0;i<3;i++){
+    #|  const p=projectVector([0,1,2].map(j=>i===j?length:0))
+    #|  path(c,[origin,p],'#879eba',1,[3,5]);c.fillStyle='#c7d6ec';c.fillText('XYZ'[i],p[0]+4,p[1]-5)
+    #| }
+    #| const t=projectVector(r.target),a=projectVector(r.actual)
+    #| path(c,[t,a],pink,2,[5,4])
+    #| for(const [p,ink,width] of [[t,gold,6],[a,mint,3]]){
+    #|  path(c,[origin,p],ink,width)
+    #|  const angle=Math.atan2(p[1]-origin[1],p[0]-origin[0])
+    #|  if(Math.hypot(p[0]-origin[0],p[1]-origin[1])>10){
+    #|   for(const b of [-.45,.45])path(c,[p,[p[0]-12*Math.cos(angle+b),p[1]-12*Math.sin(angle+b)]],ink,width)
+    #|  }
+    #| }
+    #| dot(c,origin,'white',4)
+    #| c.fillStyle='#c8d9eb';c.fillText('拖动旋转 · 轴长 '+fmt(length)+' m',6,h-6)
+    #|}
+    #|let orbitStart=null
+    #|el('vectors').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);orbitStart=[e.clientX,e.clientY,az,tilt]}
+    #|el('vectors').onlostpointercapture=()=>orbitStart=null
+    #|el('vectors').onpointermove=e=>{
+    #| if(!orbitStart)return
+    #| az=orbitStart[2]+(e.clientX-orbitStart[0])*.012
+    #| tilt=Math.max(-1.57,Math.min(1.57,orbitStart[3]+(e.clientY-orbitStart[1])*.012))
+    #| vectors()
+    #|}
+    #|el('vectorReset').onclick=()=>{az=-.46;tilt=.72;vectors()}
+    #|function view(on){
+    #| relations=on
+    #| el('relations').hidden=!on;el('trajectory').hidden=on
+    #| el('pairView').setAttribute('aria-pressed',on)
+    #| el('pathView').setAttribute('aria-pressed',!on)
+    #| draw(frame)
+    #|}
+    #|el('pairView').onclick=()=>view(true)
+    #|el('pathView').onclick=()=>view(false)
+    #|refreshPair()
     #|if(fleet&&!d.flight){el('measure').value='holdout';jump(true)}
-    #|else frame=Math.round(last*.4)
+    #|else frame=d.direction?120:Math.round(last*.4)
+    #|view(relations)
     #|switchMode(mode)
     #|const observer=new ResizeObserver(()=>draw(frame))
-    #|for(const canvasId of ['map','chart','ruler'])observer.observe(el(canvasId))
+    #|for(const canvasId of ['map','chart','ruler','vectors'])observer.observe(el(canvasId))
     #|</script></html>
   html
   .replace_all(old="__BRAND__", new=studio_brand())

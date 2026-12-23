@@ -54,6 +54,8 @@ fn demo(name : String, out : String) -> @e.Config raise {
       out + (if est { "estimate.csv" } else { "reference.csv" }),
       if name == "pair" {
         @e.pair(est)
+      } else if name == "direction" {
+        @e.direction(est)
       } else {
         @e.tetra(est)
       },
@@ -99,13 +101,14 @@ fn execute(args : Array[String]) -> Unit raise {
     _ => (args, None)
   }
   let (op, name, folder) = match args {
-    [_, "demo", n, "--out", path] if n == "pair" || n == "tetra" =>
-      ("demo", n, path)
+    [_, "demo", n, "--out", path] if n == "pair" ||
+      n == "tetra" ||
+      n == "direction" => ("demo", n, path)
     [_, "flight", "--data", path, "--out", dest] => ("flight", path, dest)
     [_, "eval", "--config", path, "--out", dest] => ("eval", path, dest)
     _ => {
       println(
-        "moonevo demo pair|tetra --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] | scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
+        "moonevo demo pair|direction|tetra --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] | scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
       )
       @env.exit(2)
     }
@@ -207,15 +210,15 @@ fn execute(args : Array[String]) -> Unit raise {
     fn(s) { csv.write_string(s) },
     interpolate_ns?=bound,
   )
-  if op == "demo" {
+  if op == "demo" && name != "direction" {
     @e.assert_demo(name, result)
   }
   create(root)
   save(out + "summary.json", result.summary.stringify())
   save(out + "alignment.json", result.alignment.stringify(indent=2))
   save(out + "samples.csv", csv.to_string())
-  if op == "demo" && name == "pair" {
-    save(out + "studio.html", studio(result, a, b))
+  if op == "demo" && name != "tetra" {
+    save(out + "studio.html", studio(result, a, b, name == "direction"))
   }
   if (op == "demo" && name == "tetra") || op == "flight" {
     save(out + "studio.html", fleet_page(cfg, a, b, tr, result))

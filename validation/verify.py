@@ -175,6 +175,14 @@ with tempfile.TemporaryDirectory() as work:
     def replay_data(folder):
         page = (folder / "studio.html").read_text(encoding="utf8")
         return json.JSONDecoder().raw_decode(page.split("const d=",1)[1])[0]
+    run("demo", "direction", "--out", tmp / "direction")
+    direction = replay_data(tmp / "direction")
+    _, samples = load(tmp / "direction")
+    compare("direction range", direction["measured"], np.ones(201))
+    compare("direction position", samples["relative_position_m:A|B"][120:], np.sqrt(2))
+    compare("direction rotation", samples["relative_rotation_deg:A|B"][120:], 90)
+    compare("reverse observer", [p["position"] for p in direction["B|A"]], np.zeros(201))
+    compare("matrix data", [p["position"] for p in direction["A|B"]], samples["relative_position_m:A|B"])
     fleet = replay_data(tmp / "tetra")
     assert len(fleet["time"]) == 400 and len(fleet["ids"]) == 10
     assert fleet["raw4"][340:360] == [None]*20 and fleet["rows"][359][3] is None
