@@ -2,7 +2,7 @@
 #tabs [data-panel=matrix],#tabs [data-panel=compare]{font-size:12px;font-weight:500}
 #tabs [data-panel=matrix]{border-left:1px solid var(--border);padding-left:15px}
 #overview,#paper{display:grid;gap:14px}
-.ovHero,#paper>div{background:radial-gradient(ellipse at top left,#153c4c,transparent 65%),#101d30}
+.ovHero,#paper>div.card{background:radial-gradient(ellipse at top left,#153c4c,transparent 65%),#101d30}
 .ovHero{display:flex;flex-wrap:wrap;gap:22px;align-items:center;justify-content:space-between;padding:24px;color:#bfd0e3}
 .kicker{font:600 11px var(--mono);letter-spacing:2px;color:var(--teal)}
 #ovTitle,#reportTitle{font-size:clamp(19px,2vw,28px);margin:6px 0 12px;color:#f0f7ff}
@@ -17,3 +17,18 @@
 #paper>*{min-width:0}
 #paperText{overflow:auto;white-space:pre;font:14px/1.85 var(--mono);color:#c8d9ee;padding:16px;background:#0b1523;border-radius:10px;max-height:64vh}
 @media(max-width:640px){#tabs{gap:0 10px;justify-content:flex-start}#tabs button{padding:9px 1px}#tabs [data-panel=matrix]{padding-left:0;border:none}.ovHero{padding:16px}.ovHero>div:first-child{width:100%}#overview>*{min-width:0}.profile{padding-inline:0}}
+
+.paperGrid{display:grid;gap:14px;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:start}
+.paperGrid>.card{min-width:0}
+#paperChart{position:sticky;top:12px}
+#figure{width:100%;border-radius:8px;display:block;margin-top:15px}
+#paperBody{color:#bbd0e8;overflow-wrap:anywhere}
+#paperBody h2{color:#f4f9ff;margin:23px 0 10px}
+#paperBody blockquote{margin:12px 0;padding:11px;border-left:2px solid var(--gold);background:#352c26;color:#ffd497}
+.paperTable{overflow:auto;max-height:440px;border-radius:8px;border:1px solid var(--border);margin:15px 0}
+.paperTable table{width:100%}
+.paperTable td,.paperTable th{padding:9px;font-size:13px;white-space:nowrap}
+.paperTable td:first-child{color:var(--teal)}
+.paperTable tr:hover{background:#1d3147}
+.paperTable tr:nth-child(odd){background-color:#7cbaff09}
+@media(max-width:1050px){.paperGrid{grid-template-columns:minmax(0,1fr)}#paperChart{position:static;order:-1}#figure{max-height:340px;object-fit:contain}}

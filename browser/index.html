@@ -237,7 +237,8 @@ __RACE__
 <div class="row"><b id="ovRate"></b>完整帧占比</div><div>原始位置 RMSE<b id="ovRaw"></b></div><div>超限事件<b id="ovAlerts"></b><small id="ovLimit"></small></div><div>缺测事件<b id="ovBreaks"></b></div></div>
 <article class="card pad"><div class="row between wrap"><h2>各成员原始位置误差</h2><small>统一纵轴 · 按帧排列 · 选择成员定位峰值</small></div><div id="profiles"></div></article></section>
 <section id="paper" hidden><div class="card pad"><div class="row between wrap"><small class="kicker">REPORT　/　研究记录</small><select id="paperSource" aria-label="报告数据来源"><option value="single">当前实验</option><option value="race">算法对比</option></select></div><h1 id="reportTitle"></h1><div id="paperFiles" class="row wrap"></div></div>
-<article class="card pad"><h2>Markdown 预览 · 包含当前实验来源</h2><pre id="paperText"></pre></article></section>
+<div class="paperGrid"><article class="card pad"><div class="row between"><h2>评估结果</h2><button id="showSource">查看 Markdown</button></div><div id="paperBody"></div><pre id="paperText" hidden></pre></article>
+<article class="card pad" id="paperChart"><div class="row wrap between"><h2>矢量图预览</h2><select id="figureType" aria-label="图表类型"><option value="series">逐帧误差</option><option value="cdf">累积分布 CDF</option><option value="box">箱线图</option></select></div><img id="figure" alt="当前报告的矢量图预览"></article></div></section>
 <div id="results" hidden>
 <article id="comparison" class="card pad" hidden>
 <div class="row wrap between"><h2>多实验对比</h2><div class="row wrap">

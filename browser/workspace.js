@@ -67,7 +67,8 @@ function reportView(){
   set('paperText',data.documents['report.md'])
   const holder=el('paperFiles')
   holder.replaceChildren()
-  if(src.value==='race')return comparisonReport(holder)
+  if(src.value==='race'){comparisonReport(holder);paperPreview();return}
+  paperPreview()
   for(const id of ['md','tex','svg','eventCsv','json','csv']){
     part(holder,'button',el(id).textContent).onclick=()=>el(id).click()
   }

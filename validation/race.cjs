@@ -76,7 +76,14 @@ async function main(){
     assert.deepEqual(doc.analysis.quartiles[0],[0,0,0,0,0])
     await p.click('[data-work=paper]')
     assert.equal(await p.inputValue('#paperSource'),'race')
+    assert.match(await p.innerText('#paperBody'),/partial.tum/)
+    await p.click('#showSource')
     assert.match(await p.innerText('#paperText'),/partial.tum/)
+    await p.click('#showSource')
+    for(const type of ['cdf','box','series']){
+      await p.selectOption('#figureType',type)
+      await p.locator('#figure').evaluate(img=>img.decode())
+    }
     const svg=p.waitForEvent('download')
     await p.getByText('↓ 误差曲线 SVG').click()
     const xml=require('node:fs').readFileSync(await (await svg).path(),'utf8')
