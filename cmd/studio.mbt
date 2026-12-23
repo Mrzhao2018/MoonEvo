@@ -70,6 +70,19 @@ fn fleet_page(
       }
     }
   }
+  for
+    key in [
+      "actual_rank", "target_rank", "actual_volume", "target_volume", "actual_sigma3",
+    ] {
+    data[key] = @json.to_json(
+      result.plots[key].map(item => {
+        match item {
+          Some((_, x)) => @json.to_json(x)
+          None => @json.null
+        }
+      }),
+    )
+  }
   data["leaders"] = @json.to_json(cfg.leaders)
   data["ids"] = @json.to_json(ids)
   data["time"] = @json.to_json(axis.map(t => t.to_double() / 1.0e9))

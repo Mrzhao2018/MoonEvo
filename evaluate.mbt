@@ -212,6 +212,8 @@ fn diagnose(
         "rank_deficient"
       },
     )
+    c.plot(prefix + "_rank", s.map(x => (sec, x.rank.to_double())))
+    c.plot(prefix + "_sigma3", s.map(x => (sec, x.sigma[2])))
     c.plot(prefix + "_volume", s.map(x => (sec, x.volume)))
   }
   for id in ids {

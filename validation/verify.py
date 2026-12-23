@@ -188,6 +188,9 @@ with tempfile.TemporaryDirectory() as work:
     a = np.array([x if x is not None else -1 for x in fleet["holdout:9"]])
     peaks = np.flatnonzero(np.isclose(a, a.max(), atol=1e-12))
     assert [fleet["time"][i] for i in (peaks[0], peaks[-1])] == [5.0, 6.95]
+    assert fleet["actual_rank"][240:320] == [2]*80 and fleet["target_rank"][240:320] == [3]*80
+    compare("studio collapsed volume",fleet["actual_volume"][240:320],0.)
+    assert fleet["actual_sigma3"][345] is None
     if flight:
         run("flight", "--data", flight, "--out", tmp / "flight")
         private = replay_data(tmp / "flight")

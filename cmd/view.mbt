@@ -6,12 +6,12 @@ fn render_page(data : Json) -> String {
     #|<link rel="icon" href="data:,"><title>MoonEvo Studio · 轨迹回放</title>
     #|<style>
     #|*{box-sizing:border-box}body{margin:0;background:#edf1f2;color:#163140;font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-    #|main{max-width:1300px;padding:22px 26px;margin:auto}header,.row,nav,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-    #|header,.between{justify-content:space-between}header{margin-bottom:20px}header b{font-size:22px;letter-spacing:-.8px}b i{font-weight:400;color:#4e737e}
+    #|main{max-width:1300px;padding:14px 22px;margin:auto}header,.row,nav,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    #|header,.between{justify-content:space-between}header{margin-bottom:14px}header b{font-size:22px;letter-spacing:-.8px}b i{font-weight:400;color:#4e737e}
     #|small,.sub{font-size:12px;color:#57717d}button,select{border:1px solid #d1dfe3;border-radius:7px;background:#fff;color:inherit;font:inherit;cursor:pointer;padding:7px 12px}
     #|button:hover,select:hover{border-color:#11a095}button[aria-pressed=true],#play{background:#116960;color:white;border-color:#116960}
     #|section{display:grid;grid-template-columns:1.85fr 1fr;gap:15px}
-    #|article,footer{border-radius:15px;background:white;border:1px solid #dce5e8;padding:20px;min-width:0}
+    #|article,footer{border-radius:15px;background:white;border:1px solid #dce5e8;padding:16px;min-width:0}
     #|[hidden]{display:none!important}.scene{background:#102531;color:#d7ebee;display:flex;flex-direction:column;justify-content:space-between;border:0}
     #|.scene button{color:#afc8d1;background:transparent;border-color:#36505c;font-size:12px}.scene button[aria-pressed=true]{background:#335665;color:white}
     #|canvas{width:100%;display:block}#map{cursor:grab;touch-action:none}#map:active{cursor:grabbing}#chart{cursor:crosshair}
@@ -27,6 +27,7 @@ fn render_page(data : Json) -> String {
     #|<section><article class="scene">
     #|<div class="row between"><h2>空间轨迹 <small> / m</small></h2><nav id="camera"><button id="orbit">3D</button><button id="top">俯视 XY</button><button id="reset">复位</button></nav></div>
     #|<canvas width="1400" height="840" id="map" aria-label="三维轨迹，拖动旋转，滚轮缩放"></canvas>
+    #|<div class="row between" id="shapePanel" hidden><label><input type="checkbox" checked id="edges"> 队形连线</label><button id="collapse">最低体积比</button><span id="shape"></span></div>
     #|<div class="row between"><span id="legend">● 飞机 A　● 飞机 B　┄ 参考</span><small>拖动旋转 · 滚轮缩放</small></div>
     #|</article><article>
     #|<nav id="modes"><button data-mode="raw">原始</button><button data-mode="individual">逐机对齐</button><button data-mode="shared">共享对齐</button></nav>
@@ -64,7 +65,7 @@ fn render_page(data : Json) -> String {
     #| el('label').textContent='当前帧可用位置'
     #| el('modes').hidden=true
     #| el('metric').textContent='测量覆盖'
-    #| el('legend').innerHTML='<span style="color:#ffae6c">◆ 领机</span><span style="color:#5ce3c3">● 跟随机</span>浅色点为目标'
+    #| el('legend').innerHTML='<span style="color:#ffae6c">◆ 领机</span><span style="color:#5ce3c3">● 跟随机</span>虚线目标 / 实线测量'
     #|
     #|}
     #|function project(p){
@@ -105,6 +106,15 @@ fn render_page(data : Json) -> String {
     #|  const a=[0,0,0];a[i]=i===2?.8:1.32
     #|  const p=project(a);path(ctx,[origin,p],'#7897a4',2,[4,6]);ctx.fillStyle='#bbd0d7';ctx.fillText(axis,p[0]+6,p[1]-5)
     #| }
+    #| if(fleet&&el('edges').checked){
+    #|  for(const kind of ['ref','raw']){
+    #|   const vertices=d.leaders.map(id=>d[kind+id][frame])
+    #|   if(vertices.some(p=>!p))continue
+    #|   for(let j=0;j<4;j++)for(let k=j+1;k<4;k++){
+    #|    path(ctx,[project(vertices[j]),project(vertices[k])],kind==='ref'?'#adc4d5':'#f4b165',3,kind==='ref'?[8,9]:[])
+    #|   }
+    #|  }
+    #| }
     #| const markers=[]
     #| ids.forEach((id,j)=>{
     #|  const ink=fleet?(leader(id)?colors[1]:colors[0]):colors[j%colors.length],track=d[mode+id],ref=d['ref'+id]
@@ -118,12 +128,18 @@ fn render_page(data : Json) -> String {
     #| })
     #| if(!fleet&&markers.length===2)path(ctx,markers.map(m=>m.p),'#9fb5bc')
     #| hits=markers
-    #| for(const {p,id,ink} of markers.sort((a,b)=>a.p[2]-b.p[2])){
+    #| const groups=[]
+    #| for(const m of markers.sort((a,b)=>a.p[2]-b.p[2])){
+    #|  const near=groups.find(group=>Math.hypot(group[0].p[0]-m.p[0],group[0].p[1]-m.p[1])<38)
+    #|  if(near)near.push(m);else groups.push([m])
+    #| }
+    #| for(const group of groups){
+    #|  const {p,id,ink}=group.find(m=>m.id===selected)||group[group.length-1]
     #|  if(fleet&&selected===id)dot(ctx,p,'white',26)
     #|  dot(ctx,p,ink+'33',33);dot(ctx,p,'#102531',21)
     #|  if(leader(id)){ctx.save();ctx.translate(p[0],p[1]);ctx.rotate(Math.PI/4);ctx.fillStyle=ink;ctx.fillRect(-12,-12,24,24);ctx.restore()}
     #|  else dot(ctx,p,ink,15)
-    #|  ctx.fillStyle='#fff';ctx.fillText(id,p[0]+24,p[1]-16)
+    #|  ctx.fillStyle='#fff';ctx.fillText(group.map(m=>m.id).join(' / '),p[0]+24,p[1]-16)
     #| }
     #| el('top').setAttribute('aria-pressed',pitch===Math.PI/2)
     #| el('orbit').setAttribute('aria-pressed',pitch!==Math.PI/2)
@@ -146,6 +162,12 @@ fn render_page(data : Json) -> String {
     #|el('top').onclick=()=>{yaw=0;pitch=Math.PI/2;zoom=1;scene()}
     #|el('reset').onclick=el('orbit').onclick=()=>{yaw=-.55;pitch=.78;zoom=1;scene()}
     #|const X=t=>40+710*(t-d.time[0])/(d.time[last]-d.time[0])
+    #|el('edges').onchange=scene
+    #|el('collapse').onclick=()=>{
+    #| const a=d.actual_volume
+    #| const i=a.reduce((k,v,j)=>v!=null&&(k===-1||v<a[k])?j:k,-1)
+    #| if(i>=0)seek(i)
+    #|}
     #|function present(i){return ids.filter(id=>d['raw'+id][i])}
     #|function series(){return d[el('measure').value+':'+selected]}
     #|function peakOf(a){
@@ -176,6 +198,11 @@ fn render_page(data : Json) -> String {
     #|function details(){
     #| if(fleet){
     #|  for(const id of ids)el('robot'+id).setAttribute('aria-pressed',id===selected)
+    #|  el('shapePanel').hidden=false
+    #|  const rank=d.actual_rank[frame],vol=d.actual_volume[frame]
+    #|  el('shape').textContent=rank==null?'领机缺测 · 暂停形变评估':
+    #|    (rank<d.target_rank[frame]?'降维 · ':'')+'秩 '+rank+' / '+d.target_rank[frame]+'　体积比 '+vol.toFixed(3)+' / '+d.target_volume[frame].toFixed(3)+'　σ₃ '+d.actual_sigma3[frame].toFixed(3)
+    #|  el('shape').style.color=rank==null||rank<3?'#ffbf78':'#cff2ea'
     #|  const point=d['raw'+selected][frame],role=leader(selected)?'领机':'跟随机'
     #|  el('coord').textContent=role+' '+selected+' · '+(point?'XYZ (m)  '+point.map(v=>v.toFixed(3)).join(' / '):'缺测')
     #|  const seen=present(frame),missing=ids.filter(id=>!seen.includes(id))
