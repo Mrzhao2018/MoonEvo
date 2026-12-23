@@ -45,3 +45,31 @@ test "reuse field slots without carrying data across IDs or short rows" {
     )
   }
 }
+
+///|
+test "decimal shortcut preserves standard rounding, sign, fallback and invalid inputs" {
+  for
+    s in [
+      "0", "-0", "0.0", "-0.000", "-1", "1.23456789012345", "9007199254740991", "9007199254740993",
+      "999999999999999999", "0.0000000000000001", "-3.141592653589793", "1.7976931348623157e308",
+      "5e-324", "-2.000000000000000001", "+1.25",
+    ] {
+    assert_eq(
+      number(s[:]).reinterpret_as_uint64(),
+      @string.parse_double(s[:]).reinterpret_as_uint64(),
+    )
+  }
+  for
+    s in [
+      "", "-", "nan", "inf", "-Infinity", "1..2", "--3", "2-0", "0.2.1", "1e500",
+    ] {
+    assert_true((Some(number(s[:])) catch { _ => None }) is None)
+  }
+  for i in 0..<10000 {
+    let s = "-" +
+      (i % 100).to_string() +
+      "." +
+      (i.to_int64() * 79199882611L).to_string()
+    assert_eq(number(s[:]), @string.parse_double(s[:]))
+  }
+}

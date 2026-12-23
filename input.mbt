@@ -108,12 +108,53 @@ fn split_row(
 }
 
 ///|
-fn number(s : StringView) -> Double raise {
+fn general_number(s : StringView) -> Double raise {
   let a = @string.parse_double(s)
   if !a.is_finite() {
     fail("non-finite value")
   }
   a
+}
+
+///|
+// Each divisor is exactly representable. Longer or non-decimal inputs
+// retain the standard parser's syntax, rounding and finite-value checks.
+let decimal_scale : ReadOnlyArray[Double] = [
+  1.0, 10.0, 100.0, 1000.0, 10000.0, 100000.0, 1000000.0, 10000000.0, 100000000.0,
+  1000000000.0, 10000000000.0, 100000000000.0, 1000000000000.0, 10000000000000.0,
+  100000000000000.0, 1000000000000000.0, 10000000000000000.0, 100000000000000000.0,
+]
+
+///|
+fn number(s : StringView) -> Double raise {
+  let n = s.length()
+  let neg = n > 0 && s[0] == 45
+  let first = if neg { 1 } else { 0 }
+  // At most 18 digits fit in a signed Int64 without checking each step.
+  if n == first || n - first > 18 {
+    return general_number(s)
+  }
+  let mut digits = 0L
+  let mut frac = 0
+  for i in first..<n {
+    let c = s[i].to_int()
+    if c >= 48 && c <= 57 {
+      digits = digits * 10L + (c - 48).to_int64()
+    } else if c == 46 && frac == 0 && i > first && i + 1 < n {
+      frac = n - i - 1
+    } else {
+      return general_number(s)
+    }
+  }
+  if digits > 9007199254740991L {
+    return general_number(s)
+  }
+  let value = digits.to_double() / decimal_scale[frac]
+  if neg {
+    -value
+  } else {
+    value
+  }
 }
 
 ///|
