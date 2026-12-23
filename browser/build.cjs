@@ -12,9 +12,11 @@ function fragment(name){
 const wasm=fs.readFileSync('_build/wasm-gc/release/build/browser/browser.wasm')
 const worker=read('browser/engine.js')+'\n'+read('browser/worker.js').replace('__WASM__',wasm.toString('base64'))
 const version=read('moon.mod').match(/^version = "([^"]+)"/m)[1]
+const inputs=process.argv[3]?JSON.parse(read(process.argv[3])):null
+const presets='const publicTracks='+JSON.stringify(inputs).replace(/</g,'\\u003c')+'\n'
 const html=read('browser/index.html').replace('__VERSION__',version)
   .replace('__THEME__',()=>fragment('theme')).replace('__BRAND__',()=>fragment('brand'))
-  .replace('__WORKER__',()=>worker).replace('__APP__',()=>read('browser/app.js')+'\n'+read('browser/formation.js')+'\n'+read('browser/matrix.js')+'\n'+read('browser/compare.js')+'\n'+read('browser/events.js')+'\n'+read('browser/slam.js')+'\n'+read('browser/guide.js')+'\nrun("corridor")')
+  .replace('__WORKER__',()=>worker).replace('__APP__',()=>presets+read('browser/app.js')+'\n'+read('browser/formation.js')+'\n'+read('browser/matrix.js')+'\n'+read('browser/compare.js')+'\n'+read('browser/events.js')+'\n'+read('browser/slam.js')+'\n'+read('browser/guide.js')+'\nrun("corridor")')
 const dest=process.argv[2]||'out/MoonEvo-Studio.html'
 fs.mkdirSync(path.dirname(dest),{recursive:true})
 fs.writeFileSync(dest,html)

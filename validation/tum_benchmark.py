@@ -13,7 +13,7 @@ from evo.core import metrics, sync
 from evo.tools.file_interface import read_tum_trajectory_file
 import numpy as np
 
-REV = "d50976ebc62cbcc8c962b1137ac02fb7e903b914"
+from public_data import REV
 HASHES = {'fr2_desk_groundtruth': '0d8e0119a4e9592b886c5ca954472c3270c01814dd2059fbe196d5c24c8f3d17',
           'fr2_desk_ORB': '9601009dd5124a841ce58f5d9681f28cdaadde651db02e2e9151e335f4aa5ef4',
           'freiburg1_xyz-groundtruth': 'aac0319a6ef4e1cdf61e779d2152b95aa7e9f7b1749d6d18717b43ddabffede2',

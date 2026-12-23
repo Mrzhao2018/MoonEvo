@@ -23,6 +23,10 @@ function setupSlam(){
   const id=data.ids[0],fits=data.summary.alignment.transforms
   slamView=null
   el('scene').classList.remove('split')
+  el('publicTools').hidden=!datasets[demoName]
+  if(datasets[demoName])set('publicInfo',demoName==='v102'
+    ?'10 ms 近邻 · 807 条估计去重后 803 条，匹配 '+data.time.length+' 帧 · 初始定位到配准后峰值'
+    :'按帧号配对 · 名义 10 Hz · 初始视角 XZ · 初始定位到配准后峰值')
   el('slamTools').hidden=true
   el('residualPanel').hidden=true
   el('driftPanel').hidden=true
@@ -35,7 +39,12 @@ function setupSlam(){
     (row.x*p[0]+row.y*p[1]+row.z*p[2])*(tf.scale??1)+tf.t[['x','y','z'][j]])):null
   const p95=data.summary.metrics[(mode||'raw')+':'+id].p95
   const limit=Math.max(.001,p95||0)
-  slamView={id,ref,raw,aligned,mode,limit,heat:demoName==='slam',split:demoName==='slam'}
+  const showFit=demoName==='slam'||!!datasets[demoName]
+  slamView={id,ref,raw,aligned,mode,limit,heat:showFit,split:showFit&&!!tf}
+  if(datasets[demoName]&&tf){
+    metric.value=mode+':'+id
+    for(let i=1;i<tracks.length;i++)if(sample(metric.value,i)>sample(metric.value,frame))frame=i
+  }
   el('residualPanel').hidden=false
   const windows=Object.keys(data.travel)
   el('driftPanel').hidden=!windows.length

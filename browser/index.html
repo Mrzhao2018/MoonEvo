@@ -166,7 +166,7 @@ dialog aside{padding:0}
 .guided #scores strong{font-size:18px}
 }
 @media(max-width:1180px){header .title,header .tag{display:none}}
-#slamTools{padding:0 16px 10px;gap:12px}
+#publicTools,#slamTools{padding:0 16px 10px;gap:12px}
 #slamTools button[aria-pressed=true]{background:#143e43;color:var(--teal);border-color:#297d78}
 #heatKey{color:#dceaf4;font:12px Consolas,monospace}
 #heatKey i{display:inline-block;width:90px;height:7px;border-radius:5px;vertical-align:middle;background:linear-gradient(90deg,#40e8db,#ffcf66,#ff587c)}
@@ -249,6 +249,9 @@ dialog aside{padding:0}
 <article class="card" id="scene">
 <div class="row between wrap pad"><div class="row"><h2 id="sceneName">空间轨迹</h2><select id="robot" aria-label="机器人" class="picker"></select></div>
 <div class="row"><select id="tags" aria-label="队形编号"><option value="focus">选中编号</option><option value="all">全部编号</option><option value="none">隐藏编号</option></select><button id="orbit">3D</button><button id="flat">俯视 XY</button><button id="reset">复位</button></div></div>
+<div class="row wrap" id="publicTools" hidden>
+<label>公开轨迹 <select id="publicFit"><option value="shared">SE(3) · 保留尺度</option><option value="sim3">Sim(3) · 校正尺度</option></select></label>
+<small id="publicInfo"></small></div>
 <div class="row wrap" id="slamTools" hidden>
 <button id="splitFit" aria-pressed="false">配准前后</button><button id="heatPath" aria-pressed="false">位置误差着色</button>
 <span id="heatKey" hidden>0 m <i></i> <span id="heatMax"></span></span><small id="fitNote"></small></div>

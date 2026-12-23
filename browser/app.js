@@ -3,6 +3,12 @@ const el=id=>document.getElementById(id),set=(id,v)=>el(id).textContent=v
 const mint='#48e5cb',gold='#ffbf70',dim='#9cb6d3',statusBar=el('status')
 const workerUrl=URL.createObjectURL(new Blob([el('worker').textContent],{type:'text/javascript'}))
 const files=new Map(),demos={slam:'回环漂移',timing:'异步变道',corridor:'十机穿越窄道',pair:'双机间距',direction:'等距转向',tetra:'十机编队'}
+const datasets={orb:'KITTI 00 · ORB',sptam:'KITTI 00 · S-PTAM',v102:'EuRoC · V1_02'}
+if(publicTracks){
+  Object.assign(demos,datasets)
+  for(const [key,title] of Object.entries(datasets))el('experiment').add(new Option(title,key))
+}
+el('publicFit').onchange=()=>run(demoName)
 let blend=0
 let worker,version=0,data,frame=0,seconds=[],playing=0,series=[],peak=-1,paths=[]
 const robot=el('robot'),metric=el('series'),slider=el('slider'),group=el('group')
@@ -64,7 +70,7 @@ el('clear').onclick=()=>{
 }
 async function run(demo=''){
   cancel()
-  const id=version,request={threshold_m:String(appliedThreshold),demo:demo==='tetra'?'flight':demo},name=demo?'合成示例 · '+demos[demo]:'本地文件'
+  const id=version,request={threshold_m:String(appliedThreshold),demo:demo==='tetra'?'flight':demo},name=datasets[demo]?datasets[demo]:demo?'合成示例 · '+demos[demo]:'本地文件'
   function fail(message){
     if(id!==version)return
     cancel();status('分析失败 · '+message,true)
@@ -74,6 +80,11 @@ async function run(demo=''){
     el('start').disabled=true
     status('正在计算 · '+name)
     if(demo==='slam')Object.assign(request,slamExample())
+    if(datasets[demo]){
+      Object.assign(request,{demo:'',alignment:el('publicFit').value,rotation:'yes',estimate:publicTracks[demo]},
+        demo==='v102'?{reference:publicTracks.euroc,format:'euroc',estimate_format:'tum',sync_mode:'evo',tolerance_ns:'10000000'}
+          :{reference:publicTracks.kitti,format:'kitti'})
+    }
     if(!demo){
       if(!files.has('reference')||!files.has('estimate'))throw Error('请选择参考和估计两份轨迹。')
       for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','sync_mode','interpolate_ns'])request[key]=el(key).value.trim()
@@ -228,6 +239,7 @@ function resetView(){
   if(slamView&&panel==='path')syncSlam()
   if(panel==='formation'&&demoName==='corridor'){yaw=.27;pitch=1.19;zoom=1;paths=[];return}
   yaw=panel==='formation'?-.85:-.53;pitch=panel==='formation' ? .56 : .78;zoom=1;paths=[]
+  if(['orb','sptam'].includes(demoName)){yaw=0;pitch=0}
   if(demoName==='timing'){yaw=.04;pitch=Math.PI/2;zoom=1.55}
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity)
   for(const id of robot.value?[robot.value]:data.ids){
@@ -298,7 +310,12 @@ map.onpointermove=e=>{
   scene()
 }
 map.onwheel=e=>{e.preventDefault();zoom=Math.max(.25,Math.min(6,zoom*Math.exp(-e.deltaY*.001)));scene()}
-el('reset').onclick=el('orbit').onclick=()=>{resetView();scene()}
+el('reset').onclick=()=>{resetView();scene()}
+el('orbit').onclick=()=>{
+  resetView()
+  if(['orb','sptam'].includes(demoName)){yaw=-.53;pitch=.78}
+  scene()
+}
 el('flat').onclick=()=>{yaw=0;pitch=Math.PI/2;scene()}
 function draw(){
   if(!data||panel==='compare')return
