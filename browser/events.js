@@ -4,6 +4,7 @@ const endNames={recovered:'回到阈值内',observed:'恢复观测',gap:'时间�
 function clearEvents(){
   incidents=[]
   scope.replaceChildren()
+  el('windowId').replaceChildren()
   el('motionData').replaceChildren()
   el('eventList').replaceChildren()
 }
@@ -14,6 +15,10 @@ el('recheck').onclick=()=>{
 }
 function setupEvents(){
   cutoff.value=appliedThreshold
+  for(const id of data.ids)el('windowId').add(new Option(id,id))
+  el('windowId').value=selected
+  el('motion').open=demoName==='timing'
+  samplingPanel()
   const body=el('motionData')
   for(const id of data.ids){
     const c=data.summary.control[id],row=body.insertRow()
@@ -26,6 +31,7 @@ function setupEvents(){
       if(l)part(lag,'button',axis.toUpperCase()+' '+fmt(l.seconds)+' ('+fmt(seconds[l.from],2)+'–'+fmt(seconds[l.to],2)+' s)').onclick=()=>jumpEvent({id},l.from)
       if(s)part(response,'button',axis.toUpperCase()+' '+fmt(s.overshoot_pct,1)+'% / '+(s.settling_s==null?'—':fmt(s.settling_s)+' s')).onclick=()=>jumpEvent({id},s.start)
     }
+    for(const [i,name] of ['成员','速度 RMSE · m/s','加速度 RMSE · m/s²','时移 · s（参考时段）','超调 / 稳定时间'].entries())row.cells[i].dataset.name=name
     for(const cell of [lag,response])if(!cell.childElementCount)cell.textContent='—'
   }
   scope.add(new Option('全部成员',''))
@@ -34,6 +40,7 @@ function setupEvents(){
 }
 function jumpEvent(e,i){
   stop();selected=e.id;frame=i
+  el('windowId').value=e.id;samplingPanel()
   if(panel==='matrix')changePanel(formationReady()?'formation':'path','raw:'+e.id)
   else{
     if(panel==='path'&&robot.value){robot.value=e.id;resetView()}
@@ -94,4 +101,29 @@ el('eventBand').onclick=e=>{
   const score=a=>Math.abs(seconds[a.peak]-t)
   const nearest=incidents.reduce((a,b)=>score(a)<=score(b)?a:b)
   jumpEvent(nearest,nearest.peak)
+}
+
+function samplingPanel(){
+  const id=el('windowId').value
+  if(!data||!id)return
+  const info=data.summary.control[id].sampling
+  const modes={uniform:'等间隔',resampled:'连续段重采样',insufficient:'共同观测不足',frame_mismatch:'坐标系不同'}
+  set('windowMode',modes[info.method])
+  set('windowInfo','有效 '+info.paired+'/'+info.frames+' 帧 · '+info.segments+' 段 · 最大配对时差 '+fmt(Number(info.max_skew_ns)/1e6)+' ms')
+  const used=info.grid_count>=2
+  set('windowRange',used?fmt(seconds[info.first])+' – '+fmt(seconds[info.last])+' s · '+info.grid_count+' 点 · 周期 '+fmt(Number(info.period_ns)/1e6)+' ms':'无可用时移窗口')
+  const plot=el('windowPlot')
+  if(!plot.clientWidth)return
+  const [g,w,h]=canvas('windowPlot'),rows=data.series.get('raw:'+id)
+  const width=w/rows.length
+  for(let i=0;i<rows.length;i++){
+    g.fillStyle=rows[i]?.value==null?lilac:used&&i>=info.first&&i<=info.last?mint:sky
+    g.fillRect(Math.floor(i*width),6,Math.max(1,Math.floor((i+1)*width)-Math.floor(i*width)),h-12)
+  }
+}
+el('windowId').onchange=samplingPanel
+new ResizeObserver(samplingPanel).observe(el('windowPlot'))
+el('windowPlot').onclick=e=>{
+  const i=Math.floor(e.offsetX/e.target.clientWidth*seconds.length)
+  jumpEvent({id:el('windowId').value},Math.min(seconds.length-1,i))
 }

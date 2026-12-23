@@ -52,7 +52,9 @@ fn demo(name : String, out : String) -> @e.Config raise {
   for est in [false, true] {
     save(
       out + (if est { "estimate.csv" } else { "reference.csv" }),
-      if name == "pair" {
+      if name == "timing" {
+        @e.timing(est)
+      } else if name == "pair" {
         @e.pair(est)
       } else if name == "direction" {
         @e.direction(est)
@@ -111,12 +113,13 @@ fn execute(args : Array[String]) -> Unit raise {
   let (op, name, folder) = match args {
     [_, "demo", n, "--out", path] if n == "pair" ||
       n == "tetra" ||
+      n == "timing" ||
       n == "direction" => ("demo", n, path)
     [_, "flight", "--data", path, "--out", dest] => ("flight", path, dest)
     [_, "eval", "--config", path, "--out", dest] => ("eval", path, dest)
     _ => {
       println(
-        "optional final --threshold-m METRES for demo/eval/flight. moonevo demo pair|direction|tetra --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] | scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
+        "optional final --threshold-m METRES for demo/eval/flight. moonevo demo pair|direction|tetra|timing --out DIR | eval --config FILE --out DIR [--interpolate-ns MAX] | scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX] | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
       )
       @env.exit(2)
     }
@@ -219,14 +222,14 @@ fn execute(args : Array[String]) -> Unit raise {
     threshold_m=threshold,
     interpolate_ns?=bound,
   )
-  if op == "demo" && name != "direction" {
+  if op == "demo" && (name == "pair" || name == "tetra") {
     @e.assert_demo(name, result)
   }
   create(root)
   save(out + "summary.json", result.summary.stringify())
   save(out + "alignment.json", result.alignment.stringify(indent=2))
   save(out + "samples.csv", csv.to_string())
-  if op == "demo" && name != "tetra" {
+  if op == "demo" && (name == "pair" || name == "direction") {
     save(out + "studio.html", studio(result, a, b, name == "direction"))
   }
   if (op == "demo" && name == "tetra") || op == "flight" {

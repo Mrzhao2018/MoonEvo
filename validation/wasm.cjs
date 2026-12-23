@@ -75,13 +75,22 @@ async function main(){
       if(a!=null&&b!=null)assert.ok(Math.abs(a-b)<.105,'unexpected jump at '+id+' '+i)
     }
   }
-  for (const demo of ['pair','direction','tetra','custom']) {
+  for (const demo of ['pair','direction','tetra','timing','custom']) {
     const request = demo === 'custom' ? {
       config:read('examples/pair.json'),reference:read('examples/reference.csv'),
       estimate:read('examples/estimate.csv')
     } : {demo}
     const result = await evaluate(wasm,request)
     assert.equal(result.error,undefined)
+    if(demo==='timing'){
+      const {sampling,axes}=result.summary.control.A
+      assert.match(result.documents['report.md'],/resampled\|230\/240\|2\|0–179/)
+      assert.equal(sampling.paired,230)
+      assert.equal(sampling.last,179)
+      assert.equal(sampling.grid_count,179)
+      assert.equal(axes.x.lag,null)
+      compare(axes.y.lag.seconds,.4,'lane change')
+    }
     if(demo==='direction'){
       const gap=key=>{const [p,q]=result.vectors[key][120];return Math.hypot(...p.map((v,j)=>v-q[j]))}
       assert.ok(Math.abs(gap('A|B')-Math.SQRT2)<1e-9 && gap('B|A')<1e-9)

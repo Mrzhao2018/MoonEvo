@@ -15,6 +15,7 @@ try {
   $exe = '_build/native/release/build/cmd/moonevo.exe'
   Copy-Item '_build/native/release/build/cmd/cmd.exe' $exe -Force
   Invoke-MoonEvoStep $exe @('demo','pair','--out',"$Out/pair")
+  Invoke-MoonEvoStep $exe @('demo','timing','--out',"$Out/timing")
   Invoke-MoonEvoStep $exe @('demo','direction','--out',"$Out/direction")
   Invoke-MoonEvoStep $exe @('demo','tetra','--out',"$Out/tetra")
   Invoke-MoonEvoStep $exe @('eval','--config','examples/pair.json','--out',"$Out/custom")

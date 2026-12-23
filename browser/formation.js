@@ -60,6 +60,8 @@ function setupPanel(){
       el('chapters').append(btn)
     }
     frame=pass?92:240;metric.value=pass?'holdout:9':'actual_volume:team'
+  }else if(demoName==='timing'){
+    frame=95;metric.value='raw:A'
   }else if(demoName==='direction'){
     frame=120;metric.value='relative_position_m:A|B'
   }
@@ -110,7 +112,11 @@ function insight(){
   const points=pass?data.ids.map(id=>data.tracks[id][frame][1]):[]
   const lateral=points.map(p=>p[1])
   const walls=points.map(([x,y])=>Math.hypot(Math.max(0,Math.abs(x)-1.5),Math.max(0,1.2-Math.abs(y))))
-  const stats=pass?[
+  const timing=demoName==='timing'?data.summary.control.A:null
+  const stats=timing?[
+    ['Y 轴估计时移',fmt(timing.axes.y.lag?.seconds)+' s'],['有效配对',timing.sampling.paired+' / '+frames],
+    ['最大配对时差',fmt(Number(timing.sampling.max_skew_ns)/1e6,1)+' ms'],['分析网格周期',fmt(Number(timing.sampling.period_ns)/1e6,1)+' ms']
+  ]:pass?[
     ['9 号留出残差',fmt(sample('holdout:9')*100,1)+' cm'],['实测队宽',fmt(Math.max(...lateral)-Math.min(...lateral),2)+' m'],
     ['最近机间距',fmt(nearest[frame].d,2)+' m'],['中心至侧墙',fmt(Math.min(...walls),2)+' m']
   ]:forming?[
@@ -160,6 +166,13 @@ function insight(){
     set('proximity',(valid?'最近 '+pair+' · '+fmt(d)+' m':'无可用机对')+'　有效 '+valid+' / '+data.ids.length*(data.ids.length-1)/2+(d<limit?'　低于间距阈值':''))
     el('proximity').style.color=d<limit?coral:dim
     el('breach').disabled=!nearest.some(p=>p.d<limit)
+  }else if(timing){
+    caption='异步采样 · 变道'
+    if(frame<60){title='向前匀速，准备变道';desc='参考与估计采样相差 6–9 ms。打开下方采样质量面板，查看时移分析使用的连续段。'}
+    else if(frame<128){title='横向动作慢了 400 ms';desc='变道时，估计轨迹落在参考轨迹下方。粉色误差带标出超过阈值的时段，Y 轴时移由轨迹估计。';ink=coral}
+    else if(frame<180){title='变道完成，横向偏差消失';desc='两条轨迹在新车道重合。下一段有 10 帧缺测，可点击下方紫色色带定位。'}
+    else if(frame<190){title='连续 10 帧没有观测';desc='缺测期间只显示参考位置。时移分析在缺口前停止，速度和加速度差分也不会跨过缺口。';ink=lilac}
+    else{title='观测恢复，继续前进';desc='恢复后的 50 帧参与跟踪评估。时移估计只采用缺口前更长的连续段。'}
   }else if(demoName==='direction'){
     title='间距没变，方位却变了';desc='B 绕 A 转过 90°。在第 6 秒，间距误差为零，但从 A 看 B 的位置误差达到 1.414 m。'
   }else if(demoName==='pair'){

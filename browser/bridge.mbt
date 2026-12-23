@@ -61,6 +61,7 @@ fn run(text : String) -> Json raise {
   let demo = get("demo")
   let input = fn(key : String, estimated : Bool) {
     match demo {
+      "timing" => @e.timing(estimated)
       "corridor" => @e.corridor(estimated)
       "nominal" => @e.corridor(false)
       "ideal" => @e.tetra(false)
@@ -77,7 +78,9 @@ fn run(text : String) -> Json raise {
   let custom = get("config")
   let mut cfg = if custom == "" {
     @e.example(
-      if demo == "corridor" ||
+      if demo == "timing" {
+        "timing"
+      } else if demo == "corridor" ||
         demo == "nominal" ||
         demo == "flight" ||
         demo == "tetra" ||

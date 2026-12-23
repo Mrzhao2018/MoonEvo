@@ -2,7 +2,7 @@
 const el=id=>document.getElementById(id),set=(id,v)=>el(id).textContent=v
 const mint='#48e5cb',gold='#ffbf70',dim='#9cb6d3',statusBar=el('status')
 const workerUrl=URL.createObjectURL(new Blob([el('worker').textContent],{type:'text/javascript'}))
-const files=new Map(),demos={corridor:'十机穿越窄道',pair:'双机间距',direction:'等距转向',tetra:'十机编队'}
+const files=new Map(),demos={timing:'异步变道',corridor:'十机穿越窄道',pair:'双机间距',direction:'等距转向',tetra:'十机编队'}
 let blend=0
 let worker,version=0,data,frame=0,seconds=[],playing=0,series=[],peak=-1,paths=[]
 const robot=el('robot'),metric=el('series'),slider=el('slider'),group=el('group')
@@ -203,6 +203,7 @@ const map=el('map')
 function resetView(){
   if(panel==='formation'&&demoName==='corridor'){yaw=.27;pitch=1.19;zoom=1;paths=[];return}
   yaw=panel==='formation'?-.85:-.53;pitch=panel==='formation' ? .56 : .78;zoom=1;paths=[]
+  if(demoName==='timing'){yaw=.04;pitch=Math.PI/2;zoom=1.55}
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity)
   for(const id of robot.value?[robot.value]:data.ids){
     for(const side of [0,1]){
@@ -220,7 +221,7 @@ function resetView(){
 function scene(){
   if(!data)return
   if(panel==='formation')return formationScene()
-  const [g,w,h]=canvas('map'),s=.42*Math.min(w,h)*zoom/radius
+  const [g,w,h]=canvas('map'),s=.42*(demoName==='timing'?Math.min(w/1.55,h*1.22):Math.min(w,h))*zoom/radius
   const project=([a,b,c])=>{
     const x=a-center[0],y=b-center[1],z=c-center[2]
     const u=x*Math.cos(yaw)-y*Math.sin(yaw),v=x*Math.sin(yaw)+y*Math.cos(yaw)
@@ -238,6 +239,13 @@ function scene(){
     if(side)line(g,xy.slice(Math.max(0,frame-25),frame+1),mint,3)
     if(!p)continue
     dot(g,...p,side?5:7,side?mint:gold)
+    if(side&&demoName==='timing'&&sample('raw:A')!=null){
+      const target=project(data.tracks[id][frame][0])
+      if(Math.hypot(target[0]-p[0],target[1]-p[1])>14){
+        line(g,[target,p],coral,2,[4,4])
+        g.fillStyle=coral;g.fillText(fmt(sample('raw:A')*100,1)+' cm',p[0]+14,(p[1]+target[1])/2)
+      }
+    }
     if(side)labels.push([id,p])
   }
   g.fillStyle='#effbff'
@@ -271,6 +279,15 @@ function draw(){
   for(const f of [0,.5,1]){
     line(g,[[65,y(max*f)],[w-20,y(max*f)]],'#395475',1,[3,5])
     g.fillText((max*f).toPrecision(3),6,y(max*f)+3)
+  }
+  // Shade unavailable intervals, preserving the break in the measured curve.
+  for(let i=0;i<series.length;){
+    if(series[i]?.value!=null){i++;continue}
+    const first=i
+    while(i<series.length&&series[i]?.value==null)i++
+    const left=x(first),right=x(Math.min(i,series.length-1))
+    g.fillStyle='#bd9aff2b';g.fillRect(left,6,Math.max(2,right-left),h-24)
+    if(right-left>30){g.fillStyle=lilac;g.fillText('无值',left+2,20)}
   }
   const points=series.map((row,i)=>row?.value==null?null:[x(i),y(row.value)])
   for(let i=0;i<points.length;i++)if(points[i]&&!points[i-1]&&!points[i+1])dot(g,...points[i],2,mint)

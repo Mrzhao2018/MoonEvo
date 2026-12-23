@@ -714,7 +714,7 @@ pub fn evaluate(
     "events": @json.to_json(events),
     "control": @json.to_json(control),
     "schema_version": 1,
-    "version": "0.7.0",
+    "version": "0.8.0",
     "config": @json.to_json(cfg),
     "units": "m, ns, deg; shape diagnostics dimensionless",
     "frames": evals.length(),

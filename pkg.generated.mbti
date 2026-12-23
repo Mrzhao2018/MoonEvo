@@ -72,6 +72,8 @@ pub fn stats(Array[Double], Int32, reason? : String) -> Stats
 
 pub fn tetra(Bool, count? : Int32, smooth? : Bool) -> String
 
+pub fn timing(Bool) -> String
+
 pub fn trace(String, String) -> Trace raise
 
 pub fn v(Double, Double, Double) -> V

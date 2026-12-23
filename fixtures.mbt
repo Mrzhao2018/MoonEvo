@@ -13,6 +13,16 @@ pub fn input(path : String, source : String) -> Input {
 
 ///|
 pub fn example(name : String) -> Config {
+  if name == "timing" {
+    return {
+      ..example("pair"),
+      alignment: "none",
+      tolerance_ns: "12000000",
+      max_span_ns: "12000000",
+      reference: [input("reference.csv", "synthetic_timing")],
+      estimate: [input("estimate.csv", "synthetic_timing")],
+    }
+  }
   let pair = name == "pair" || name == "direction"
   let template : Map[String, V] = if pair {
     Map([])
@@ -59,6 +69,26 @@ pub fn example(name : String) -> Config {
     trace: "",
     checks: "",
   }
+}
+
+///|
+/// Lane change with asynchronous observation timestamps and a missing block.
+/// Only the lateral motion is delayed. The clocks use the same time origin.
+pub fn timing(estimated : Bool) -> String {
+  let out = StringBuilder()
+  out.write_string("t_ns,robot_id,x,y,z\n")
+  let jitter = [0, 2, 2, 0, 0]
+  let skew = [6, 7, 8, 9, 8]
+  for i in 0..<240 {
+    if estimated && i >= 180 && i < 190 {
+      continue
+    }
+    let ms = i * 50 + jitter[i % 5] + (if estimated { skew[i % 5] } else { 0 })
+    let x = ms.to_double() * 0.0006
+    let y = 3.0 * ease(if estimated { ms - 400 } else { ms }, 3000, 6000)
+    out.write_string("\{ms.to_int64()*1000000L},A,\{x},\{y},0\n")
+  }
+  out.to_string()
 }
 
 ///|

@@ -105,10 +105,33 @@ pub fn publications(r : Report) -> Map[String, String] raise {
   let ids = motion.keys().to_array()
   ids.sort()
   let response = StringBuilder()
+  let sampling = StringBuilder()
+  sampling.write_string(
+    "\n## 采样与时移窗口\n\n|成员|方式|有效配对|连续段|选用帧索引|网格点|周期 (ns)|最大配对时差 (ns)|\n|---|---|---:|---:|---|---:|---:|---:|\n",
+  )
   for id in ids {
     guard motion[id] is Object(m) && m["axes"] is Object(axes) else {
       fail("invalid motion")
     }
+    guard m["sampling"] is Object(w) else { fail("invalid sampling window") }
+    sampling.write_string(
+      "|" +
+      [
+        table_label(id),
+        field(w["method"]),
+        field(w["paired"]) + "/" + field(w["frames"]),
+        field(w["segments"]),
+        if w["grid_count"] == @json.to_json(0) {
+          "—"
+        } else {
+          field(w["first"]) + "–" + field(w["last"])
+        },
+        field(w["grid_count"]),
+        field(w["period_ns"]),
+        field(w["max_skew_ns"]),
+      ].join("|") +
+      "|\n",
+    )
     let raw = r.metrics["raw:" + id]
     let numbers = [
       "\{raw.valid}/\{raw.total}",
@@ -152,6 +175,7 @@ pub fn publications(r : Report) -> Map[String, String] raise {
     }
   }
   tex.write_string("\\hline\n\\end{tabular}\n")
+  md.write_string(sampling.to_string())
   md.write_string(
     "\n## 控制响应\n\n只列出可估计的运动段或阶跃。正时移表示滞后，无法单凭时移区分时钟误差和系统响应。\n\n" +
     response.to_string(),
