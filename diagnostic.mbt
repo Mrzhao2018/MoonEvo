@@ -66,10 +66,6 @@ fn team_review(
   c : Collector,
   control : Map[String, Json],
 ) -> Json raise {
-  let indices = Map([])
-  for i, f in evals {
-    indices[f.t.to_string()] = i
-  }
   let cache : Map[Int32, Json] = Map([])
   for event in events {
     guard event is Object(m) &&
@@ -77,7 +73,21 @@ fn team_review(
       m["id"] is String(id) else {
       fail("bad event")
     }
-    let i = indices[t]
+    // Peaks use exact axis ticks. Search the sorted axis only for events.
+    let tick = ns(t)
+    let mut i = 0
+    let mut end = evals.length()
+    while i < end {
+      let mid = i + (end - i) / 2
+      if evals[mid].t < tick {
+        i = mid + 1
+      } else {
+        end = mid
+      }
+    }
+    guard i < evals.length() && evals[i].t == tick else {
+      fail("unknown peak time")
+    }
     if m["kind"] == Json::string("missing") {
       m["evidence"] = {
         "pattern": if cfg.leaders.contains(id) {

@@ -115,10 +115,29 @@ fn Collector::record(
 }
 
 ///|
+// Keep association results in columns. Each frame indexes the same streams,
+// including None slots, so a gap never shifts the following samples.
+priv struct PoseRow {
+  columns : Map[String, Array[Pose?]]
+  index : Int32
+}
+
+///|
+fn PoseRow::get(row : PoseRow, id : String) -> Pose? {
+  row.columns[id][row.index]
+}
+
+///|
+#alias("_[_]")
+fn PoseRow::require(row : PoseRow, id : String) -> Pose {
+  row.get(id).unwrap()
+}
+
+///|
 priv struct Frame {
   t : Int64
-  x : Map[String, Pose]
-  y : Map[String, Pose]
+  x : PoseRow
+  y : PoseRow
 }
 
 ///|
@@ -127,14 +146,8 @@ fn complete(f : Frame, ids : Array[String], span : Int64) -> Bool {
   let mut hi = @int64.MIN_VALUE
   for id in ids {
     guard f.x.get(id) is Some(p) && f.y.get(id) is Some(q) else { return false }
-    for t in [p.t, q.t] {
-      if t < lo {
-        lo = t
-      }
-      if t > hi {
-        hi = t
-      }
-    }
+    lo = lo.min(p.t).min(q.t)
+    hi = hi.max(p.t).max(q.t)
   }
   within(lo, hi, span)
 }
@@ -161,7 +174,7 @@ fn shape_json(s : Shape?) -> Json {
 }
 
 ///|
-fn shape_for(poses : Map[String, Pose], cfg : Config) -> Shape raise {
+fn shape_for(poses : PoseRow, cfg : Config) -> Shape raise {
   formation(
     cfg.leaders.map(id => cfg.template[id]),
     cfg.leaders.map(id => poses[id].p),
@@ -305,7 +318,8 @@ pub fn evaluate_stream(
   let span = ns(cfg.max_span_ns)
   let fw = interval(cfg.fit_ns)
   let ew = interval(cfg.eval_ns)
-  let frames = axis.map(t => Frame::{ t, x: Map([]), y: Map([]), })
+  let measured : Map[String, Array[Pose?]] = Map([])
+  let planned : Map[String, Array[Pose?]] = Map([])
   let sync : Map[String, Json] = Map([])
   for (side, streams) in [("reference", reference), ("est", estimate)] {
     if streams.length() != ids.length() {
@@ -323,12 +337,8 @@ pub fn evaluate_stream(
         None => associate(axis, stream, tol)
       }
       sync[side + ":" + id] = s.diagnostics
-      for i, p in s.poses {
-        if p is Some(m) {
-          let dest = if side == "reference" { frames[i].y } else { frames[i].x }
-          dest[id] = m
-        }
-      }
+      let dest = if side == "reference" { planned } else { measured }
+      dest[id] = s.poses
     }
   }
   let tetra = !cfg.leaders.is_empty()
@@ -369,7 +379,16 @@ pub fn evaluate_stream(
     }
     seen[key] = true
   }
-  let evals = frames.filter(f => inside(f.t, ew))
+  let frames = Array::makei(axis.length(), index => Frame::{
+    t: axis[index],
+    x: { columns: measured, index, },
+    y: { columns: planned, index, },
+  })
+  let evals = if ew is None {
+    frames
+  } else {
+    frames.filter(f => inside(f.t, ew))
+  }
   if evals.is_empty() {
     fail("empty evaluation")
   }

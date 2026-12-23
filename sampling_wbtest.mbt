@@ -1,4 +1,9 @@
 ///|
+fn sample_row(p : Pose?) -> PoseRow {
+  { columns: { "A": [p] }, index: 0, }
+}
+
+///|
 test "different clocks are sampled only inside their overlapping timestamps" {
   let frames : Array[Frame] = []
   for i in 0..<18 {
@@ -14,12 +19,8 @@ test "different clocks are sampled only inside their overlapping timestamps" {
     let x = { ..p, t: t + 2000000L, p: p.p.add(v(0.2, 0, 0)), }
     frames.push({
       t,
-      y: { "A": p },
-      x: if i == 5 {
-        Map([])
-      } else {
-        { "A": x }
-      },
+      y: sample_row(Some(p)),
+      x: sample_row(if i == 5 { None } else { Some(x) }),
     })
   }
   let w = motion_window(frames, "A", 3000000L, 10000000L, true)
@@ -56,7 +57,7 @@ test "do not bridge missing time or extrapolate near the end of Int64" {
       source: "s",
       normalized: false,
     }
-    frames.push({ t, y: { "A": p }, x: { "A": p }, })
+    frames.push({ t, y: sample_row(Some(p)), x: sample_row(Some(p)), })
   }
   let w = motion_window(frames, "A", 0L, 1L, true)
   assert_true(

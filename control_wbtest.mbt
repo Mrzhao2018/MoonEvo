@@ -72,7 +72,7 @@ test "a gap of exactly three periods keeps derivatives, one ns more splits them"
         },
         p: v(t.to_double() / 1.0e9, 0, 0),
       }
-      frames.push({ t, y: { "A": p }, x: { "A": x }, })
+      frames.push({ t, y: sample_row(Some(p)), x: sample_row(Some(x)), })
     }
     let d = dynamics(frames, "A", 1L, ticks, true)
     if extra == 0L {
