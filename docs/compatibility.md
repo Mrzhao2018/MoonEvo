@@ -29,7 +29,7 @@ moon update
 moon fmt --check
 ./scripts/check.ps1 -Out out/accept
 moon info --target native
-git diff --exit-code -- pkg.generated.mbti
+git diff --exit-code -I '^// Generated .*EDIT IT$' -- pkg.generated.mbti
 moon test . --target wasm-gc
 moon build browser --target wasm-gc --release
 node validation/contract.cjs out/accept

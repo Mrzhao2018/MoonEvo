@@ -12,7 +12,7 @@ jobs:
       - run: moon fmt --check
       - run: ./scripts/check.ps1 -Out out/ci
       - run: moon info --target native
-      - run: git diff --exit-code -- pkg.generated.mbti
+      - run: git diff --exit-code -I '^// Generated .*EDIT IT$' -- pkg.generated.mbti
       - run: node validation/contract.cjs out/ci
       - run: node validation/labels.cjs out/ci/tetra/studio.html
       - run: moon test . --target wasm-gc
