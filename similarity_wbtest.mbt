@@ -27,3 +27,26 @@ test "positive Sim3 handles planar tracks and scales only positions" {
     },
   )
 }
+
+///|
+test "evaluation uses one shared scale, reports rotation and preserves raw RPE" {
+  let r = parse(
+    "0 0 0 0 0 0 0 1\n1 2 0 0 0 0 0 1\n2 0 2 0 0 0 0 1",
+    "r",
+    tum_id="A",
+  )
+  let x = parse(
+    "0 0 0 0 0 0 0 1\n1 1 0 0 0 0 0 1\n2 0 1 0 0 0 1 0",
+    "x",
+    tum_id="A",
+  )
+  let cfg = { ..example("pair"), alignment: "sim3", }
+  let report = evaluate_stream(cfg, r, x, trace("", ""), rotation=true)
+  assert_true(report.metrics["sim3:team"].rmse.unwrap() < 1.0e-12)
+  assert_true(report.metrics["raw:team"].rmse.unwrap() > 0.8)
+  assert_true(report.metrics["rpe:A"].rmse.unwrap() > 1.0)
+  assert_eq(report.metrics["rpe_rotation_deg:A"].valid, 2)
+  assert_eq(report.metrics["rotation_deg:A"].maximum.unwrap(), 180.0)
+  assert_true(report.metrics["sim3_rotation_deg:A"].maximum.unwrap() > 179.99)
+  assert_true(publications(report)["report.md"].contains("Sim(3)"))
+}

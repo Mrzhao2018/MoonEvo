@@ -183,6 +183,28 @@ pub fn publications(r : Report) -> Map[String, String] raise {
   }
   tex.write_string("\\hline\n\\end{tabular}\n")
   md.write_string(sampling.to_string())
+  if r.alignment is Object(info) &&
+    info["transforms"] is Object(transforms) &&
+    transforms.get("sim3") is Some(Object(tf)) {
+    md.write_string(
+      "\nSim(3) 估计位置尺度 " +
+      field(tf["scale"]) +
+      "，全队位置 RMSE " +
+      decimal(nullable(r.metrics["sim3:team"].rmse)) +
+      " m\n",
+    )
+  }
+  for k, m in r.metrics {
+    if k.contains("rotation_deg:") && !k.has_prefix("relative_") {
+      md.write_string(
+        "\n" +
+        table_label(k) +
+        " · RMSE " +
+        decimal(nullable(m.rmse)) +
+        " °\n",
+      )
+    }
+  }
   md.write_string(
     "\n## 控制响应\n\n只列出可估计的运动段或阶跃。正时移表示滞后，无法单凭时移区分时钟误差和系统响应。\n\n" +
     response.to_string(),

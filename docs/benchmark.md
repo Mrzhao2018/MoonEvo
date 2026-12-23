@@ -22,7 +22,7 @@ fr2 desk 单目关键帧允许估计尺度后，位置 RMSE 从 939 mm 降至 7.
 
 **输入处理**　从 [evo 固定提交的测试数据](https://github.com/MichaelGrupp/evo/tree/d50976ebc62cbcc8c962b1137ac02fb7e903b914/test/data) 取样并检查 SHA-256。使用 evo 读取源格式，KITTI 按行配对，其余由 evo 在 10 ms 内关联。SciPy 统一转换旋转矩阵为单位四元数，再将配对序号和位姿写成双方共用的 TUM 文本。因此没有测试 MoonEvo 原生读取 KITTI 或 EuRoC 源格式。参见 [evo 格式说明](https://github.com/MichaelGrupp/evo/wiki/Formats)。
 
-**指标**　对原始、SE(3)、Sim(3) 三种情况分别比较平移 APE 和旋转角 APE。用未经配准的位姿计算间隔 1、10、50 个配对帧的平移和旋转角 RPE，取所有重叠窗口，逐一核对窗口终点、误差和 RMSE。32 帧的序列缺少两项 50 帧结果。Sim(3) 尺度另用 1e-10 绝对与相对容差核对。新增 API 为 fit_similarity、rotation_error_deg 和 rotation_rpe_deg，基准通过 bench --accuracy 调用。常规 eval 和 Studio 本轮未增加 Sim(3) 选项。
+**指标**　对原始、SE(3)、Sim(3) 三种情况分别比较平移 APE 和旋转角 APE。用未经配准的位姿计算间隔 1、10、50 个配对帧的平移和旋转角 RPE，取所有重叠窗口，逐一核对窗口终点、误差和 RMSE。32 帧的序列缺少两项 50 帧结果。Sim(3) 尺度另用 1e-10 绝对与相对容差核对。新增 API 为 fit_similarity、rotation_error_deg 和 rotation_rpe_deg，基准通过 bench --accuracy 调用。此后常规 eval 和 Studio 也已接入 [Sim(3) 与旋转指标](../README.md#尺度和旋转误差)。
 
 ## 单独验证时间关联
 

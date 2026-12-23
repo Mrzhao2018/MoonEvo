@@ -127,6 +127,11 @@ fn run(text : String) -> Json raise {
     let tol = if get("tolerance_ns") == "" { "0" } else { get("tolerance_ns") }
     cfg = {
       ..cfg,
+      alignment: if get("alignment") == "" {
+        cfg.alignment
+      } else {
+        get("alignment")
+      },
       reference: [source(cfg.reference[0], format)],
       estimate: [{ ..source(cfg.estimate[0], other), offset_ns: offset, }],
       tolerance_ns: tol,
@@ -171,6 +176,7 @@ fn run(text : String) -> Json raise {
     est,
     @e.trace("", ""),
     fn(row) { csv.write_string(row) },
+    rotation=get("rotation") == "yes",
     threshold_m=@e.event_threshold(get("threshold_m")),
     interpolate_ns?=bound,
     on_pair=fn(a, b, r, s, x, y) {

@@ -265,7 +265,7 @@ fn validate_config(c : Config) -> Unit raise {
   if c.step < 1 ||
     c.max_condition < 1.0 ||
     !c.max_condition.is_finite() ||
-    !["all", "shared", "individual", "none"].contains(c.alignment) {
+    !["all", "shared", "individual", "none", "sim3"].contains(c.alignment) {
     fail("bad step/condition/alignment")
   }
   for group in [c.reference, c.estimate] {

@@ -151,6 +151,9 @@ function insight(){
   ]:forming?[
     ['最大留出残差',err],['实测 / 目标秩',fmt(rank,0)+' / '+fmt(sample('target_rank:team'),0)],
     ['体积比 · 实测 / 目标',fmt(vol,2)+' / '+fmt(goal,2)],['最小奇异值 σ₃',fmt(sample('actual_sigma3:team'))]
+  ]:metrics['sim3:team']?[
+    ['完整帧',complete+' / '+frames],['Sim(3) 尺度',fmt(data.summary.alignment.transforms.sim3.scale,5)],
+    ['原始 RMSE',fmt(metrics['raw:team'].rmse)+' m'],['Sim(3) RMSE',fmt(metrics['sim3:team'].rmse)+' m']
   ]:[['完整帧',complete+' / '+frames],['评估时长',fmt(seconds.at(-1),2)+' s'],['原始 RMSE',fmt(metrics['raw:team']?.rmse)+' m'],['共享 RMSE',metrics['shared:team']?.rmse==null?'—':fmt(metrics['shared:team'].rmse)+' m']]
   for(const [i,[label,value]] of stats.entries()){
     const box=el('stats').children[i]

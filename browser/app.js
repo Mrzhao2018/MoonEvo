@@ -6,9 +6,9 @@ const files=new Map(),demos={timing:'异步变道',corridor:'十机穿越窄道'
 let blend=0
 let worker,version=0,data,frame=0,seconds=[],playing=0,series=[],peak=-1,paths=[]
 const robot=el('robot'),metric=el('series'),slider=el('slider'),group=el('group')
-const labels={raw:'原始位置',individual:'逐机配准',shared:'共享配准',rpe:'相对位移',distance_abs:'间距绝对误差',relative_position_m:'机间位置',relative_rotation_deg:'机间旋转',holdout:'仿射留出'}
+const labels={raw:'原始位置',individual:'逐机配准',shared:'共享配准',sim3:'Sim(3) 位置',rotation_deg:'原始旋转',rpe_rotation_deg:'相对旋转 RPE',individual_rotation_deg:'逐机旋转',shared_rotation_deg:'共享旋转',sim3_rotation_deg:'Sim(3) 旋转',rpe:'相对位移',distance_abs:'间距绝对误差',relative_position_m:'机间位置',relative_rotation_deg:'机间旋转',holdout:'仿射留出'}
 Object.assign(labels,{actual_volume:'实测体积比',target_volume:'目标体积比',actual_rank:'实测秩',target_rank:'目标秩'})
-const unit=key=>/^(actual|target)_/.test(key)?'':key.startsWith('relative_rotation_deg:')?'°':'m'
+const unit=key=>/^(actual|target)_/.test(key)?'':key.split(':')[0].endsWith('_deg')?'°':'m'
 const fmt=(v,d=3)=>v==null?'—':v.toFixed(d)
 function status(text,error=false){statusBar.textContent=text;statusBar.classList.toggle('error',error)}
 function stop(){
@@ -32,9 +32,9 @@ function cancel(){
 }
 function changed(){
   const configured=files.has('config')
-  for(const key of ['format','estimate_format','offset_ns','tolerance_ns'])el(key).disabled=configured
+  for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns'])el(key).disabled=configured
   cancel();status('输入已变更，请点击「开始分析」重新计算。')}
-for(const id of ['format','estimate_format','offset_ns','tolerance_ns','interpolate_ns'])el(id).oninput=changed
+for(const id of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','interpolate_ns'])el(id).oninput=changed
 for(const input of document.querySelectorAll('input[type=file]')){
   const zone=input.parentElement,caption=zone.querySelector('small'),defaultText=caption.textContent
   function choose(file){
@@ -56,7 +56,7 @@ el('clear').onclick=()=>{
   clearComparison()
   for(const input of document.querySelectorAll('input[type=file]')){input.value='';input.onchange()}
   el('offset_ns').value=el('tolerance_ns').value='0'
-  el('interpolate_ns').value='';el('format').value='csv';el('estimate_format').value=''
+  el('interpolate_ns').value='';el('format').value='csv';el('estimate_format').value='';el('alignment').value='all';el('rotation').value=''
   status('已清空。请选择文件或内置实验。')
 }
 async function run(demo=''){
@@ -72,7 +72,7 @@ async function run(demo=''){
     status('正在计算 · '+name)
     if(!demo){
       if(!files.has('reference')||!files.has('estimate'))throw Error('请选择参考和估计两份轨迹。')
-      for(const key of ['format','estimate_format','offset_ns','tolerance_ns','interpolate_ns'])request[key]=el(key).value.trim()
+      for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','interpolate_ns'])request[key]=el(key).value.trim()
       for(const [key,file] of files){
         if(file.size>16*1024*1024)throw Error('文件超过 16 MiB，请截取片段或使用 CLI。')
         request[key]=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
@@ -88,7 +88,7 @@ async function run(demo=''){
       if(report.error)return fail(report.error)
       try{
         demoName=demo;data=report;render()
-        const messages={actual_dimension_loss:'实测队形降维',raw_components_in_different_frames:'世界坐标系不同，请核对原始误差',reconstructed_plan_vs_onboard_estimate:'重建目标与机载估计'}
+        const messages={kitti_nominal_10hz_frame_index:'KITTI 按帧号使用名义 10 Hz',actual_dimension_loss:'实测队形降维',raw_components_in_different_frames:'世界坐标系不同，请核对原始误差',reconstructed_plan_vs_onboard_estimate:'重建目标与机载估计'}
         const warnings=report.summary.warnings.map(w=>messages[w]||(w.startsWith('degenerate:')?'配准退化 '+w.slice(11):w))
         status(name+' · '+report.ids.length+' 台 · '+report.time.length+' 帧 · 计算完成'+
           (warnings.length?' · 提示 '+warnings.slice(0,4).join(' / '):''))
@@ -138,7 +138,7 @@ function render(){
     group.add(new Option(name,type))
     for(const k of keys)metric.add(new Option(name+' · '+(k.endsWith(':team')?'全队':k.slice(type.length+1).replace('|',' → ')),k))
   }
-  metric.value='raw:'+data.ids[0]
+  metric.value=(metrics['sim3:team']?'sim3:':'raw:')+data.ids[0]
   el('results').hidden=false
   setupPanel();resetView();table();selectSeries();setupEvents()
   el('tour').hidden=demoName!=='corridor'
@@ -158,7 +158,12 @@ function table(){
   }
 }
 group.onchange=table
+function fitKind(){
+  const mode=metric.value.split(':')[0].replace(/_rotation_deg$/,'')
+  return ['sim3','individual','shared'].includes(mode)?mode:''
+}
 function selectSeries(){
+  if(panel==='path'&&viewFit!==fitKind())resetView()
   const id=metric.value.split(':')[1]
   if(data.ids.includes(id))selected=id
   series=data.series.get(metric.value)
@@ -204,16 +209,23 @@ function line(g,points,color,width,dash=[]){
 function dot(g,x,y,r,color){
   g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()
 }
-let yaw,pitch,zoom,center,radius,drag=null
+let yaw,pitch,zoom,center,radius,drag=null,viewFit
 const map=el('map')
 function resetView(){
+  viewFit=fitKind()
   if(panel==='formation'&&demoName==='corridor'){yaw=.27;pitch=1.19;zoom=1;paths=[];return}
   yaw=panel==='formation'?-.85:-.53;pitch=panel==='formation' ? .56 : .78;zoom=1;paths=[]
   if(demoName==='timing'){yaw=.04;pitch=Math.PI/2;zoom=1.55}
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity)
   for(const id of robot.value?[robot.value]:data.ids){
     for(const side of [0,1]){
-      const points=data.tracks[id].map(pair=>pair[side])
+      const tf=side&&viewFit&&data.summary.alignment.transforms[viewFit==='individual'?'individual:'+id:viewFit]
+      const points=data.tracks[id].map(pair=>{
+        const p=pair[side]
+        if(!tf||!p)return p
+        const s=tf.scale??1
+        return tf.r.map((row,j)=>(row.x*p[0]+row.y*p[1]+row.z*p[2])*s+tf.t[['x','y','z'][j]])
+      })
       paths.push({id,side,points})
       for(const p of points)if(p)for(let j=0;j<3;j++){
         lo[j]=Math.min(lo[j],p[j]);hi[j]=Math.max(hi[j],p[j])

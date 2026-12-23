@@ -117,7 +117,7 @@ async function main(){
     assert.match(await p.innerText('#play'),/播放/)
     await p.click('#import')
     const locked = async expected=>{
-      for(const id of ['format','tolerance_ns','offset_ns']){
+      for(const id of ['format','estimate_format','alignment','tolerance_ns','offset_ns']){
         assert.equal(await p.isDisabled('#'+id),expected,id+' lock')
       }
       assert.equal(await p.isDisabled('#interpolate_ns'),false)
@@ -143,6 +143,25 @@ async function main(){
     await locked(false)
     await p.click('#start')
     await done()
+    await p.click('#import')
+    await p.click('#clear')
+    const track=(s)=>Buffer.from([[0,0],[1,0],[0,1],[1,1]].map(([x,y])=>
+      [1,0,0,x*s,0,1,0,y*s,0,0,1,0].join(' ')).join('\n'))
+    for(const [key,s] of [['reference',2],['estimate',1]]){
+      await p.setInputFiles('#'+key,{name:key+'.txt',mimeType:'text/plain',buffer:track(s)})
+    }
+    await p.selectOption('#format','kitti')
+    await p.selectOption('#alignment','sim3')
+    await p.selectOption('#rotation','yes')
+    await p.click('#start')
+    await done()
+    assert.match(await p.innerText('#stats'),/2[.]00000/)
+    assert.equal(await p.inputValue('#series'),'sim3:A')
+    await p.selectOption('#series','sim3_rotation_deg:A')
+    assert.match(await p.innerText('#current'),/°/)
+    await p.selectOption('#series','rpe_rotation_deg:A')
+    await p.locator('#slider').press('End')
+    assert.match(await p.innerText('#current'),/°/)
     assert.deepEqual(errors,[])
     console.log('Offline Studio smoke passed')
   } finally { await browser.close() }

@@ -59,7 +59,7 @@ fn help() -> Unit {
     (
       #|MoonEvo CLI
       #|  moonevo demo pair|direction|tetra|timing --out DIR [--threshold-m M]
-      #|  moonevo eval --config FILE --out DIR [--interpolate-ns MAX] [--threshold-m M] [--no-samples]
+      #|  moonevo eval --config FILE --out DIR [--interpolate-ns MAX] [--threshold-m M] [--rotation] [--no-samples]
       #|  moonevo scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX]
       #|  moonevo flight --data DIR --out DIR [--threshold-m M]
       #|  moonevo compare --out DIR RUN1 RUN2 ...
@@ -79,6 +79,13 @@ fn execute(args : Array[String]) -> Unit raise {
   if args.length() >= 6 && args[1] == "compare" && args[2] == "--out" {
     compare_runs(args[3], args[4:].to_owned())
     return
+  }
+  let rotation = args is [_, "eval", _, _, _, _, ..] &&
+    args[6:].contains("--rotation")
+  let args = if rotation {
+    args[:6].to_owned() + args[6:].to_owned().filter(s => s != "--rotation")
+  } else {
+    args
   }
   let (args, no_samples) = match args {
     [_, "eval", ..] if args[args.length() - 1] == "--no-samples" =>
@@ -252,6 +259,7 @@ fn execute(args : Array[String]) -> Unit raise {
       b,
       tr,
       emit?=if no_samples { None } else { Some(sink) },
+      rotation~,
       threshold_m=threshold,
       interpolate_ns?=bound,
     )
@@ -272,6 +280,15 @@ fn execute(args : Array[String]) -> Unit raise {
   if op == "demo" && (name == "pair" || name == "tetra") {
     @e.assert_demo(name, result)
   }
+  if rotation {
+    for k, m in result.metrics {
+      if k.contains("rotation_deg:") &&
+        !k.has_prefix("relative_") &&
+        m.rmse is Some(x) {
+        println("\{k}  RMSE \{x} deg  (\{m.valid}/\{m.total})")
+      }
+    }
+  }
   save(out + "summary.json", result.summary.stringify())
   save(out + "alignment.json", result.alignment.stringify(indent=2))
   if op == "demo" && (name == "pair" || name == "direction") {
@@ -286,8 +303,8 @@ fn execute(args : Array[String]) -> Unit raise {
   save(out + "overview.svg", @e.overview(result, cfg))
   for
     k in [
-      "individual:team", "shared:team", "distance_abs:A|B", "holdout:9", "raw:7",
-      "raw:team",
+      "individual:team", "shared:team", "sim3:team", "distance_abs:A|B", "holdout:9",
+      "raw:7", "raw:team",
     ] {
     if result.metrics.get(k) is Some(s) && s.rmse is Some(x) {
       println("\{k}  RMSE \{x} m  (\{s.valid}/\{s.total})")

@@ -327,6 +327,7 @@ pub fn evaluate(
   tr : Trace,
   emit : (String) -> Unit,
   threshold_m~ : Double = 0.1,
+  rotation~ : Bool = false,
   interpolate_ns? : Int64,
   on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
   on_pose? : (Int64, String, V?, V?) -> Unit,
@@ -338,6 +339,7 @@ pub fn evaluate(
     tr,
     emit=fn(row) { emit(row) },
     threshold_m~,
+    rotation~,
     interpolate_ns?,
     on_pair?,
     on_pose?,
@@ -354,6 +356,7 @@ pub fn evaluate_stream(
   tr : Trace,
   emit? : (String) -> Unit raise,
   threshold_m~ : Double = 0.1,
+  rotation~ : Bool = false,
   interpolate_ns? : Int64,
   on_pair? : (String, String, Pose?, Pose?, Pose?, Pose?) -> Unit,
   on_pose? : (Int64, String, V?, V?) -> Unit,
@@ -457,6 +460,7 @@ pub fn evaluate_stream(
     other => [other]
   }
   let transforms : Map[String, Transform?] = Map([])
+  let mut similarity : Similarity? = None
   let warnings : Array[String] = []
   if cfg.reference[0].format == "kitti" {
     warnings.push("kitti_nominal_10hz_frame_index")
@@ -471,7 +475,7 @@ pub fn evaluate_stream(
     warnings.push("raw_components_in_different_frames")
   }
   for mode in modes {
-    let groups = if mode == "shared" { [ids] } else { ids.map(id => [id]) }
+    let groups = if mode != "individual" { [ids] } else { ids.map(id => [id]) }
     for group in groups {
       let x = []
       let y = []
@@ -481,11 +485,14 @@ pub fn evaluate_stream(
           y.push(f.y[id].p)
         }
       }
-      let key = if mode == "shared" {
-        "shared"
-      } else {
-        "individual:" + group[0]
+      if mode == "sim3" {
+        similarity = fit_similarity(x, y)
+        if similarity is None {
+          fail("degenerate Sim(3) fit")
+        }
+        continue
       }
+      let key = if mode == "shared" { mode } else { "individual:" + group[0] }
       transforms[key] = fit(x, y)
       if transforms[key] is None {
         warnings.push("degenerate:" + key)
@@ -512,7 +519,12 @@ pub fn evaluate_stream(
       "ref:" + id,
       modes.map(mode => {
         let k = if mode == "shared" { "shared" } else { "individual:" + id }
-        (series(id, mode), transforms[k])
+        let tf = if mode == "sim3" {
+          similarity.map(s => s.rigid)
+        } else {
+          transforms[k]
+        }
+        (series(id, mode), tf)
       }),
     )
   })
@@ -588,6 +600,24 @@ pub fn evaluate_stream(
       let why = "missing_or_span"
       let err = delta.map(d => d.norm())
       raw.record(c, t, err, lines, why)
+      if rotation {
+        c.record(
+          t,
+          id,
+          "rotation_deg",
+          if valid {
+            rotation_error_deg(f.y[id], f.x[id])
+          } else {
+            None
+          },
+          lines,
+          if valid {
+            "no_orientation"
+          } else {
+            why
+          },
+        )
+      }
       c.plot(raw.name, err.map(x => (sec, x)))
       dx.record(c, t, delta.map(d => d.x), lines, why)
       dy.record(c, t, delta.map(d => d.y), lines, why)
@@ -624,25 +654,28 @@ pub fn evaluate_stream(
         } else {
           None
         }
-        rpe_series.record(
-          c,
-          t,
-          value,
-          if emit is None {
-            ""
-          } else {
-            refs(g, id) + "|" + lines
-          },
-          if cont {
-            "no_orientation"
-          } else {
-            "gap"
-          },
-        )
+        let origins = if emit is None { "" } else { refs(g, id) + "|" + lines }
+        let reason = if cont { "no_orientation" } else { "gap" }
+        rpe_series.record(c, t, value, origins, reason)
+        if rotation {
+          c.record(
+            t,
+            id,
+            "rpe_rotation_deg",
+            if cont {
+              rotation_rpe_deg(g.y[id], f.y[id], g.x[id], f.x[id])
+            } else {
+              None
+            },
+            origins,
+            reason,
+          )
+        }
       }
       for (channel, tf) in aligned_series {
         let aligned = if ok && tf is Some(a) {
-          Some(a.apply(f.x[id].p))
+          let p = f.x[id].p
+          Some(if similarity is Some(s) { s.apply(p) } else { a.apply(p) })
         } else {
           None
         }
@@ -657,6 +690,27 @@ pub fn evaluate_stream(
             "degenerate"
           },
         )
+        if rotation {
+          let angle = if ok && tf is Some(a) {
+            rotation_error_deg(f.y[id], a.pose(f.x[id]))
+          } else {
+            None
+          }
+          c.record(
+            t,
+            id,
+            channel.metric + "_rotation_deg",
+            angle,
+            lines,
+            if !ok {
+              "incomplete_frame"
+            } else if tf is None {
+              "degenerate"
+            } else {
+              "no_orientation"
+            },
+          )
+        }
         c.plot(channel.name, aligned.map(p => (p.x, p.y)))
       }
       c.plot(
@@ -744,6 +798,13 @@ pub fn evaluate_stream(
   if cfg.step >= evals.length() {
     for id in ids {
       metrics["rpe:" + id] = stats([], 0, reason="insufficient_frames")
+      if rotation {
+        metrics["rpe_rotation_deg:" + id] = stats(
+          [],
+          0,
+          reason="insufficient_frames",
+        )
+      }
     }
   }
   let peaks : Map[String, Json] = Map([])
@@ -807,6 +868,10 @@ pub fn evaluate_stream(
   let fits : Map[String, Json] = Map([])
   for k, tf in transforms {
     fits[k] = nullable(tf)
+  }
+  if similarity is Some(s) && @json.to_json(s.rigid) is Object(obj) {
+    obj["scale"] = @json.to_json(s.scale)
+    fits["sim3"] = Json::object(obj)
   }
   let results : Map[String, Json] = Map([])
   for k, s in metrics {
