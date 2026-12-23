@@ -195,7 +195,6 @@ el('breach').onclick=()=>{
 }
 el('prev').onclick=()=>seek(Math.max(0,frame-1))
 el('next').onclick=()=>seek(Math.min(seconds.length-1,frame+1))
-el('rate').onchange=stop
 // Follow the reference centroid. Fit the entire recording once, including
 // every yaw, so closing a gap or rotating the view never pumps the zoom.
 let camera

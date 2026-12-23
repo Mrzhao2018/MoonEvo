@@ -13,6 +13,20 @@ async function main(){
     await p.goto(pathToFileURL(process.argv[2] || 'out/MoonEvo-Studio.html').href)
     const done = ()=>p.locator('#status').filter({hasText:'计算完成'}).waitFor()
     await done()
+    await p.locator('#slider').press('Home')
+    await p.click('#play')
+    await p.waitForFunction(()=>Number(document.getElementById('slider').value)>=6)
+    for(const rate of ['2','0.5']){
+      const before=Number(await p.inputValue('#slider'))
+      await p.selectOption('#rate',rate)
+      assert.equal(await p.innerText('#play'),'暂停')
+      await p.waitForFunction(i=>Number(document.getElementById('slider').value)>i,before)
+    }
+    await p.click('#play')
+    const paused=await p.inputValue('#slider')
+    await p.selectOption('#rate','1')
+    assert.equal(await p.inputValue('#slider'),paused)
+    assert.match(await p.innerText('#play'),/播放/)
     await p.click('#import')
     const locked = async expected=>{
       for(const id of ['format','tolerance_ns','offset_ns']){

@@ -306,10 +306,14 @@ el('curve').onclick=e=>{
 el('play').onclick=()=>{
   if(playing)return stop()
   if(frame===seconds.length-1)seek(0)
-  const start=performance.now()-1000*seconds[frame]/Number(el('rate').value)
+  // Integrate each interval once so a rate change preserves the playhead.
+  let time=seconds[frame],previous=performance.now()
   function tick(now){
     const last=frame
-    const time=(now-start)*Number(el('rate').value)/1000
+    if(now>previous){
+      time+=(now-previous)*Number(el('rate').value)/1000
+      previous=now
+    }
     while(frame+1<seconds.length&&seconds[frame+1]<=time)frame++
     const span=seconds[frame+1]-seconds[frame]
     // Only interpolate the display between adjacent high-rate observations.
