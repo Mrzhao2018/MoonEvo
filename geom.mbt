@@ -38,7 +38,22 @@ fn V::cross(a : V, b : V) -> V {
 
 ///|
 pub fn V::norm(a : V) -> Double {
-  a.dot(a).sqrt()
+  let square = a.dot(a)
+  if square.is_finite() && square >= 1.0e-300 {
+    return square.sqrt()
+  }
+  let mut scale = a.x.abs()
+  if a.y.abs() > scale {
+    scale = a.y.abs()
+  }
+  if a.z.abs() > scale {
+    scale = a.z.abs()
+  }
+  if scale == 0 || !scale.is_finite() {
+    return square.sqrt()
+  }
+  let b = v(a.x / scale, a.y / scale, a.z / scale)
+  scale * b.dot(b).sqrt()
 }
 
 ///|

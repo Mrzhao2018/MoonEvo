@@ -53,11 +53,33 @@ pub fn stats(
   }
   let a = values.copy()
   a.sort()
+  // Neumaier compensation preserves small signed components across cancellation.
+  // Rescale before squaring if the sums could overflow or become subnormal.
+  let largest = if a[0].abs() > a[n - 1].abs() {
+    a[0].abs()
+  } else {
+    a[n - 1].abs()
+  }
+  let scale = if largest > 1.0e145 || (largest > 0 && largest < 1.0e-145) {
+    largest
+  } else {
+    1.0
+  }
+  let mean_scale = if largest > 1.0e298 { largest } else { 1.0 }
   let mut sum = 0.0
+  let mut correction = 0.0
   let mut sq = 0.0
-  for x in a {
-    sum += x
-    sq += x * x
+  for value in a {
+    let x = value / mean_scale
+    let next = sum + x
+    correction += if sum.abs() >= x.abs() {
+      sum - next + x
+    } else {
+      x - next + sum
+    }
+    sum = next
+    let y = value / scale
+    sq += y * y
   }
   let quant = fn(p : Double) {
     let s = (n - 1).to_double() * p
@@ -65,14 +87,20 @@ pub fn stats(
     if i == n - 1 {
       a[i]
     } else {
-      a[i] + (s - i.to_double()) * (a[i + 1] - a[i])
+      let w = s - i.to_double()
+      let delta = a[i + 1] - a[i]
+      if delta.is_finite() {
+        a[i] + w * delta
+      } else {
+        (1 - w) * a[i] + w * a[i + 1]
+      }
     }
   }
   {
     valid: n,
     total,
-    mean: Some(sum / n.to_double()),
-    rmse: Some((sq / n.to_double()).sqrt()),
+    mean: Some((sum + correction) / n.to_double() * mean_scale),
+    rmse: Some((sq / n.to_double()).sqrt() * scale),
     median: Some(quant(0.5)),
     p95: Some(quant(0.95)),
     maximum: Some(a[n - 1]),

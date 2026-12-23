@@ -32,3 +32,22 @@ test "reject malformed input" {
   )
   assert_true(stats([1, 3], 2).p95 == Some(2.9))
 }
+
+///|
+test "statistics preserve small signed residuals and finite scaled RMS" {
+  assert_eq(stats([-1.0e16, 1, 1.0e16], 3).mean.unwrap(), 1.0 / 3.0)
+  for n in [1.0e200, 1.0e-200] {
+    assert_eq(stats([n, -n], 2).rmse.unwrap(), n)
+  }
+}
+
+///|
+test "finite extreme statistics and stable vector length" {
+  let wide = stats([-1.0e308, 1.0e308], 2)
+  assert_eq(wide.median, Some(0.0))
+  assert_true(wide.p95.unwrap().is_finite())
+  assert_eq(stats([1.0e308, 1.0e308], 2).mean, Some(1.0e308))
+  for n in [1.0e200, 1.0e-200] {
+    assert_true((v(3 * n, 4 * n, 0).norm() / n - 5).abs() < 1.0e-12)
+  }
+}
