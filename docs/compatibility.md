@@ -1,6 +1,6 @@
-# MoonEvo 1.0.0-rc.1 兼容性与验收
+# MoonEvo 1.0.0 兼容性与验收
 
-这是候选版。命令行、Studio 页脚和 summary.json 中的 version 应一致。报告格式版本 schema_version 独立编号，当前为整数 1。
+命令行、Studio 页脚和 summary.json 中的 version 应一致。报告格式版本 schema_version 独立编号，当前为整数 1。
 
 ## 已验证范围
 

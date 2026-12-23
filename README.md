@@ -4,6 +4,8 @@
 
 **用 MoonBit 评估机器人轨迹和多机协同。** 同一套算法可以在浏览器本地、命令行和其他 MoonBit 项目中运行。
 
+[下载 v1.0.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.0.0) · [Windows x64 便携包](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-1.0.0-Windows-x64.zip) · [离线 Studio](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-Studio.html)
+
 [浏览器快速开始](#浏览器快速开始) · [原生工具](#原生工具) · [算法与数据格式](docs/methods.md) · [MILUV 实验](docs/miluv.md) · [路线图](ROADMAP.md) · [English](#english-quick-start)
 
 ### 百万帧配对评估 · 4.02 秒
@@ -24,7 +26,7 @@
 
 ## 浏览器快速开始
 
-1. 在 [GitHub Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) 打开最近一次成功的 main 构建，下载 **Artifacts → MoonEvo-Studio**。解压后用支持 WasmGC 的浏览器打开 `MoonEvo-Studio.html`。也可以按下方命令从源码生成。
+1. 下载 [MoonEvo-Studio.html](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-Studio.html)，用支持 WasmGC 的浏览器直接打开。也可以按下方命令从源码生成。
 2. 选择 **轨迹评估**，把参考和估计分别拖入左侧。可用 [truth.tum](examples/tracks/truth.tum) 和 [full.tum](examples/tracks/full.tum) 练习。确认识别出的格式，点击 **开始分析**，点击误差曲线核对原始行，再导出结果。
 3. 点击 **新分析 → 算法对比**，用同一份真值，同时选择 full.tum 和 [partial.tum](examples/tracks/partial.tum)。检查共同帧数与缺测，框选路段重新比较。
 4. 选择 **编队分析**，导入 [reference.csv](examples/reference.csv) 和 [estimate.csv](examples/estimate.csv)。每侧一个文件，按 robot_id 区分成员。查看最近机间距、逐机误差和机间矩阵，无需四领机模板。
@@ -113,7 +115,7 @@ Studio 可以分别选择参考与估计格式。CLI 在 JSON 的 reference 和 
 
 在峰值帧，矩阵有 18 个亮格，正反两个方向合并后是 9 个机对。切到对照页，查看单机和整组的区别。9 号机全程留出 RMSE 为 18.45 cm，六架跟随机按序列等权汇总后为 7.53 cm。
 
-### v1.0.0-rc.1 · 候选版
+### v1.0.0 · 正式版
 
 [兼容性与验收步骤](docs/compatibility.md) · [MoonBit 示例](docs/developers.md)
 

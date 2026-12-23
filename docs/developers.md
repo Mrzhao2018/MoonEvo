@@ -1,4 +1,4 @@
-# MoonEvo v1.0.0-rc.1 · MoonBit 开发指南 / Developer guide
+# MoonEvo v1.0.0 · MoonBit 开发指南 / Developer guide
 
 ## 从源码接入 / Local workspace
 
@@ -7,7 +7,7 @@
 Clone the repository into a clean directory and create a sibling client folder. Save the three files below in client. The workspace resolves MoonEvo from source.
 
 ~~~powershell
-git clone https://github.com/Mrzhao2018/MoonEvo.git MoonEvo
+git clone --branch v1.0.0 https://github.com/Mrzhao2018/MoonEvo.git MoonEvo
 mkdir client
 ~~~
 
@@ -16,7 +16,7 @@ mkdir client
 ~~~moonbit
 name = "local/client"
 import {
-  "mrzhao2018/moonevo@1.0.0-rc.1",
+  "mrzhao2018/moonevo@1.0.0",
 }
 ~~~
 

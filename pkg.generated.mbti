@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub const VERSION : String = "1.0.0-rc.1"
+pub const VERSION : String = "1.0.0"
 
 pub fn assert_demo(String, Report) -> Unit raise
 
