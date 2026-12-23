@@ -36,6 +36,10 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 使用空目录或新目录。复制 [配置范本](examples/pair.json)，把路径改成相对于配置文件的路径。退出码 0 表示成功，2 表示命令、配置或输出目录无效，1 表示读取、计算或写入失败。
 
+## MoonEvo Studio · 双机回放预览
+
+运行 `demo pair` 后，双击输出目录中的 **studio.html**。这个独立页面内含合成样本和 MoonBit 计算结果，无需服务器。点击间距曲线可跳转，拖动时间轴或逐帧查看输入行。切换逐机对齐与共享对齐，检查为什么位置误差变了，原始间距却保持不变。当前仅支持双机合成案例的 XY 回放。
+
 ## 十机实验
 
 ![合成编队中 9 号偏离目标，随后编队压平并短时缺测](docs/tetra.svg)
@@ -50,7 +54,7 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 ## English quick start
 
-MoonEvo compares individual and shared rigid fits, inter-robot spacing and affine formation quality. Run `moon update` followed by `./scripts/check.ps1` in PowerShell with MoonBit and x64 MSVC installed. The script builds the CLI, runs native tests and checks two synthetic experiments. Open the output SVGs offline.
+MoonEvo compares individual and shared rigid fits, inter-robot spacing and affine formation quality. Run `moon update` followed by `./scripts/check.ps1` in PowerShell with MoonBit and x64 MSVC installed. The script builds the CLI, runs native tests and checks two synthetic experiments. Open the output SVGs offline. The pair demo also writes a self-contained studio.html with a timeline, frame stepping and three alignment views.
 
 Use the commands above with a fresh output directory. Edit [pair.json](examples/pair.json) to evaluate other trajectories. CSV timestamps are integer nanoseconds. TUM timestamps are decimal seconds and quaternions use xyzw. Python is optional for independent numerical checks.
 

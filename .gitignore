@@ -16,3 +16,4 @@ __pycache__/
 *.exe
 *.log
 /validation/flight_config.json
+/output/playwright/

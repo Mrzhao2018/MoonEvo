@@ -160,6 +160,13 @@ with tempfile.TemporaryDirectory() as work:
     assert len(dashed) == 5, "expected four reference trajectories and one spacing curve"
     for key, val in {"distance:A|B": .2, "individual:A": 0., "shared:A": .1, "rpe:A": 0.}.items():
         compare("pair", data[key], val)
+    html = (tmp / "pair/studio.html").read_text(encoding="utf8")
+    replay = json.JSONDecoder().raw_decode(html.split("const d=", 1)[1])[0]
+    assert replay["rows"][0] == [2, 3] and replay["rows"][-1] == [402, 403]
+    assert len(replay["time"]) == 201 and replay["time"][-1] == 10
+    compare("studio spacing", np.subtract(replay["measured"], replay["target"]), data["distance:A|B"])
+    compare("studio shared", replay["rmse"]["shared"], .1)
+    compare("studio individual", replay["individualA"], replay["refA"])
     random_tum(tmp, s["config"])
     run("demo", "tetra", "--out", tmp / "tetra")
     formation(tmp / "tetra")
