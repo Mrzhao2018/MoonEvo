@@ -201,6 +201,28 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 专用回放支持空间旋转、逐帧定位和机间矩阵。仅含位置的十机示例比较世界系向量，不推断机体姿态。间距阈值只检查采样时刻。实飞复盘的矩阵使用各机目标，报告中的编队间距则从领机计划推算。
 
+### 一份真值对比多种算法
+
+在 Windows 便携包中运行以下命令，或将可执行文件替换为本地构建的 CLI。
+
+~~~powershell
+.\moonevo.exe compare-tracks --config examples/tracks/job.json --out tracks
+~~~
+
+打开 `tracks/scores.csv`，先看 `ape_m` 的覆盖率、各自有效样本 RMSE 和共同样本 RMSE。[示例](examples/tracks/job.json) 中 Full 跟踪了全部 7 帧，有一帧偏差 1 m。Partial 恰好漏掉这帧，且尺度放大了一倍。两者都用共同的 6 帧分别拟合 SE(3)。
+
+| 算法 | 覆盖率 | 各自有效帧 RMSE | 共同帧 RMSE |
+|---|---:|---:|---:|
+| Full | 7/7 | 0.378 m | ≈ 0 m |
+| Partial | 6/7 | 1.563 m | 1.563 m |
+
+把配置里的 `alignment` 改为 `sim3`，换一个输出目录重跑。两者共同帧 RMSE 都接近零，但 Partial 的覆盖率仍然较低。直接比较全程 RMSE 会忽略漏帧的影响。
+
+- 配置包含一份 `reference` 和至少两份 `estimates`，每份文件只含一条轨迹，`id` 须对应文件中的机器人，估计侧 `source` 用作唯一算法名。路径相对配置文件。支持 CSV、TUM、EuRoC，KITTI 需全部按行配对，名义 10 Hz。确认所有轨迹描述同一刚体、使用相同校正时钟，并已处理传感器外参。
+- 默认顺序配对且不复用。可调整 `tolerance_ns`，或将其保持为零并追加 `--interpolate-ns MAX` 做有界插值。先在完整参考时间轴配对，再应用独立的 `fit_ns`、`eval_ns` 左闭右开纳秒窗口，空数组表示全程。配准选 `none`、`se3` 或 `sim3`。共同拟合点过少或共线时配准报错。
+- `tracks.json` 保存变换、拟合时刻、评估时刻和逐帧值。每个指标独立计算交集，`common_indices` 是 `times_ns` 的零基索引。缺值为 null。RPE 以 `step` 个参考帧间隔为窗口，前 step 帧不计入分母，窗口不跨未匹配帧。缺少姿态时不计算旋转误差和机体系 RPE。`rpe_m` 保留原始尺度，Sim(3) 另给 `scaled_rpe_m`。
+- MoonBit 可直接调用 [compare_tracks](tracks.mbt)，先自行应用时间偏移。此功能保留逐帧数组，内存随算法数与参考帧数的乘积增长。原有 `compare` 仍用于比较已生成的多机实验目录。
+
 ### 多实验对比
 
 v0.4 新增机间位置与旋转对比。选择每条序列等权或每个样本等权，查看整体 RMSE 的计算分母。点击共同帧列的段数、各实验无效帧数可查看时间范围和排除原因。位置与旋转分别显示厘米和度，未提供姿态时对应按钮禁用。

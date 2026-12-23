@@ -12,7 +12,10 @@ Open MoonEvo-Studio.html and select 演示导览. The replay pauses at 4.60 s. F
 .\moonevo.exe --version
 .\moonevo.exe --help
 .\moonevo.exe eval --config examples/pair.json --out run
+.\moonevo.exe compare-tracks --config examples/tracks/job.json --out tracks
 ~~~
+
+打开 `tracks/scores.csv` 比较各算法的覆盖率、有效帧 RMSE 和共同帧 RMSE。逐帧结果在 `tracks/tracks.json` 中。
 
 打开 run/report.md，核对双机间距误差是否为 0.20 m。双击 MoonEvo-Studio.html，在支持 WasmGC 的浏览器中导入 examples 下的两份 CSV，reference 为参考轨迹，estimate 为估计轨迹。
 

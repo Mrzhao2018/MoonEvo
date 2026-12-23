@@ -9,6 +9,7 @@ try {
   New-Item -ItemType Directory -Path "$dir/examples" | Out-Null
   Copy-Item -LiteralPath '_build/native/release/build/cmd/moonevo.exe','out/MoonEvo-Studio.html','LICENSE','docs/portable.md' -Destination $dir
   Copy-Item -LiteralPath 'examples/pair.json','examples/reference.csv','examples/estimate.csv' -Destination "$dir/examples"
+  Copy-Item -LiteralPath 'examples/tracks' -Destination "$dir/examples" -Recurse
   $version = & "$dir/moonevo.exe" --version
   if ($LASTEXITCODE -or !$version -or !(Select-String -SimpleMatch "version = ""$version""" moon.mod)) { throw 'Version mismatch' }
   if (!(Select-String -SimpleMatch "MoonEvo Studio · v$version" -LiteralPath "$dir/MoonEvo-Studio.html" -Quiet)) { throw 'Studio version mismatch' }
@@ -21,6 +22,8 @@ try {
   try {
     & ./moonevo.exe eval --config examples/pair.json --out run
     if ($LASTEXITCODE -or !(Test-Path run/samples.csv) -or !(Test-Path MoonEvo-Studio.html)) { throw 'Portable evaluation failed' }
+    & ./moonevo.exe compare-tracks --config examples/tracks/job.json --out tracks
+    if ($LASTEXITCODE -or !(Test-Path tracks/scores.csv)) { throw 'Portable track comparison failed' }
     $summary = Get-Content run/summary.json -Raw | ConvertFrom-Json
     if ($summary.version -ne $version) { throw 'Report version mismatch' }
   } finally { Pop-Location }

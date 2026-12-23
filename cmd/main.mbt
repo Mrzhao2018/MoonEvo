@@ -62,6 +62,7 @@ fn help() -> Unit {
       #|  moonevo eval --config FILE --out DIR [--interpolate-ns MAX] [--threshold-m M] [--rotation] [--evo-sync] [--no-samples]
       #|  moonevo scan --config FILE --out DIR --offsets-ns LIST [--interpolate-ns MAX]
       #|  moonevo flight --data DIR --out DIR [--threshold-m M]
+      #|  moonevo compare-tracks --config FILE --out DIR [--interpolate-ns MAX]
       #|  moonevo compare --out DIR RUN1 RUN2 ...
       #|Use a fresh output directory. Compare requires samples.csv (omit --no-samples).
     ),
@@ -79,6 +80,21 @@ fn execute(args : Array[String]) -> Unit raise {
   if args.length() >= 6 && args[1] == "compare" && args[2] == "--out" {
     compare_runs(args[3], args[4:].to_owned())
     return
+  }
+  match args {
+    [_, "compare-tracks", "--config", file, "--out", dest] =>
+      return track_job(file, dest, None)
+    [
+      _,
+      "compare-tracks",
+      "--config",
+      file,
+      "--out",
+      dest,
+      "--interpolate-ns",
+      bound,
+    ] => return track_job(file, dest, Some(@e.ns(bound)))
+    _ => ()
   }
   let mut rotation = false
   let mut evo_sync = false

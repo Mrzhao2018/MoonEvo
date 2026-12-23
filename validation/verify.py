@@ -152,6 +152,37 @@ def formation(folder, source=None):
 
 with tempfile.TemporaryDirectory() as work:
     tmp = Path(work)
+    # Full has a 1 m outlier at the only time missing in Partial.
+    sample = Path(__file__).resolve().parents[1] / "examples/tracks"
+    def evaluate_tracks(mode, *extra):
+        cfg = json.loads((sample / "job.json").read_text())
+        cfg["alignment"] = mode
+        for item in [cfg["reference"], *cfg["estimates"]]:
+            (tmp / item["path"]).write_bytes((sample / item["path"]).read_bytes())
+        job = tmp / "tracks.json"
+        job.write_text(json.dumps(cfg), encoding="utf-8-sig")
+        dest = tmp / ("tracks-" + mode)
+        run("compare-tracks", "--config", job, "--out", dest, *extra)
+        report = json.loads((dest/"tracks.json").read_text(encoding="utf8"))
+        for row in read(dest / "scores.csv"):
+            score = report["metrics"][row["metric"]]["runs"][int(row["algorithm_index"])]
+            assert row["label"] == score["label"]
+            assert int(row["common_count"]) == score["common"]["valid"]
+            assert float(row["common_rmse"]) == score["common"]["rmse"]
+        return report
+
+    rigid = evaluate_tracks("se3")
+    assert len(rigid["fit_times_ns"]) == 6
+    a, b = rigid["metrics"]["ape_m"]["runs"]
+    compare("full track", a["available"]["rmse"], 1/np.sqrt(7))
+    compare("common track", a["common"]["rmse"], 0)
+    assert b["coverage"] == 6/7 and b["common"]["rmse"] > 1
+    assert rigid["metrics"]["rpe_m"]["common_indices"] == [1, 2, 5, 6]
+    sim = evaluate_tracks("sim3")
+    compare("track scale", sim["transforms"][1]["scale"], .5)
+    compare("scaled delta", sim["metrics"]["scaled_rpe_m"]["runs"][1]["common"]["rmse"], 0)
+    filled = evaluate_tracks("none", "--interpolate-ns", "2000000000")
+    assert filled["metrics"]["raw_m"]["runs"][1]["coverage"] == 1
     run("demo", "pair", "--out", tmp / "pair")
     run("demo", "pair", "--out", tmp / "pair", status=2)
     s, data = load(tmp / "pair")

@@ -1,0 +1,36 @@
+{
+  "reference": {
+    "source": "GT",
+    "path": "truth.tum",
+    "id": "A",
+    "format": "tum",
+    "frame": "world",
+    "clock": "mission",
+    "offset_ns": "0"
+  },
+  "estimates": [
+    {
+      "source": "Full",
+      "path": "full.tum",
+      "id": "A",
+      "format": "tum",
+      "frame": "world",
+      "clock": "mission",
+      "offset_ns": "0"
+    },
+    {
+      "source": "Partial",
+      "path": "partial.tum",
+      "id": "A",
+      "format": "tum",
+      "frame": "world",
+      "clock": "mission",
+      "offset_ns": "0"
+    }
+  ],
+  "step": 1,
+  "alignment": "se3",
+  "tolerance_ns": "0",
+  "fit_ns": [],
+  "eval_ns": []
+}
