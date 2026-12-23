@@ -159,8 +159,9 @@ function raceScore(jump){
 function raceCamera(mode='reset'){
   const kitti=race.source==='kitti'||(race.source==='local'&&raceLocal.format==='kitti')
   const flat=mode==='flat'||(mode==='reset'&&kitti)
-  race.yaw=flat?0:-.45;race.pitch=flat?(kitti?0:Math.PI/2):.68;race.zoom=1
-  race.bounds=slamBounds(race.tracks[0],race.tracks.slice(1).flat())
+  race.yaw=flat?0:-.45;race.pitch=flat?(kitti?0:Math.PI/2):.68;race.zoom=1;race.pan=[0,0]
+  const mid=slamBounds(race.tracks[0],race.tracks.slice(1).flat()).mid
+  race.bounds=frameTracks(race.tracks,mid,race.yaw,race.pitch)
 }
 for(const [id,mode] of [['race3d','3d'],['raceFlat','flat'],['raceReset','reset']])el(id).onclick=()=>{raceCamera(mode);paintRace()}
 function raceLayer(id,render){
@@ -174,17 +175,19 @@ function raceLayer(id,render){
 }
 function paintRace(){
   if(workspace!=='race'||!race?.m)return
-  const {tracks,yaw,pitch,zoom,bounds:{mid,size},m,max,times}=race
+  const {tracks,yaw,pitch,zoom,bounds:{origin:mid,scale},m,max,times}=race
   race.map=raceLayer('raceMap',(g,w,h)=>{
-    const k=.45*Math.min(w,h)*zoom/size
+    const k=scale(w-(w>530?215:48),h-74)*zoom
+    const ox=w/2-(w>530?64:0)+race.pan[0],oy=h/2+race.pan[1]
     const project=p=>{
       if(!p)return null
       const x=p[0]-mid[0],y=p[1]-mid[1],z=p[2]-mid[2]
-      return [w/2+k*(x*Math.cos(yaw)-y*Math.sin(yaw)),h/2-k*((x*Math.sin(yaw)+y*Math.cos(yaw))*Math.sin(pitch)+z*Math.cos(pitch))]
+      return [ox+k*(x*Math.cos(yaw)-y*Math.sin(yaw)),oy-k*((x*Math.sin(yaw)+y*Math.cos(yaw))*Math.sin(pitch)+z*Math.cos(pitch))]
     }
     const step=10**Math.floor(Math.log10(110/k))
-    for(let x=w/2%(step*k);x<w;x+=step*k)line(g,[[x,0],[x,h]],'#1b344690',1)
-    for(let y=h/2%(step*k);y<h;y+=step*k)line(g,[[0,y],[w,y]],'#1b344690',1)
+    if(Math.abs(Math.sin(pitch))>.1)sceneGrid(g,project,mid,race.bounds.floor,k,pitch)
+    else for(let x=ox%(step*k);x<w;x+=step*k)line(g,[[x,0],[x,h]],'#1b344690',1)
+    if(Math.abs(Math.sin(pitch))<=.1)for(let y=oy%(step*k);y<h;y+=step*k)line(g,[[0,y],[w,y]],'#1b344690',1)
     race.points=tracks.map(t=>t.map(project))
     g.lineJoin='round'
     for(let j=tracks.length-1;j>=0;j--){
@@ -193,12 +196,12 @@ function paintRace(){
       line(g,race.points[j],c+'25',6)
       line(g,race.points[j],c,j?2.1:1.6,j?[]:[5,5])
     }
-    g.fillStyle='#b2c9e0';g.fillText('拖动旋转  /  滚轮缩放  /  点击定位',16,19)
+    g.fillStyle='#b2c9e0';g.fillText('拖动旋转 · Shift 平移 · 滚轮缩放',16,19)
     line(g,[[16,h-17],[16,h-12],[16+step*k,h-12],[16+step*k,h-17]],'#b2c9e0',1.3)
     g.fillText(step+' m',16,h-23)
     for(const [j,axis] of ['X','Y','Z'].entries()){
       const p=mid.slice();p[j]+=25/k
-      const [x,y]=project(p),a=w-46,b=h-43
+      const [u,v]=project(p),x=w/2+u-ox,y=h/2+v-oy,a=w-46,b=h-43
       if(Math.hypot(x-w/2,y-h/2)<4)continue
       const tip=[a+x-w/2,b+y-h/2],color=['#fe869d',mint,'#85bfff'][j]
       line(g,[[a,b],tip],color,1.6);g.fillStyle=color;g.fillText(axis,tip[0]+3,tip[1])
@@ -338,11 +341,15 @@ el('rangeBack').onclick=()=>startRace([])
 const raceMap=el('raceMap')
 raceMap.onpointerdown=e=>{
   raceMap.setPointerCapture(e.pointerId)
-  race.drag=[e.clientX,e.clientY,race.yaw,race.pitch]
+  race.drag=[e.clientX,e.clientY,race.yaw,race.pitch,e.shiftKey?race.pan:null]
 }
 raceMap.onpointermove=e=>{
   if(!race?.drag)return
-  const [x,y,a,b]=race.drag
+  const [x,y,a,b,pan]=race.drag
+  if(pan){
+    race.pan=[pan[0]+e.clientX-x,pan[1]+e.clientY-y]
+    paintRace();return
+  }
   race.yaw=a+.008*(e.clientX-x);race.pitch=Math.max(-1.571,Math.min(1.571,b+.008*(e.clientY-y)))
   paintRace()
 }
@@ -362,7 +369,15 @@ raceMap.onpointerup=e=>{
   if(index>=0)raceJump(index)
 }
 raceMap.onlostpointercapture=()=>{if(race)race.drag=null}
-raceMap.onwheel=e=>{e.preventDefault();race.zoom=Math.max(.3,Math.min(12,race.zoom*Math.exp(-e.deltaY*.001)));paintRace()}
+raceMap.onwheel=e=>{
+  e.preventDefault()
+  const w=raceMap.clientWidth,h=raceMap.clientHeight
+  const next=Math.max(.3,Math.min(12,race.zoom*Math.exp(-e.deltaY*.001)))
+  const target=[e.offsetX-w/2+(w>530?64:0),e.offsetY-h/2]
+  race.pan=race.pan.map((v,j)=>target[j]+(v-target[j])*next/race.zoom)
+  race.zoom=next
+  paintRace()
+}
 el('racePlay').onclick=()=>{
   if(raceAnimation)return raceStop()
   if(race.i===race.n-1)raceJump(0)

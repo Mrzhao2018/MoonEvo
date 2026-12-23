@@ -103,8 +103,8 @@ function drawSplit(){
     ctx.scale(2,2)
     v.views=[v.raw,v.aligned].map((est,i)=>{
       const left=vertical?0:i*W,top=vertical?i*H:0
-      const {mid,size}=slamBounds(v.ref,est)
-      const scale=.45*Math.min(W,H-66)*zoom/size
+      const view=frameTracks([v.ref,est],slamBounds(v.ref,est).mid,...(v.angle||[yaw,pitch]))
+      const mid=view.origin,scale=view.scale(W-42,H-101)*zoom
       const project=p=>{
         if(!p)return null
         const x=p[0]-mid[0],y=p[1]-mid[1],z=p[2]-mid[2]

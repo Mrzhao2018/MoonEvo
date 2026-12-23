@@ -235,7 +235,7 @@ function line(g,points,color,width,dash=[]){
 function dot(g,x,y,r,color){
   g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()
 }
-let yaw,pitch,zoom,center,radius,drag=null,viewFit
+let yaw,pitch,zoom,center,pathFit,drag=null,viewFit
 const map=el('map')
 function resetView(){
   viewFit=fitKind()
@@ -248,7 +248,7 @@ function resetView(){
   if(panel==='formation'&&demoName==='corridor'){yaw=.27;pitch=1.19;zoom=1;paths=[];return}
   yaw=panel==='formation'?-.85:-.53;pitch=panel==='formation' ? .56 : .78;zoom=1;paths=[]
   if(['orb','sptam'].includes(demoName)){yaw=0;pitch=0}
-  if(demoName==='timing'){yaw=.04;pitch=Math.PI/2;zoom=1.55}
+  if(demoName==='timing'){yaw=.04;pitch=Math.PI/2;zoom=1}
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(()=>-Infinity)
   for(const id of robot.value?[robot.value]:data.ids){
     for(const side of [0,1]){
@@ -266,23 +266,26 @@ function resetView(){
     }
   }
   center=lo.map((v,j)=>Number.isFinite(v)?(v+hi[j])/2:0)
-  radius=.01
-  for(const track of paths)for(const p of track.points)if(p)radius=Math.max(radius,Math.hypot(...p.map((v,j)=>v-center[j])))
+  fitPathCamera()
+}
+function fitPathCamera(){
+  if(panel!=='path')return
+  pathFit=frameTracks(paths.map(t=>t.points),center,yaw,pitch)
+  if(slamView){slamView.angle=[yaw,pitch];slamView.key=null}
 }
 function scene(){
   if(!data)return
   if(panel==='formation')return formationScene()
   if(panel==='path'&&slamView?.split)return drawSplit()
-  const [g,w,h]=canvas('map'),s=.42*(demoName==='timing'?Math.min(w/1.55,h*1.22):Math.min(w,h))*zoom/radius
+  const [g,w,h]=canvas('map'),s=pathFit.scale(w-80,h-72)*zoom
+  const center=pathFit.origin
   const project=([a,b,c])=>{
     const x=a-center[0],y=b-center[1],z=c-center[2]
     const u=x*Math.cos(yaw)-y*Math.sin(yaw),v=x*Math.sin(yaw)+y*Math.cos(yaw)
     return [w/2+s*u,h/2-s*(v*Math.sin(pitch)+z*Math.cos(pitch))]
   }
-  const step=10**Math.floor(Math.log10(75/s))
-  for(let k=-18;k<=18;k++)for(const swap of [false,true]){
-    line(g,[-18,18].map(n=>project([center[0]+step*(swap?n:k),center[1]+step*(swap?k:n),center[2]])),k?'#4873a138':'#78a7d47a',1)
-  }
+  const step=sceneGrid(g,project,center,pathFit.floor,s,pitch)
+  g.lineJoin='round'
   const labels=[]
   for(const {id,side,points} of paths){
     const xy=points.map(p=>p&&project(p)),p=xy[frame]
@@ -290,10 +293,16 @@ function scene(){
     if(side&&slamView)slamView.xy=xy
     if(side&&slamView?.heat)colorPath(g,xy,(viewFit||'raw')+':'+id)
     else{
-      line(g,xy,side?mint+'99':gold+'bb',1.6,side?[]:[5,5])
+      const active=side&&id===selected
+      if(active)line(g,xy,mint+'27',7)
+      line(g,xy,side?(active?mint:mint+'99'):gold+'bb',active?2.4:1.6,side?[]:[5,5])
       if(side)line(g,xy.slice(Math.max(0,frame-25),frame+1),mint,3)
     }
     if(!p)continue
+    if(side&&id===selected){
+      line(g,[project([points[frame][0],points[frame][1],pathFit.floor]),p],mint+'aa',1.5,[3,3])
+      dot(g,...p,14,mint+'36')
+    }
     dot(g,...p,side?5:7,side?mint:gold)
     if(side&&demoName==='timing'&&sample('raw:A')!=null){
       const target=project(data.tracks[id][frame][0])
@@ -302,11 +311,11 @@ function scene(){
         g.fillStyle=coral;g.fillText(fmt(sample('raw:A')*100,1)+' cm',p[0]+14,(p[1]+target[1])/2)
       }
     }
-    if(side)labels.push([id,p])
+    if(side&&(data.ids.length<=4||id===selected||robot.value))labels.push([id,p])
   }
   g.fillStyle='#effbff'
   for(const [id,p] of labels)g.fillText(id,p[0]+9,p[1]-8)
-  if(!labels.length)g.fillText('当帧无估计位置',12,23)
+  if(!labels.length)g.fillText('所选成员当前无估计位置',12,23)
   set('scale','网格 '+step.toPrecision(2)+' m · '+zoom.toFixed(1)+'×')
 }
 map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]}
@@ -321,10 +330,10 @@ map.onwheel=e=>{e.preventDefault();zoom=Math.max(.25,Math.min(6,zoom*Math.exp(-e
 el('reset').onclick=()=>{resetView();scene()}
 el('orbit').onclick=()=>{
   resetView()
-  if(['orb','sptam'].includes(demoName)){yaw=-.53;pitch=.78}
+  if(['orb','sptam'].includes(demoName)){yaw=-.53;pitch=.78;fitPathCamera()}
   scene()
 }
-el('flat').onclick=()=>{yaw=0;pitch=Math.PI/2;scene()}
+el('flat').onclick=()=>{yaw=0;pitch=Math.PI/2;if(panel==='path'){zoom=1;fitPathCamera()}scene()}
 function draw(){
   if(!data||workspace||panel==='compare')return
   if(panel==='matrix')heatmap();else{scene();insight()}
