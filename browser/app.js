@@ -159,6 +159,8 @@ function table(){
 }
 group.onchange=table
 function selectSeries(){
+  const id=metric.value.split(':')[1]
+  if(data.ids.includes(id))selected=id
   series=data.series.get(metric.value)
   peak=-1
   for(let i=0;i<series.length;i++)if(series[i]?.value!=null&&(peak<0||series[i].value>series[peak].value+1e-12))peak=i
