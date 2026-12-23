@@ -5,7 +5,11 @@ pub fn load_sources(
   read : (String) -> String raise,
 ) -> Map[String, Array[Pose]] raise {
   load_group(group, fn(g, id, offset) raise {
-    parse(read(g.path), g.path, tum_id=id, offset~)
+    if g.format == "kitti" || g.format == "euroc" {
+      dataset(read(g.path), g, offset)
+    } else {
+      parse(read(g.path), g.path, tum_id=id, offset~)
+    }
   })
 }
 
@@ -16,7 +20,11 @@ pub fn load_sources_bytes(
   read : (String) -> Bytes raise,
 ) -> Map[String, Array[Pose]] raise {
   load_group(group, fn(g, id, offset) raise {
-    parse_bytes(read(g.path), g.path, tum_id=id, offset~)
+    if g.format == "kitti" || g.format == "euroc" {
+      dataset(@utf8.decode_lossy(read(g.path)), g, offset)
+    } else {
+      parse_bytes(read(g.path), g.path, tum_id=id, offset~)
+    }
   })
 }
 
@@ -30,6 +38,7 @@ fn load_group(
     if g.path.contains_any(chars=",|\n\r\"") {
       fail("unsupported CSV source label")
     }
+    validate_format(g)
     let rows = load(
       g,
       if g.format == "tum" {

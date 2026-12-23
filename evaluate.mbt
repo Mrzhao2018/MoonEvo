@@ -458,6 +458,9 @@ pub fn evaluate_stream(
   }
   let transforms : Map[String, Transform?] = Map([])
   let warnings : Array[String] = []
+  if cfg.reference[0].format == "kitti" {
+    warnings.push("kitti_nominal_10hz_frame_index")
+  }
   if !tr.lines.is_empty() {
     warnings.push("reconstructed_plan_vs_onboard_estimate")
     warnings.push("pair_targets_from_planned_leaders")

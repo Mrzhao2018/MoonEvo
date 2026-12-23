@@ -32,9 +32,9 @@ function cancel(){
 }
 function changed(){
   const configured=files.has('config')
-  for(const key of ['format','offset_ns','tolerance_ns'])el(key).disabled=configured
+  for(const key of ['format','estimate_format','offset_ns','tolerance_ns'])el(key).disabled=configured
   cancel();status('输入已变更，请点击「开始分析」重新计算。')}
-for(const id of ['format','offset_ns','tolerance_ns','interpolate_ns'])el(id).oninput=changed
+for(const id of ['format','estimate_format','offset_ns','tolerance_ns','interpolate_ns'])el(id).oninput=changed
 for(const input of document.querySelectorAll('input[type=file]')){
   const zone=input.parentElement,caption=zone.querySelector('small'),defaultText=caption.textContent
   function choose(file){
@@ -56,7 +56,7 @@ el('clear').onclick=()=>{
   clearComparison()
   for(const input of document.querySelectorAll('input[type=file]')){input.value='';input.onchange()}
   el('offset_ns').value=el('tolerance_ns').value='0'
-  el('interpolate_ns').value='';el('format').value='csv'
+  el('interpolate_ns').value='';el('format').value='csv';el('estimate_format').value=''
   status('已清空。请选择文件或内置实验。')
 }
 async function run(demo=''){
@@ -72,7 +72,7 @@ async function run(demo=''){
     status('正在计算 · '+name)
     if(!demo){
       if(!files.has('reference')||!files.has('estimate'))throw Error('请选择参考和估计两份轨迹。')
-      for(const key of ['format','offset_ns','tolerance_ns','interpolate_ns'])request[key]=el(key).value.trim()
+      for(const key of ['format','estimate_format','offset_ns','tolerance_ns','interpolate_ns'])request[key]=el(key).value.trim()
       for(const [key,file] of files){
         if(file.size>16*1024*1024)throw Error('文件超过 16 MiB，请截取片段或使用 CLI。')
         request[key]=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())

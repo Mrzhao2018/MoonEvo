@@ -287,13 +287,31 @@ fn validate_config(c : Config) -> Unit raise {
         g.clock != group[0].clock {
         fail("declare a common frame and clock per side")
       }
-      if !(g.format == "csv" || (g.format == "tum" && g.id != "")) {
-        fail("expected csv or tum with id")
-      }
+      validate_format(g)
+    }
+  }
+  let kitti = c.reference[0].format == "kitti"
+  for group in [c.reference, c.estimate] {
+    if group.iter().any(g => (g.format == "kitti") != kitti) {
+      fail("KITTI requires frame-indexed inputs on both sides")
     }
   }
   if c.reference[0].clock != c.estimate[0].clock {
     fail("declare common corrected clock")
+  }
+}
+
+///|
+fn validate_format(g : Input) -> Unit raise {
+  if g.format == "csv" {
+    return
+  }
+  if !["tum", "kitti", "euroc"].contains(g.format) ||
+    g.id == "" ||
+    ["team", "leaders", "followers"].contains(g.id) ||
+    g.id.iter().any(c => c < ' ') ||
+    g.id.contains_any(chars=",\r\n\"|:") {
+    fail("expected csv or tum/kitti/euroc with valid id")
   }
 }
 

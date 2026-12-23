@@ -72,7 +72,6 @@ fn run(text : String) -> Json raise {
       _ => get(key)
     }
   }
-  let tum = if get("format") == "tum" { "A" } else { "" }
   let ref_text = input("reference", false)
   let est_text = input("estimate", true)
   let custom = get("config")
@@ -105,62 +104,42 @@ fn run(text : String) -> Json raise {
     cfg.trace != "" {
     fail("expected one file per side without flight trace")
   }
-  let a = cfg.reference[0]
-  let b = cfg.estimate[0]
-  if a.path.contains_any(chars=",|\n\r\"") ||
-    b.path.contains_any(chars=",|\n\r\"") {
-    fail("unsupported CSV source label")
-  }
-  let refs = @e.parse(
-    ref_text,
-    a.path,
-    tum_id=if custom == "" {
-      tum
-    } else if a.format == "tum" {
-      a.id
-    } else {
-      ""
-    },
-    offset=@e.ns(a.offset_ns),
-  )
-  let ids = refs.keys().to_array()
-  ids.sort()
   if custom == "" && demo == "" {
-    let source = fn(file : @e.Input) {
+    let format = if get("format") == "" { "csv" } else { get("format") }
+    let source = fn(file : @e.Input, kind : String) {
       {
         ..file,
-        format: if tum == "" {
-          "csv"
+        format: kind,
+        id: if kind == "csv" {
+          ""
         } else {
-          "tum"
+          "A"
         },
-        id: tum,
         source: "local",
       }
+    }
+    let other = if get("estimate_format") == "" {
+      format
+    } else {
+      get("estimate_format")
     }
     let offset = if get("offset_ns") == "" { "0" } else { get("offset_ns") }
     let tol = if get("tolerance_ns") == "" { "0" } else { get("tolerance_ns") }
     cfg = {
       ..cfg,
-      anchor: ids[0],
-      reference: [source(a)],
-      estimate: [{ ..source(b), offset_ns: offset, }],
+      reference: [source(cfg.reference[0], format)],
+      estimate: [{ ..source(cfg.estimate[0], other), offset_ns: offset, }],
       tolerance_ns: tol,
       max_span_ns: tol,
     }
   }
-  let est = @e.parse(
-    est_text,
-    b.path,
-    tum_id=if custom == "" {
-      tum
-    } else if b.format == "tum" {
-      b.id
-    } else {
-      ""
-    },
-    offset=@e.ns(cfg.estimate[0].offset_ns),
-  )
+  let refs = @e.load_sources(cfg.reference, fn(_) { ref_text })
+  let ids = refs.keys().to_array()
+  ids.sort()
+  if custom == "" && demo == "" {
+    cfg = { ..cfg, anchor: ids[0], }
+  }
+  let est = @e.load_sources(cfg.estimate, fn(_) { est_text })
   guard refs.get(cfg.anchor) is Some(anchor) else { fail("missing anchor") }
   let n = ids.length()
   let pairs = if cfg.pairs.is_empty() {

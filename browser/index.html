@@ -176,7 +176,8 @@ dialog aside{padding:0}
 <p class="muted">数据只在当前页面处理，无需上传。</p>
 <label class="drop"><strong><b>＋</b>参考轨迹</strong><small>点击选择或拖入文件</small><input id="reference" aria-label="参考轨迹" type="file" accept=".csv,.txt,.tum"></label>
 <label class="drop"><strong><b>＋</b>估计轨迹</strong><small>点击选择或拖入文件</small><input id="estimate" aria-label="估计轨迹" type="file" accept=".csv,.txt,.tum"></label>
-<label class="field">输入格式<select id="format"><option value="csv">多机 CSV</option><option value="tum">单机 TUM</option></select></label>
+<label class="field">参考格式<select id="format"><option value="csv">多机 CSV</option><option value="tum">单机 TUM</option><option value="kitti">KITTI · 名义 10 Hz</option><option value="euroc">EuRoC · 17 列真值</option></select></label>
+<label class="field">估计格式<select id="estimate_format"><option value="">同参考</option><option value="csv">多机 CSV</option><option value="tum">单机 TUM</option><option value="kitti">KITTI · 名义 10 Hz</option><option value="euroc">EuRoC · 17 列真值</option></select></label>
 <details><summary>时间关联与配置</summary>
 <label class="field">估计偏移 ns<input id="offset_ns" value="0"></label>
 <label class="field">近邻容差 ns<input id="tolerance_ns" value="0"></label>
@@ -188,6 +189,7 @@ dialog aside{padding:0}
 <details><summary>文件格式与限制</summary>
 <p class="muted">CSV 首行<br><code>t_ns,robot_id,x,y,z</code><br>可追加 <code>,qx,qy,qz,qw</code>。时间为整数纳秒，位置单位为米。每机时间严格递增。</p>
 <p class="muted">TUM 每行以空格分隔，时间单位为秒<br><code>time x y z qx qy qz qw</code></p>
+<p class="muted">KITTI 每行 12 个数，按行展开 3×4 位姿。两侧均需使用 KITTI，时间按帧号和名义 10 Hz 生成。EuRoC 读取 17 列状态真值 CSV，时间为纳秒，四元数顺序为 wxyz。</p>
 <p class="muted">每侧一个 UTF-8 文件，每个 ≤ 16 MiB。默认按 ID 排序取第一台为时间轴，偏移、容差均为 0。使用同一坐标系和时钟。大规模实验请使用 CLI。</p></details>
 
 </aside></dialog>
