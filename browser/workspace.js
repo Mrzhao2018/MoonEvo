@@ -2,7 +2,9 @@
 let workspace=''
 function workspaceTab(name){
   stop()
+  if(name==='paper'&&workspace!=='paper')el('paperSource').value=workspace==='race'&&race?'race':'single'
   if(workspace==='race')leaveRace()
+  document.body.classList.remove('raceReport')
   workspace=name
   document.body.classList.toggle('racing',name==='race')
   for(const id of ['overview','paper','race'])el(id).hidden=id!==name
@@ -55,11 +57,17 @@ function overview(){
     if(idx>=0)dot(g,...pts[idx],6,gold)
   }
 }
+el('paperSource').onchange=reportView
 function reportView(){
+  const src=el('paperSource')
+  src.options[1].disabled=!race
+  if(!race)src.value='single'
+  document.body.classList.toggle('raceReport',src.value==='race')
   set('reportTitle',demos[demoName]||'本地轨迹')
   set('paperText',data.documents['report.md'])
   const holder=el('paperFiles')
   holder.replaceChildren()
+  if(src.value==='race')return comparisonReport(holder)
   for(const id of ['md','tex','svg','eventCsv','json','csv']){
     part(holder,'button',el(id).textContent).onclick=()=>el(id).click()
   }

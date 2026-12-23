@@ -1,4 +1,4 @@
-.racing header :is(#import,#export,#experiment),.racing #status{display:none}
+:is(.raceReport,.racing) header :is(#import,#export,#experiment),:is(.raceReport,.racing) #status{display:none}
 #tabs [data-work=race]{color:#91ceff}
 #tabs [data-work=race][aria-pressed=true]{color:var(--teal)}
 .raceHead h1{margin-top:3px;font-size:23px}

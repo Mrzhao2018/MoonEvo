@@ -65,6 +65,9 @@ for(const input of document.querySelectorAll('#inputs input[type=file]')){
 for(const name of ['dragover','drop'])window.addEventListener(name,e=>e.preventDefault())
 el('clear').onclick=()=>{
   clearComparison()
+  leaveRace();raceLocal=null;race=null
+  raceExample.querySelector('[value=local]')?.remove()
+  el('raceRef').value=el('raceEst').value=''
   for(const input of document.querySelectorAll('#inputs input[type=file]')){input.value='';input.onchange()}
   el('offset_ns').value=el('tolerance_ns').value='0'
   el('interpolate_ns').value='';el('format').value='csv';el('estimate_format').value='';el('alignment').value='all';el('rotation').value='';el('sync_mode').value='';el('interpolate_ns').disabled=false
