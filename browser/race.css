@@ -34,3 +34,16 @@
 #raceView h2{margin:0}
 @media(max-width:920px){.labGrid{grid-template-columns:minmax(0,1fr)}#raceMap{flex:none;height:350px}}
 @media(max-width:560px){.labPad{padding:12px}#raceTransport input{order:4;flex-basis:100%}#raceMap{height:290px}#raceTime{font-size:11px}.labScore strong{font-size:17px}#raceView{grid-template-columns:minmax(0,1fr)}}
+
+.labSections{padding-top:18px;margin-block:auto}
+.labSections small,#raceAnalytics small{color:var(--dim)}
+#raceSections{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:10px 0}
+#raceSections button{display:grid;background:#0c1829;gap:5px;text-align:left;padding:6px}
+#raceSections button[aria-pressed=true]{border-color:var(--blue);background:#172e47}
+#raceSections i{display:block;height:4px;border-radius:3px}
+#raceSectionText,#quantiles{color:#adc2db;font:12px/1.6 var(--mono);overflow-wrap:anywhere}
+#raceAnalytics{grid-template-columns:repeat(2,minmax(0,1fr))}
+#raceAnalytics canvas{width:100%;height:255px;margin:12px 0 6px}
+#raceInsight{overflow-wrap:anywhere}
+#raceAnalytics h2,.labSections h2{font-size:15px}
+@media(max-width:880px){#raceAnalytics{grid-template-columns:minmax(0,1fr)}}

@@ -78,6 +78,7 @@ function startRace(){
     el('raceSeek').max=times.length-1
     const info=source==='kitti'?'名义 10 Hz · 按行配对':source==='loop'?'20 Hz · B 在回环附近缺测 45 帧':'参考轴一对一 · 容差 '+r.tolerance_ns+' ns'
     state.textContent=info+'　/　'+r.times_ns.length.toLocaleString()+' 参考帧　/　'+(alignment==='none'?'未配准':r.fit_times_ns.length.toLocaleString()+' 个共同拟合点')
+    set('raceGeometry','轨迹叠加 · '+raceFit.selectedOptions[0].text.split(' · ')[0])
     const legend=el('raceLegend')
     legend.replaceChildren()
     ;['参考',...r.labels].forEach((label,j)=>{
@@ -98,7 +99,7 @@ function startRace(){
 }
 raceFit.onchange=raceExample.onchange=startRace
 raceMetric.onchange=()=>raceScore(false)
-el('raceSave').onclick=()=>download('comparison-tracks.json',JSON.stringify(race.r))
+el('raceSave').onclick=()=>download('comparison-tracks.json',JSON.stringify({...race.r,analysis:{metric:raceMetric.value,segments:race.segments,quartiles:race.quartiles}}))
 function raceScore(jump){
   raceStop()
   const {r}=race,m=r.metrics[raceMetric.value]
@@ -136,6 +137,7 @@ function raceScore(jump){
   }
   set('raceInsight',msg)
   set('raceMeasure',raceNames[raceMetric.value]+'  /  '+unit)
+  raceStatistics()
   paintRace()
 }
 function raceCamera(mode='reset'){
@@ -209,6 +211,7 @@ function paintRace(){
   race.readouts=m.runs.map((s,j)=>{
     const node=part(current,'span','');node.style.color=racePalette[j+1];return node
   })
+  distributionPlots()
   raceDraw()
 }
 function raceDraw(){
@@ -227,7 +230,7 @@ function raceDraw(){
     const span=Math.max(1,...points.map(t=>t[i]?Math.hypot(t[i][0]-x,t[i][1]-y):0))
     const gain=Math.min(40,52/span)
     g.save()
-    g.beginPath();g.arc(cx,cy,72,0,Math.PI*2)
+    g.lineWidth=1.3;g.beginPath();g.arc(cx,cy,72,0,Math.PI*2)
     g.fillStyle='#081627f7';g.fill();g.strokeStyle='#44637b';g.stroke();g.clip()
     for(const r of [24,48]){g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.strokeStyle='#253d56';g.stroke()}
     line(g,[[cx-72,cy],[cx+72,cy]],'#2d4c63',1)
@@ -249,6 +252,7 @@ function raceDraw(){
     race.readouts[j].textContent=s.label+' '+fmt(value,3)
   }
   el('raceSeek').value=i
+  race.sectionUpdate()
   set('raceTime',fmt(times[i],2)+' s · '+(i+1)+' / '+race.n)
 }
 function raceJump(i){raceStop();race.i=i;raceDraw()}

@@ -10,7 +10,7 @@
 <div id="raceView" hidden>
 <div class="labGrid">
 <article class="card labMain">
-<div class="row between wrap labPad"><h2>轨迹叠加</h2><div class="row"><button id="race3d">3D</button><button id="raceFlat">俯视</button><button id="raceReset">复位</button></div></div>
+<div class="row between wrap labPad"><h2 id="raceGeometry">轨迹叠加</h2><div class="row"><button id="race3d">3D</button><button id="raceFlat">俯视</button><button id="raceReset">复位</button></div></div>
 <div class="row wrap" id="raceLegend"></div>
 <canvas id="raceMap" aria-label="拖动旋转，滚轮缩放，点击路径定位"></canvas>
 <div id="raceTransport" class="row"><button id="racePlay">▶ 播放</button><select id="raceRate" aria-label="回放速度"><option>1×</option><option>2×</option><option>5×</option><option>10×</option></select><input type="range" min="0" id="raceSeek" aria-label="对比帧"><output id="raceTime"></output></div>
@@ -19,6 +19,8 @@
 <div class="row wrap between"><h2>共同样本评分</h2><select id="raceMetric" aria-label="评分指标"></select></div>
 <div id="raceSupport"></div>
 <div id="raceScores"></div>
+<div class="labSections"><div class="row between wrap"><h2>分段 RMSE</h2><small id="segCaption">按参考里程 · 点击定位段内峰值</small></div>
+<div id="raceSections"></div><div id="raceSectionText" class="row wrap"></div></div>
 <div class="labFoot"><small>共同样本 RMSE 越小越好 · 覆盖率按各自有效样本计算</small><p id="raceInsight"></p></div>
 </article>
 </div>
@@ -26,7 +28,12 @@
 <div class="row between wrap"><h2 id="raceMeasure">逐帧误差</h2><div class="row wrap"><div class="row wrap" id="raceCurrent"></div><button id="racePeak">共同峰值 ↗</button></div></div>
 <canvas id="raceSeries" aria-label="误差随时间变化，点击跳转"></canvas>
 </article>
-<div id="raceAnalytics"></div>
+<div id="raceAnalytics" class="labGrid">
+<article class="card labPad"><div class="row wrap between"><h2>经验累积分布 · CDF</h2><small id="distLabel"></small></div>
+<canvas id="cdfPlot" aria-label="横轴误差，纵轴为不超过该误差的共同样本比例"></canvas>
+<small>横轴为误差，纵轴为误差不超过该值的样本比例。曲线越靠左，同分位误差越小。</small></article>
+<article class="card labPad"><div class="row wrap between"><h2>误差箱线图</h2><small>最小 / Q1 / 中位 / Q3 / 最大</small></div>
+<canvas id="boxPlot" aria-label="上下须为最大最小值，箱体覆盖中间百分之五十"></canvas><div id="quantiles"></div></article></div>
 </div></section>
 <dialog id="raceDialog">
 <div class="row between"><h1>导入多算法轨迹</h1><button data-close>关闭</button></div>
