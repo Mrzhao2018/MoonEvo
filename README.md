@@ -10,13 +10,25 @@
 
 ## 浏览器快速开始
 
-1. 在 [GitHub Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) 打开最近一次成功的 v0.6 构建，下载 **Artifacts → MoonEvo-Studio**。解压后用支持 WasmGC 的浏览器打开 `MoonEvo-Studio.html`。也可以按下方命令从源码生成。
+1. 在 [GitHub Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) 打开最近一次成功的 v0.7 构建，下载 **Artifacts → MoonEvo-Studio**。解压后用支持 WasmGC 的浏览器打开 `MoonEvo-Studio.html`。也可以按下方命令从源码生成。
 2. 默认打开 **十机 · 穿越窄道**，停在 9 号机偏差最大的 4.60 秒。点击 **巡航接近** 从头播放，或点击俯视航线跳转。俯视图的空心点代表水平位置相同、高度不同的 5、6 号机。
 3. 点击 **导入轨迹**，分别拖入参考和估计数据，选择格式并开始分析。点击曲线查看原始行，从右上角导出本次结果。
 
 队形视图跟随参考中心，默认只标注选中的成员。多个成员位于同一空间点时，点击同位标记可轮换选中，也可通过下方成员列表选择。播放时仅在相邻且相隔不超过 100 ms 的有效位置之间补绘画面。暂停、逐帧、指标与导出均使用实际评估帧。
 
 工作台在 Web Worker 内运行 HTML 内嵌的 MoonBit WasmGC 模块。无需服务器，页面不上传轨迹。导出的报告可能包含原始行号和数据来源。
+
+### v0.7 · 从超限事件跳回现场
+
+**异常时间轴** 默认按 0.10 m 的原始位置误差检测。点击开始、峰值或恢复按钮，查看对应成员的轨迹与原始行。输入新的跟踪阈值并点击 **重新分析**。该值用于当前页面后续分析，与最小机间距提醒相互独立。
+
+![9 号机在 2.95 秒首次超限，6.30 秒回到阈值内](docs/studio-events.png)
+
+展开 **控制表现**，点击 9 号机的 Y 轴时移。程序选取了 2.10–5.90 秒的参考运动段，从位置增量估计出 1.20 秒滞后。该值恰好与合成实验的预设一致。实际日志还需核查时钟与采样条件。
+
+![各成员的速度、加速度与分轴时移](docs/studio-control.png)
+
+右上角 **导出** 提供 Markdown、事件 CSV、LaTeX 表格、SVG 概览、完整 JSON 和逐帧 CSV。在 **实验对比** 中可另存共同样本的 Markdown 表格。详见[诊断定义与限制](docs/diagnostics.md)。
 
 ### 编队变形时，怎样找出掉队的飞机？
 
@@ -81,10 +93,12 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 & $exe demo pair --out out/pair
 & $exe demo direction --out out/direction
 & $exe demo tetra --out out/tetra
-& $exe eval --config examples/pair.json --out out/custom
+& $exe eval --config examples/pair.json --out out/custom --threshold-m 0.10
 ```
 
 `demo` 生成可直接打开的专用 `studio.html` 回放。自定义 `eval` 输出统计、逐帧数据、配准变换和 SVG 概览。配置中路径相对于 JSON 文件。退出码 0 表示成功，2 表示命令、配置或输出目录无效，1 表示读取、计算或写入失败。
+
+在评估、演示或实飞命令末尾追加 `--threshold-m` 和正数即可调整阈值。新增输出包括 `events.csv`、`report.md`、`metrics.tex`，对比命令另存 `comparison.md`。
 
 ### 三个可复现实验
 
