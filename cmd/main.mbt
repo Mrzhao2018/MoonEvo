@@ -65,6 +65,10 @@ fn demo(name : String, out : String) -> @e.Config raise {
 
 ///|
 fn execute(args : Array[String]) -> Unit raise {
+  if args.length() >= 6 && args[1] == "compare" && args[2] == "--out" {
+    compare_runs(args[3], args[4:].to_owned())
+    return
+  }
   let (op, name, folder) = match args {
     [_, "demo", n, "--out", path] if n == "pair" || n == "tetra" =>
       ("demo", n, path)
@@ -72,7 +76,7 @@ fn execute(args : Array[String]) -> Unit raise {
     [_, "eval", "--config", path, "--out", dest] => ("eval", path, dest)
     _ => {
       println(
-        "moonevo demo pair|tetra --out DIR | eval --config FILE --out DIR | flight --data DIR --out DIR",
+        "moonevo demo pair|tetra --out DIR | eval --config FILE --out DIR | flight --data DIR --out DIR | compare --out DIR RUN1 RUN2 ...",
       )
       @env.exit(2)
     }

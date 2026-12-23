@@ -198,6 +198,27 @@ with tempfile.TemporaryDirectory() as work:
         assert len(gaps) == n["valid"]
         compare("studio nearest", n["distance"], min(gaps))
         compare("studio pair IDs", np.linalg.norm(np.subtract(pts[n["a"]],pts[n["b"]])), min(gaps))
+    # Compare only identical anchor timestamps with valid samples on every side.
+    config = json.loads((tmp / "tetra/config.json").read_text())
+    config["estimate"][0]["path"] = "reference.csv"
+    config["eval_ns"] = ["16000000000","19000000000"]
+    job = tmp / "tetra/partial.json"
+    job.write_text(json.dumps(config))
+    run("eval", "--config", job, "--out", tmp / "partial")
+    run("compare","--out",tmp / "results", tmp / "tetra",tmp / "partial")
+    comparison = json.loads((tmp/"results/comparison.json").read_text())
+    matched = {row["metric"]:row for row in comparison["rows"]}
+    assert matched["raw:1"]["common"] == 60 and matched["raw:4"]["common"] == 40
+    assert matched["holdout:9"]["common"] == 40
+    assert [x["available"] for x in matched["holdout:9"]["runs"]] == [380,60]
+    assert matched["raw:1"]["runs"][1]["rmse_m"] == 0
+    config["eval_ns"] = ["0","1000000000"]
+    job.write_text(json.dumps(config))
+    run("eval","--config",job,"--out",tmp/"early")
+    run("compare","--out",tmp/"disjoint",tmp/"tetra",tmp/"partial",tmp/"early")
+    for row in json.loads((tmp/"disjoint/comparison.json").read_text())["rows"]:
+        assert row["common"] == 0 and all(x["rmse_m"] is None for x in row["runs"])
+    run("compare","--out",tmp/"mismatch",tmp/"tetra",tmp/"pair",status=1)
     if flight:
         run("flight", "--data", flight, "--out", tmp / "flight")
         private = replay_data(tmp / "flight")

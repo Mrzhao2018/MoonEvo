@@ -36,9 +36,28 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 使用空目录或新目录。复制 [配置范本](examples/pair.json)，把路径改成相对于配置文件的路径。退出码 0 表示成功，2 表示命令、配置或输出目录无效，1 表示读取、计算或写入失败。
 
-## MoonEvo Studio · 双机回放预览
+## MoonEvo Studio · 离线三维回放
 
 运行 `demo pair` 后，双击输出目录中的 **studio.html**。这个独立页面内含合成样本和 MoonBit 计算结果，无需服务器。点击间距曲线可跳转，拖动时间轴或逐帧查看输入行。切换逐机对齐与共享对齐，检查为什么位置误差变了，原始间距却保持不变。拖动旋转三维轨迹，滚轮缩放，或切换到等比例 XY 俯视图。
+
+运行 `demo tetra` 后打开 `out/tetra/studio.html`。选中跟随机，切换至“仿射留出”，点击“全队最大”定位到 9 号机。选择“最低体积比”对照实线和虚线，观察领机由四面体降为平面。十机视图跟随参考队形中心自动取景，距离以数值为准。
+
+“间距提醒”接受以米为单位的正数，只统计同一快照中有测量值的机对。点击“下一次低于阈值”可逐帧定位。阈值由使用者设定，采样间隔内的最小距离未知。该功能仅用于离线复盘。
+
+### 多实验对比
+
+```powershell
+# 用参考轨迹本身作为理想对照，保留模板和时间轴
+$cfg = Get-Content out/tetra/config.json -Raw | ConvertFrom-Json
+$cfg.estimate[0].path = "reference.csv"
+$cfg | ConvertTo-Json -Depth 12 | Set-Content out/tetra/ideal.json -Encoding utf8NoBOM
+& $exe eval --config out/tetra/ideal.json --out out/ideal
+& $exe compare --out out/compare out/tetra out/ideal
+```
+
+在 PowerShell 7 中运行上述命令。打开 `out/compare/studio.html`，切换目标跟踪与仿射留出。可以追加更多结果目录。按每个机器人、每项指标分别取完全相同的纳秒时间戳交集，计算原始位置误差或留出误差的 RMSE，同时显示各自可用帧数。无共同帧时结果为空。共同时间戳和米制数值保存在 `comparison.json`。
+
+仅比较同一任务及时间原点的实验。程序核对来源标签、坐标系、时钟、锚机、时间容差、模板及机器人集合，但不能自动证明任务相同。不同元数据布局可能被拒绝。比较不重新配准，不做时钟漂移校正。
 
 ## 十机实验
 
@@ -54,12 +73,12 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 ## English quick start
 
-MoonEvo compares individual and shared rigid fits, inter-robot spacing and affine formation quality. Run `moon update` followed by `./scripts/check.ps1` in PowerShell with MoonBit and x64 MSVC installed. The script builds the CLI, runs native tests and checks two synthetic experiments. Open the output SVGs offline. The pair demo also writes a self-contained studio.html with a timeline, frame stepping and three alignment views.
+MoonEvo compares individual and shared rigid fits, inter-robot spacing and affine formation quality. Run `moon update` followed by `./scripts/check.ps1` in PowerShell with MoonBit and x64 MSVC installed. The script builds the CLI, runs native tests and checks two synthetic experiments. Open the output SVGs offline. Both demos produce a standalone 3D studio.html. Use the pair replay to switch alignment modes or the tetra replay to inspect peaks, formation rank and closest pairs. Run `compare --out out/compare RUN1 RUN2` to compare raw tracking and holdout RMSE on common timestamps.
 
 Use the commands above with a fresh output directory. Edit [pair.json](examples/pair.json) to evaluate other trajectories. CSV timestamps are integer nanoseconds. TUM timestamps are decimal seconds and quaternions use xyzw. Python is optional for independent numerical checks.
 
 ## 项目与许可
 
-项目源于作者的多机编队实验。公开示例全部由 MoonBit 生成。实验原始日志、恢复脚本和实飞图表不随仓库分发。当前版本为本地开发成果的首次公开基线。
+项目源于作者的多机编队实验。公开示例全部由 MoonBit 生成。实验原始日志、恢复脚本和实飞图表不随仓库分发。
 
 [Apache-2.0](LICENSE) · [参与开发与 AI 辅助说明](CONTRIBUTING.md) · [后续工作](ROADMAP.md)

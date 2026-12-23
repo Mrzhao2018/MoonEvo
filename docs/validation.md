@@ -17,7 +17,7 @@ uv pip install --python .work/ref/Scripts/python.exe -r validation/requirements.
 
 ## 验收结果
 
-- `moon fmt --check` 和 `moon check --target native --deny-warn` 通过。12 组原生测试通过，含公开接口测试、合成五场景、奇异和病态模板、镜像、极小尺度、缺帧、时钟边界、配对覆盖和 SVG 曲线存在性。
+- `moon fmt --check` 和 `moon check --target native --deny-warn` 通过。13 组原生测试（含 Studio 最近机对测试）通过，含公开接口测试、合成五场景、奇异和病态模板、镜像、极小尺度、缺帧、时钟边界、配对覆盖和 SVG 曲线存在性。
 - 双机 201 帧。逐机、共享、机间距离绝对误差的 RMSE 分别为 4.19×10⁻¹⁶、0.10000000000000053、0.20000000000000007 m。共同旋转平移对照、RPE 测试通过。
 - 十机 400 帧。9 号的 0.12 m 异常首次出现在 5.00 s，末次出现在 6.95 s。压平时实测秩 2，目标秩 3。17–18 s 缺领机，留出有效 380 帧，未受影响的 1、7 机对有效 400 帧。
 - Python 3.10、NumPy 2.2.6、SciPy 1.15.3、evo 1.38.0。用 65 个非平凡姿态的 TUM 样本，步长 3，evo 平移 APE 最大差 0，RPE 最大差 4.44×10⁻¹⁵ m。NumPy 与 MoonBit 的旋转矩阵、平移和对齐后误差最大差均小于 7×10⁻¹⁵。合成仿射残差最大差小于 7×10⁻¹⁶ m。比较容差为绝对 1e−8 加相对 1e−8。
