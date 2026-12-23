@@ -1,4 +1,4 @@
-# MoonEvo v0.9 · MoonBit 开发指南 / Developer guide
+# MoonEvo v1.0.0-rc.1 · MoonBit 开发指南 / Developer guide
 
 ## 从源码接入 / Local workspace
 
@@ -16,7 +16,7 @@ mkdir client
 ~~~moonbit
 name = "local/client"
 import {
-  "mrzhao2018/moonevo@0.9.0",
+  "mrzhao2018/moonevo@1.0.0-rc.1",
 }
 ~~~
 

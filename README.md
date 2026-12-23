@@ -10,13 +10,21 @@
 
 ## 浏览器快速开始
 
-1. 在 [GitHub Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) 打开最近一次成功的 v0.9 构建，下载 **Artifacts → MoonEvo-Studio**。解压后用支持 WasmGC 的浏览器打开 `MoonEvo-Studio.html`。也可以按下方命令从源码生成。
+1. 在 [GitHub Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) 打开最近一次成功的 main 构建，下载 **Artifacts → MoonEvo-Studio**。解压后用支持 WasmGC 的浏览器打开 `MoonEvo-Studio.html`。也可以按下方命令从源码生成。
 2. 默认打开 **十机 · 穿越窄道**，停在 9 号机偏差最大的 4.60 秒。点击 **巡航接近** 从头播放，或点击俯视航线跳转。俯视图的空心点代表水平位置相同、高度不同的 5、6 号机。
 3. 点击 **导入轨迹**，分别拖入参考和估计数据，选择格式并开始分析。点击曲线查看原始行，从右上角导出本次结果。
 
 队形视图跟随参考中心，默认只标注选中的成员。多个成员位于同一空间点时，点击同位标记可轮换选中，也可通过下方成员列表选择。播放时仅在相邻且相隔不超过 100 ms 的有效位置之间补绘画面。暂停、逐帧、指标与导出均使用实际评估帧。
 
 工作台在 Web Worker 内运行 HTML 内嵌的 MoonBit WasmGC 模块。无需服务器，页面不上传轨迹。导出的报告可能包含原始行号和数据来源。
+
+### v1.0.0-rc.1 · 候选版
+
+[兼容性与验收步骤](docs/compatibility.md) · [MoonBit 示例](docs/developers.md)
+
+- 播放中直接切换 0.5×、1×、2×。导入 JSON 会立即锁定由配置决定的参数，清空后恢复编辑。
+- 多实验对比先检查各自的明细和摘要。出现不一致时，用同一次运行生成的完整目录重新对比。
+- 配置错误、无效事件阈值或没有评估帧时，库会在调用明细回调前报错。
 
 ### v0.9 · 批量评估与 MoonBit 接入
 

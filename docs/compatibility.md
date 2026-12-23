@@ -1,0 +1,44 @@
+# MoonEvo 1.0.0-rc.1 兼容性与验收
+
+这是候选版。命令行、Studio 页脚和 summary.json 中的 version 应一致。报告格式版本 schema_version 独立编号，当前为整数 1。
+
+## 已验证范围
+
+| 入口 | 验证环境 | 使用方式 |
+|---|---|---|
+| 命令行 | Windows x64 | [便携包](portable.md)或使用 MSVC 构建 |
+| Studio | Windows x64、支持 WasmGC 的 Edge | 单个 HTML 离线打开，使用 Web Worker |
+| 核心库 | Native 和 WasmGC | [本地 MoonBit 工作区](developers.md) |
+
+其他平台尚未纳入兼容性测试。浏览器单个输入文件上限为 16 MiB，另有机器人数量和样本预算限制。大文件建议使用命令行。
+
+## 数据接口
+
+- 配置沿用 [v0.9 双机示例](../examples/pair.json)和[字段约定](methods.md)。程序构造的 Config 也检查输入描述、时钟、时间窗口和配准参数。传入解析好的 Pose 时，调用者须先应用时间偏移。
+- 报告读取方先核对 schema_version，再按键读取字段，允许新增字段。纳秒时间戳以十进制字符串传递，避免 JavaScript 精度损失。指标的 total 包括无效样本，valid 为有效样本数。没有有效样本时统计量为 null。
+- compare 需要同一运行的 summary.json 和 samples.csv。对每次运行分别核对参与对比的序列、帧数、内部时间轴、有效数和 RMSE。不同运行仍可使用不同评估窗口。统计核对不能证明两个文件来自同一实验，也不会核对未参与对比的指标。
+- evaluate_stream 的 emit 接收表头和明细。后续计算或回调仍可能失败，持久化时建议先暂存，收到完整 Report 后再提交。使用 --no-samples 的目录无法用于 compare。
+- [公共接口清单](../pkg.generated.mbti)在 CI 重新生成并核对。变更接口时需同步清单和调用示例。报告兼容性由[独立断言](../validation/contract.cjs)检查。
+
+## 从仓库根目录复现
+
+使用 PowerShell 7、MoonBit、MSVC 和 Node.js。输出目录须为新目录。
+
+~~~powershell
+moon update
+moon fmt --check
+./scripts/check.ps1 -Out out/accept
+moon info --target native
+git diff --exit-code -- pkg.generated.mbti
+moon test . --target wasm-gc
+moon build browser --target wasm-gc --release
+node validation/contract.cjs out/accept
+node validation/wasm.cjs out/accept
+node validation/labels.cjs out/accept/tetra/studio.html
+node browser/build.cjs
+./scripts/package.ps1 -Out out/portable-rc
+npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+node validation/studio.cjs out/portable-rc/MoonEvo-Studio.html
+~~~
+
+双机示例逐机配准后位置 RMSE 接近零，间距误差仍为 0.20 m。十机窄道示例在 4.60 s 出现 9 号机最大横向偏差。离线测试覆盖倍速切换、4,000 个共同样本、配置锁定、空配置报错和重新导入。

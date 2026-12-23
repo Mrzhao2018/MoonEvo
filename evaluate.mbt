@@ -1,5 +1,5 @@
 ///|
-pub const VERSION = "0.9.0"
+pub const VERSION = "1.0.0-rc.1"
 
 ///|
 pub(all) struct Trace {

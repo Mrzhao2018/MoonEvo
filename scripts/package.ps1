@@ -1,8 +1,9 @@
 # Run after scripts/check.ps1 and node browser/build.cjs
+param([string]$Out = 'out/MoonEvo-Windows-x64')
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
-  $dir = 'out/MoonEvo-Windows-x64'
+  $dir = $Out
   if (Test-Path "$dir.zip") { throw "Archive already exists: $dir.zip" }
   New-Item -ItemType Directory -Path $dir | Out-Null
   New-Item -ItemType Directory -Path "$dir/examples" | Out-Null
@@ -10,6 +11,7 @@ try {
   Copy-Item -LiteralPath 'examples/pair.json','examples/reference.csv','examples/estimate.csv' -Destination "$dir/examples"
   $version = & "$dir/moonevo.exe" --version
   if ($LASTEXITCODE -or !$version -or !(Select-String -SimpleMatch "version = ""$version""" moon.mod)) { throw 'Version mismatch' }
+  if (!(Select-String -SimpleMatch "MoonEvo Studio · v$version" -LiteralPath "$dir/MoonEvo-Studio.html" -Quiet)) { throw 'Studio version mismatch' }
   $usage = & "$dir/moonevo.exe" --help
   if ($LASTEXITCODE -or !($usage -match '--no-samples')) { throw 'Missing help' }
   Compress-Archive -Path "$dir/*" -DestinationPath "$dir.zip"
