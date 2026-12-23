@@ -73,6 +73,48 @@ fn Collector::plot(c : Collector, key : String, p : (Double, Double)?) -> Unit {
 }
 
 ///|
+// Bind repeated per-robot keys once. Register on first use to retain
+// report order and omit metrics that never receive a sample.
+priv struct Series {
+  id : String
+  metric : String
+  name : String
+  bucket : Bucket
+}
+
+///|
+fn series(id : String, metric : String) -> Series {
+  {
+    id,
+    metric,
+    name: metric + ":" + id,
+    bucket: {
+      values: [],
+      total: 0,
+      peak: -1.0,
+      first: 0L,
+      last: 0L,
+      reason: "",
+    },
+  }
+}
+
+///|
+fn Series::record(
+  s : Series,
+  c : Collector,
+  t : Int64,
+  value : Double?,
+  lines : String,
+  why : String,
+) -> Unit raise {
+  if s.bucket.total == 0 {
+    c.data[s.name] = s.bucket
+  }
+  c.collect(s.bucket, t, s.id, s.metric, value, lines, why)
+}
+
+///|
 fn Collector::record(
   c : Collector,
   t : Int64,
@@ -85,12 +127,21 @@ fn Collector::record(
   let bucket = c.data.get_or_init(key + ":" + id, fn() {
     { values: [], total: 0, peak: -1.0, first: t, last: t, reason: "", }
   })
+  c.collect(bucket, t, id, key, value, lines, why)
+}
+
+///|
+fn Collector::collect(
+  c : Collector,
+  bucket : Bucket,
+  t : Int64,
+  id : String,
+  key : String,
+  value : Double?,
+  lines : String,
+  why : String,
+) -> Unit raise {
   bucket.total += 1
-  let row = match c.trace.lines.get(t) {
-    Some(x) => x.to_string()
-    None => ""
-  }
-  let flag = c.trace.fallback.get_or_default(t, "")
   match value {
     Some(x) => {
       bucket.values.push(x)
@@ -101,15 +152,18 @@ fn Collector::record(
       } else if (x.abs() - bucket.peak).abs() < 1.0e-12 {
         bucket.last = t
       }
-      if c.emit is Some(write) {
-        write("\{t},\{id},\{key},\{x},1,,\{lines},\{row},\{flag}\n")
-      }
     }
-    None => {
-      bucket.reason = why
-      if c.emit is Some(write) {
-        write("\{t},\{id},\{key},,0,\{why},\{lines},\{row},\{flag}\n")
-      }
+    None => bucket.reason = why
+  }
+  if c.emit is Some(write) {
+    let row = match c.trace.lines.get(t) {
+      Some(x) => x.to_string()
+      None => ""
+    }
+    let flag = c.trace.fallback.get_or_default(t, "")
+    match value {
+      Some(x) => write("\{t},\{id},\{key},\{x},1,,\{lines},\{row},\{flag}\n")
+      None => write("\{t},\{id},\{key},,0,\{why},\{lines},\{row},\{flag}\n")
     }
   }
 }
@@ -443,7 +497,22 @@ pub fn evaluate_stream(
   }
   let shapes : Array[Json] = []
   let repeats : Map[String, Int32] = Map([])
-  let run_lengths : Map[String, Int32] = Map([])
+  let run_lengths = Array::make(ids.length(), 0)
+  let sources : Map[String, String] = Map([])
+  let channels = ids.map(id => {
+    (
+      series(id, "raw"),
+      series(id, "dx"),
+      series(id, "dy"),
+      series(id, "dz"),
+      series(id, "rpe"),
+      "ref:" + id,
+      modes.map(mode => {
+        let k = if mode == "shared" { "shared" } else { "individual:" + id }
+        (series(id, mode), transforms[k])
+      }),
+    )
+  })
   let mut full = 0
   let mut previous_valid = true
   let mut smallest = 1.0e300
@@ -499,9 +568,9 @@ pub fn evaluate_stream(
       }
     }
     // Compute each member's source label once per tick, not twice per pair.
-    let sources : Map[String, String] = Map([])
-    for id in ids {
-      let valid = complete(f, [id], span)
+    for slot, id in ids {
+      let (raw, dx, dy, dz, rpe_series, ref_key, aligned_series) = channels[slot]
+      let valid = if ids.length() == 1 { ok } else { complete(f, [id], span) }
       if on_pose is Some(visit) {
         visit(t, id, f.y.get(id).map(p => p.p), f.x.get(id).map(p => p.p))
       }
@@ -515,11 +584,11 @@ pub fn evaluate_stream(
       let delta = if valid { Some(f.x[id].p.sub(f.y[id].p)) } else { None }
       let why = "missing_or_span"
       let err = delta.map(d => d.norm())
-      c.record(t, id, "raw", err, lines, why)
-      c.plot("raw:" + id, err.map(x => (sec, x)))
-      c.record(t, id, "dx", delta.map(d => d.x), lines, why)
-      c.record(t, id, "dy", delta.map(d => d.y), lines, why)
-      c.record(t, id, "dz", delta.map(d => d.z), lines, why)
+      raw.record(c, t, err, lines, why)
+      c.plot(raw.name, err.map(x => (sec, x)))
+      dx.record(c, t, delta.map(d => d.x), lines, why)
+      dy.record(c, t, delta.map(d => d.y), lines, why)
+      dz.record(c, t, delta.map(d => d.z), lines, why)
       if !tr.lines.is_empty() {
         if id == "7" {
           if tr.fallback.get(t) == Some(id) {
@@ -542,24 +611,19 @@ pub fn evaluate_stream(
           repeats[id] = repeats.get_or_default(id, 0) + 1
         }
       }
-      run_lengths[id] = if valid {
-        run_lengths.get_or_default(id, 0) + 1
-      } else {
-        0
-      }
+      run_lengths[slot] = if valid { run_lengths[slot] + 1 } else { 0 }
       if i >= cfg.step {
         let start = i - cfg.step
-        let cont = run_lengths[id] > cfg.step
+        let cont = run_lengths[slot] > cfg.step
         let g = evals[start]
         let value = if cont {
           rpe(g.y[id], f.y[id], g.x[id], f.x[id])
         } else {
           None
         }
-        c.record(
+        rpe_series.record(
+          c,
           t,
-          id,
-          "rpe",
           value,
           if emit is None {
             ""
@@ -573,18 +637,15 @@ pub fn evaluate_stream(
           },
         )
       }
-      for mode in modes {
-        let k = if mode == "shared" { "shared" } else { "individual:" + id }
-        let tf = transforms[k]
+      for (channel, tf) in aligned_series {
         let aligned = if ok && tf is Some(a) {
           Some(a.apply(f.x[id].p))
         } else {
           None
         }
-        c.record(
+        channel.record(
+          c,
           t,
-          id,
-          mode,
           aligned.map(p => p.sub(f.y[id].p).norm()),
           lines,
           if !ok {
@@ -593,10 +654,10 @@ pub fn evaluate_stream(
             "degenerate"
           },
         )
-        c.plot(mode + ":" + id, aligned.map(p => (p.x, p.y)))
+        c.plot(channel.name, aligned.map(p => (p.x, p.y)))
       }
       c.plot(
-        "ref:" + id,
+        ref_key,
         if valid {
           Some((f.y[id].p.x, f.y[id].p.y))
         } else {
@@ -698,6 +759,18 @@ pub fn evaluate_stream(
     }
   }
   for mode in ["raw"] + modes {
+    if ids.length() == 1 {
+      let single = metrics[mode + ":" + ids[0]]
+      if single.valid == 0 {
+        if mode == "raw" || mode == cfg.alignment {
+          fail("no valid samples: \{mode}")
+        }
+        metrics[mode + ":team"] = stats([], evals.length())
+      } else {
+        metrics[mode + ":team"] = single
+      }
+      continue
+    }
     let all = []
     for id in ids {
       for x in c.data[mode + ":" + id].values {
