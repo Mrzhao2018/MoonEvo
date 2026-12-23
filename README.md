@@ -6,17 +6,17 @@
 
 [浏览器快速开始](#浏览器快速开始) · [原生工具](#原生工具) · [算法与数据格式](docs/methods.md) · [MILUV 实验](docs/miluv.md) · [路线图](ROADMAP.md) · [English](#english-quick-start)
 
-### 百万帧配对评估 · 3.75 秒
+### 百万帧配对评估 · 4.02 秒
 
-在同一台 Windows 电脑上，MoonEvo Native 处理百万帧合成轨迹的**速度为 evo 1.38.0 Python API 的 21.58 倍，峰值内存低 62.9%**。
+在同一台 Windows 电脑上，MoonEvo Native 处理百万帧合成轨迹的**速度为 evo 1.38.0 Python API 的 19.29 倍，峰值内存低 62.8%**。
 
 | 百万帧 TUM · 三轮中位数 | MoonEvo Native | evo Python API |
 |---|---:|---:|
-| 进程总耗时（含启动、读入） | **3.75 s** | 80.91 s |
-| 其中三项指标计算 | **1.36 s** | 35.68 s |
-| 峰值工作集 | **575 MiB** | 1,548 MiB |
+| 进程总耗时（含启动、读入） | **4.02 s** | 77.50 s |
+| 其中三项指标计算 | **1.33 s** | 33.33 s |
+| 峰值工作集 | **576 MiB** | 1,548 MiB |
 
-测试使用已配对的参考与估计轨迹，计算原始 APE、相邻帧 RPE 和刚体配准后 APE 的平移误差。另测常规 CLI，含关联、诊断和报告，关闭逐样本导出后为 **8.37 s**。速度比仅适用于上述预配对测试。
+测试使用已配对的参考与估计轨迹，计算原始 APE、相邻帧 RPE 和刚体配准后 APE 的平移误差。另测常规 CLI，含关联、诊断和报告，关闭逐样本导出后为 **9.07 s**。速度比仅适用于上述预配对测试。
 
 [完整结果与复现命令](docs/benchmark.md) · [逐轮计时](docs/suite-runs.csv) · [交互报告（下载后打开）](docs/benchmark.html) · [精度验证](#验证)
 
@@ -262,7 +262,7 @@ node validation/wasm.cjs out/check
 
 ## English quick start
 
-**One million pre-paired poses in 3.75 s.** MoonEvo Native ran **21.58×** as fast as the evo 1.38.0 Python API with **62.9% less peak working set** on our Windows host. This [three-run benchmark](docs/benchmark.md) includes startup, TUM input and three translation metrics. [Raw timings](docs/suite-runs.csv)
+**One million pre-paired poses in 4.02 s.** MoonEvo Native ran **19.29×** as fast as the evo 1.38.0 Python API with **62.8% less peak working set** on our Windows host. This [three-run benchmark](docs/benchmark.md) includes startup, TUM input and three translation metrics. [Raw timings](docs/suite-runs.csv)
 
 MoonEvo evaluates individual trajectories, relative poses and formation geometry in MoonBit. Run `moon update`, `moon build browser --target wasm-gc --release` and `node browser/build.cjs`. Open `out/MoonEvo-Studio.html` in a WasmGC-capable browser. In the default corridor example, select **演示导览** to replay the peak, inspect affected pairs and compare with a synchronized baseline. Choose a built-in experiment or drop one UTF-8 file per side. CSV uses integer nanoseconds and TUM uses decimal seconds. Positions are in metres and quaternion order is xyzw. Computation stays on the device.
 
