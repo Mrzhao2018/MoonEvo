@@ -1,0 +1,37 @@
+{
+  "reference": [
+    {
+      "path": "reference.csv",
+      "format": "csv",
+      "id": "",
+      "offset_ns": "0",
+      "frame": "world",
+      "clock": "mission",
+      "source": "synthetic"
+    }
+  ],
+  "estimate": [
+    {
+      "path": "estimate.csv",
+      "format": "csv",
+      "id": "",
+      "offset_ns": "0",
+      "frame": "world",
+      "clock": "mission",
+      "source": "synthetic"
+    }
+  ],
+  "anchor": "A",
+  "tolerance_ns": "0",
+  "max_span_ns": "0",
+  "alignment": "all",
+  "step": 1,
+  "fit_ns": [],
+  "eval_ns": [],
+  "leaders": [],
+  "template": {},
+  "pairs": [],
+  "max_condition": 100000000,
+  "trace": "",
+  "checks": ""
+}

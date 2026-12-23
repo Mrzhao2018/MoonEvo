@@ -1,0 +1,171 @@
+"""Independent NumPy and evo comparisons. No network or flight log required."""
+import csv
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+import evo
+from evo.core import metrics
+from evo.core.trajectory import PosePath3D
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+exe = Path(sys.argv[1]).resolve()
+flight = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
+maxima = {}
+
+
+def compare(label, actual, expected):
+    a, b = np.asarray(actual), np.asarray(expected)
+    np.testing.assert_allclose(a, b, atol=1e-8, rtol=1e-8)
+    maxima[label] = max(maxima.get(label, 0), float(np.max(np.abs(a - b))))
+
+
+def run(*args, status=0):
+    r = subprocess.run([exe, *args], capture_output=True)
+    assert r.returncode == status, (args, r.returncode, r.stdout, r.stderr)
+
+
+def read(path):
+    with path.open(encoding="utf8", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def load(folder):
+    ET.parse(folder / "overview.svg")
+    s = json.loads((folder / "summary.json").read_text(encoding="utf8"))
+    assert s["alignment"] == json.loads((folder / "alignment.json").read_text(encoding="utf8"))
+    data = {}
+    for x in read(folder / "samples.csv"):
+        k = x["metric"] + ":" + x["id"]
+        if x["valid"] == "1":
+            data.setdefault(k, []).append(float(x["value"]))
+        else:
+            assert x["reason"] and not x["value"]
+    for k, vals in data.items():
+        a = np.asarray(vals)
+        m = s["metrics"][k]
+        assert m["valid"] == len(a)
+        compare("statistics", [m[j] for j in ("mean", "rmse", "median", "p95", "maximum")],
+                [a.mean(), np.sqrt(np.mean(a*a)), np.median(a), np.quantile(a, .95), a.max()])
+    return s, data
+
+
+def random_tum(tmp, cfg):
+    rng = np.random.default_rng(20261223)
+    ref = rng.normal(size=(65, 3))
+    est = Rotation.from_rotvec([.2, -.8, 1.4]).apply(ref) + [2, 3, -4] + rng.normal(0, .01, ref.shape)
+    paths = []
+    for key, pos in (("reference", ref), ("estimate", est)):
+        q = Rotation.random(len(pos), random_state=rng).as_quat()
+        paths.append(PosePath3D(positions_xyz=pos, orientations_quat_wxyz=q[:, [3, 0, 1, 2]]))
+        name = key + ".tum"
+        cfg[key][0].update(format="tum", id="A", path=name)
+        with (tmp / name).open("w") as stream:
+            stream.write("# decimal seconds, xyzw\n\n")
+            for i, row in enumerate(np.c_[pos, q]):
+                stream.write(f"1700000000.{i:09d}  " + " ".join(map(str, row)) + "\n")
+    cfg["step"] = 3
+    job = tmp / "job.json"
+    job.write_text(json.dumps(cfg))
+    run("eval", "--config", job, "--out", tmp / "random")
+    s, data = load(tmp / "random")
+    for k, metric in (("raw:A", metrics.APE(metrics.PoseRelation.translation_part)),
+                      ("rpe:A", metrics.RPE(delta=3, all_pairs=True))):
+        metric.process_data(tuple(paths))
+        compare("evo " + k, data[k], metric.error)
+    u, _, vt = np.linalg.svd((est-est.mean(0)).T @ (ref-ref.mean(0)))
+    rot = vt.T @ np.diag([1, 1, np.linalg.det(vt.T @ u.T)]) @ u.T
+    tr = ref.mean(0) - rot @ est.mean(0)
+    fit = s["alignment"]["transforms"]["shared"]
+    compare("rotation", [[p[c] for c in "xyz"] for p in fit["r"]], rot)
+    compare("translation", [fit["t"][c] for c in "xyz"], tr)
+    compare("aligned", data["shared:A"], np.linalg.norm(est @ rot.T + tr - ref, axis=1))
+    cfg["step"] = 0
+    job.write_text(json.dumps(cfg))
+    run("eval", "--config", job, "--out", tmp / "bad", status=2)
+    cfg["step"] = 1
+    job.write_text(json.dumps(cfg))
+    (tmp / "reference.tum").write_text("1 0 0 0 0 0 0 0\n")
+    run("eval", "--config", job, "--out", tmp / "bad", status=1)
+
+
+def formation(folder, source=None):
+    s, data = load(folder)
+    cfg = s["config"]
+    leaders = cfg["leaders"]
+    q = {k: np.array([p[c] for c in "xyz"] + [1.]) for k, p in cfg["template"].items()}
+    points = {}
+    for row in read(source / "measured.csv" if source else folder / "estimate.csv"):
+        points.setdefault(row["t_ns"], {})[row["robot_id"]] = [float(row[k]) for k in "xyz"]
+    x = np.array([q[k] for k in leaders])
+    residuals = {k: [] for k in q if k not in leaders}
+    for row in s["shapes"]:
+        p = points[row["t_ns"]]
+        shape = row["actual"]
+        if not all(k in p for k in leaders):
+            assert shape is None
+            continue
+        fit = np.linalg.solve(x, np.array([p[k] for k in leaders]))
+        a = fit[:3].T
+        compare("affine", [[r[k] for k in "xyz"] for r in shape["a"]], a)
+        compare("offset", [shape["b"][k] for k in "xyz"], fit[3])
+        compare("singular values", shape["sigma"], np.linalg.svd(a, compute_uv=False))
+        compare("det", shape["determinant"], np.linalg.det(a))
+        for k in residuals:
+            residuals[k].append(np.linalg.norm(q[k] @ fit - p[k]))
+    for k, vals in residuals.items():
+        compare("holdout", data["holdout:" + k], vals)
+    if source:
+        base = json.loads((source / "validation.json").read_text())
+        for k, v in base["tracking_rmse_m"].items():
+            compare("flight tracking", s["metrics"]["raw:"+k]["rmse"], v)
+        for file in ["leader_plan.csv", "follower_command.csv"]:
+            for row in read(source / file):
+                p = points[row["t_ns"]][row["robot_id"]]
+                ref = [float(row[k]) for k in "xyz"]
+                i = times[row["t_ns"]]
+                compare("flight samples", data["raw:"+row["robot_id"]][i], np.linalg.norm(np.subtract(p, ref)))
+        flagged = {x["t_ns"] for x in read(source / "checks.csv") if x["robot_id"] == "7"}
+        errors = np.array(data["raw:7"])
+        keep = [t not in flagged for t in times]
+        assert s["metrics"]["unflagged:7"]["valid"] == sum(keep)
+        compare("fallback", s["metrics"]["unflagged:7"]["rmse"], np.sqrt(np.mean(errors[keep]**2)))
+        peak = read(source / "trace.csv")[int(errors.argmax())]
+        assert s["peaks"]["raw:7"]["first_jsonl_line"] == int(peak["jsonl_line"])
+        track = [p["7"] for p in points.values()]
+        assert s["repeats"].get("7", 0) == sum(a == b for a,b in zip(track,track[1:]))
+        assert s["metrics"]["rpe:7"]["rmse"] is None
+    else:
+        assert s["leader_gaps"] == [dict(start_ns="17000000000", end_ns="18000000000")]
+        assert s["peaks"]["holdout:9"]["first_ns"] == "5000000000"
+        assert s["peaks"]["holdout:9"]["last_ns"] == "6950000000"
+        for k in q:
+            compare("height", data["dz:"+k][160:240], .12)
+        for row in s["shapes"][240:320]:
+            assert row["actual"]["rank"] == 2 and row["actual"]["condition"] is None
+            assert row["target"]["rank"] == 3
+
+
+with tempfile.TemporaryDirectory() as work:
+    tmp = Path(work)
+    run("demo", "pair", "--out", tmp / "pair")
+    run("demo", "pair", "--out", tmp / "pair", status=2)
+    s, data = load(tmp / "pair")
+    dashed = [p for p in ET.parse(tmp / "pair/overview.svg").iter("{http://www.w3.org/2000/svg}path")
+              if p.get("stroke-dasharray") and p.get("d")]
+    assert len(dashed) == 5, "expected four reference trajectories and one spacing curve"
+    for key, val in {"distance:A|B": .2, "individual:A": 0., "shared:A": .1, "rpe:A": 0.}.items():
+        compare("pair", data[key], val)
+    random_tum(tmp, s["config"])
+    run("demo", "tetra", "--out", tmp / "tetra")
+    formation(tmp / "tetra")
+    if flight:
+        run("flight", "--data", flight, "--out", tmp / "flight")
+        times = {r["t_ns"]: i for i, r in enumerate(read(flight / "trace.csv"))}
+        formation(tmp / "flight", flight)
+print("numpy", np.__version__, "evo", evo.__version__, "seed 20261223")
+print(json.dumps(maxima, indent=2))

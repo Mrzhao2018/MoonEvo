@@ -1,0 +1,680 @@
+///|
+pub(all) struct Trace {
+  lines : Map[Int64, Int32]
+  fallback : Map[Int64, String]
+}
+
+///|
+pub fn trace(lines : String, checks : String) -> Trace raise {
+  let out : Trace = { lines: Map([]), fallback: Map([]), }
+  for i, text in [lines, checks] {
+    for row in text.split("\n") {
+      let a = row.trim().split(",").to_array()
+      if row.trim().is_empty() || a[0] == "t_ns" || a[0] == "jsonl_line" {
+        continue
+      }
+      if a.length() < 3 {
+        fail("bad trace")
+      }
+      if i == 0 {
+        let t = ns(a[0].to_owned())
+        if a.length() != 6 ||
+          a[4] != "True" ||
+          a[5] != "True" ||
+          out.lines.contains(t) {
+          fail("invalid or duplicate trace row")
+        }
+        out.lines[t] = @string.parse_int(a[1])
+      } else {
+        let t = ns(a[1].to_owned())
+        if !out.lines.contains(t) || out.fallback.contains(t) {
+          fail("unknown or duplicate fallback time")
+        }
+        out.fallback[t] = a[2].to_owned()
+      }
+    }
+  }
+  out
+}
+
+///|
+pub(all) struct Report {
+  summary : Json
+  alignment : Json
+  metrics : Map[String, Stats]
+  plots : Map[String, Array[(Double, Double)?]]
+}
+
+///|
+priv struct Bucket {
+  values : Array[Double]
+  mut total : Int32
+  mut peak : Double
+  mut first : Int64
+  mut last : Int64
+  mut reason : String
+}
+
+///|
+priv struct Collector {
+  data : Map[String, Bucket]
+  emit : (String) -> Unit
+  plots : Map[String, Array[(Double, Double)?]]
+  trace : Trace
+}
+
+///|
+fn Collector::plot(c : Collector, key : String, p : (Double, Double)?) -> Unit {
+  c.plots.get_or_init(key, fn() { [] }).push(p)
+}
+
+///|
+fn Collector::record(
+  c : Collector,
+  t : Int64,
+  id : String,
+  key : String,
+  value : Double?,
+  lines : String,
+  why : String,
+) -> Unit {
+  let bucket = c.data.get_or_init(key + ":" + id, fn() {
+    { values: [], total: 0, peak: -1.0, first: t, last: t, reason: "", }
+  })
+  bucket.total += 1
+  let row = match c.trace.lines.get(t) {
+    Some(x) => x.to_string()
+    None => ""
+  }
+  let flag = c.trace.fallback.get_or_default(t, "")
+  match value {
+    Some(x) => {
+      bucket.values.push(x)
+      if x.abs() > bucket.peak + 1.0e-12 {
+        bucket.peak = x.abs()
+        bucket.first = t
+        bucket.last = t
+      } else if (x.abs() - bucket.peak).abs() < 1.0e-12 {
+        bucket.last = t
+      }
+      (c.emit)("\{t},\{id},\{key},\{x},1,,\{lines},\{row},\{flag}\n")
+    }
+    None => {
+      bucket.reason = why
+      (c.emit)("\{t},\{id},\{key},,0,\{why},\{lines},\{row},\{flag}\n")
+    }
+  }
+}
+
+///|
+priv struct Frame {
+  t : Int64
+  x : Map[String, Pose]
+  y : Map[String, Pose]
+}
+
+///|
+fn complete(f : Frame, ids : Array[String], span : Int64) -> Bool {
+  let mut lo = @int64.MAX_VALUE
+  let mut hi = @int64.MIN_VALUE
+  for id in ids {
+    guard f.x.get(id) is Some(p) && f.y.get(id) is Some(q) else { return false }
+    for t in [p.t, q.t] {
+      if t < lo {
+        lo = t
+      }
+      if t > hi {
+        hi = t
+      }
+    }
+  }
+  within(lo, hi, span)
+}
+
+///|
+fn refs(f : Frame, id : String) -> String {
+  let line = fn(p : Pose?) {
+    match p {
+      Some(r) => "\{r.source}#\{r.line}"
+      None => "-"
+    }
+  }
+  line(f.y.get(id)) + "|" + line(f.x.get(id))
+}
+
+///|
+fn shape_json(s : Shape?) -> Json {
+  let j = nullable(s)
+  if j is Object(obj) && s is Some(a) && a.condition is None {
+    obj["condition"] = @json.null
+    obj["condition_reason"] = "rank_deficient"
+  }
+  j
+}
+
+///|
+fn shape_for(poses : Map[String, Pose], cfg : Config) -> Shape raise {
+  formation(
+    cfg.leaders.map(id => cfg.template[id]),
+    cfg.leaders.map(id => poses[id].p),
+    max_condition=cfg.max_condition,
+  )
+}
+
+///|
+fn diagnose(
+  c : Collector,
+  f : Frame,
+  cfg : Config,
+  ids : Array[String],
+  target : Shape?,
+  actual : Shape?,
+  sec : Double,
+  span : Int64,
+) -> Unit {
+  let t = f.t
+  let lines = cfg.leaders.map(id => refs(f, id)).join("|")
+  let why = "missing_leader_or_span"
+  for (prefix, s) in [("actual", actual), ("target", target)] {
+    for k in 0..<3 {
+      c.record(
+        t,
+        "team",
+        prefix + "_sigma" + (k + 1).to_string(),
+        s.map(x => x.sigma[k]),
+        lines,
+        why,
+      )
+    }
+    c.record(
+      t,
+      "team",
+      prefix + "_rank",
+      s.map(x => x.rank.to_double()),
+      lines,
+      why,
+    )
+    c.record(t, "team", prefix + "_det", s.map(x => x.determinant), lines, why)
+    c.record(t, "team", prefix + "_volume", s.map(x => x.volume), lines, why)
+    c.record(
+      t,
+      "team",
+      prefix + "_condition",
+      match s {
+        Some(x) => x.condition
+        None => None
+      },
+      lines,
+      if s is None {
+        why
+      } else {
+        "rank_deficient"
+      },
+    )
+    c.plot(prefix + "_volume", s.map(x => (sec, x.volume)))
+  }
+  for id in ids {
+    if cfg.leaders.contains(id) {
+      continue
+    }
+    let residual = if actual is Some(a) && complete(f, cfg.leaders + [id], span) {
+      Some(f.x[id].p.sub(a.predict(cfg.template[id])).norm())
+    } else {
+      None
+    }
+    c.record(
+      t,
+      id,
+      "holdout",
+      residual,
+      lines + "|" + refs(f, id),
+      "missing_leader_follower_or_span",
+    )
+    c.plot("holdout:" + id, residual.map(x => (sec, x)))
+  }
+}
+
+///|
+pub fn evaluate(
+  cfg : Config,
+  reference : Map[String, Array[Pose]],
+  estimate : Map[String, Array[Pose]],
+  tr : Trace,
+  emit : (String) -> Unit,
+) -> Report raise {
+  let ids = reference.keys().to_array()
+  ids.sort()
+  if !reference.contains(cfg.anchor) || ids.is_empty() {
+    fail("missing anchor")
+  }
+  if !["all", "shared", "individual", "none"].contains(cfg.alignment) ||
+    !cfg.max_condition.is_finite() ||
+    cfg.max_condition < 1.0 {
+    fail("invalid evaluation config")
+  }
+  let axis = reference[cfg.anchor].map(p => p.t)
+  let tol = ns(cfg.tolerance_ns)
+  let span = ns(cfg.max_span_ns)
+  if span < 0L || tol < 0L || cfg.step <= 0 {
+    fail("bad sync parameters")
+  }
+  let fw = interval(cfg.fit_ns)
+  let ew = interval(cfg.eval_ns)
+  let frames = axis.map(t => Frame::{ t, x: Map([]), y: Map([]), })
+  let sync : Map[String, Json] = Map([])
+  for (side, streams) in [("reference", reference), ("est", estimate)] {
+    if streams.length() != ids.length() {
+      fail("different fleet")
+    }
+    for id in ids {
+      guard streams.get(id) is Some(stream) else { fail("missing robot \{id}") }
+      let s = associate(axis, stream, tol)
+      sync[side + ":" + id] = s.diagnostics
+      for i, p in s.poses {
+        if p is Some(m) {
+          let dest = if side == "reference" { frames[i].y } else { frames[i].x }
+          dest[id] = m
+        }
+      }
+    }
+  }
+  let tetra = !cfg.leaders.is_empty()
+  if !tr.lines.is_empty() && (!tetra || !ids.contains("7")) {
+    fail("expected flight mapping")
+  }
+  if tetra {
+    if cfg.leaders.length() != 4 ||
+      ids.iter().any(id => !cfg.template.contains(id)) ||
+      cfg.leaders.iter().any(id => !ids.contains(id)) {
+      fail("invalid leader/template mapping")
+    }
+    let q = cfg.leaders.map(id => cfg.template[id])
+    ignore(formation(q, q, max_condition=cfg.max_condition))
+  }
+  let pairs : Array[Array[String]] = cfg.pairs.copy()
+  if pairs.is_empty() {
+    for i, a in ids {
+      for j in (i + 1)..<ids.length() {
+        pairs.push([a, ids[j]])
+      }
+    }
+  }
+  let seen : Map[String, Bool] = Map([])
+  for pair in pairs {
+    if pair.length() != 2 ||
+      pair[0] == pair[1] ||
+      pair.iter().any(id => !ids.contains(id)) {
+      fail("bad pair")
+    }
+    let key = if pair[0] < pair[1] {
+      pair[0] + "|" + pair[1]
+    } else {
+      pair[1] + "|" + pair[0]
+    }
+    if seen.contains(key) {
+      fail("duplicate pair")
+    }
+    seen[key] = true
+  }
+  let train = frames.filter(f => inside(f.t, fw) && complete(f, ids, span))
+  if !tr.lines.is_empty() &&
+    (axis.length() != tr.lines.length() || ids.length() != 10) {
+    fail("flight trace does not cover ten-robot axis")
+  }
+  let modes : Array[String] = match cfg.alignment {
+    "all" => ["individual", "shared"]
+    "none" => []
+    other => [other]
+  }
+  let transforms : Map[String, Transform?] = Map([])
+  let warnings : Array[String] = []
+  if !tr.lines.is_empty() {
+    warnings.push("reconstructed_plan_vs_onboard_estimate")
+    warnings.push("pair_targets_from_planned_leaders")
+  }
+  if !cfg.reference.is_empty() &&
+    !cfg.estimate.is_empty() &&
+    cfg.reference[0].frame != cfg.estimate[0].frame {
+    warnings.push("raw_components_in_different_frames")
+  }
+  for mode in modes {
+    let groups = if mode == "shared" { [ids] } else { ids.map(id => [id]) }
+    for group in groups {
+      let x = []
+      let y = []
+      for f in train {
+        for id in group {
+          x.push(f.x[id].p)
+          y.push(f.y[id].p)
+        }
+      }
+      let key = if mode == "shared" {
+        "shared"
+      } else {
+        "individual:" + group[0]
+      }
+      transforms[key] = fit(x, y)
+      if transforms[key] is None {
+        warnings.push("degenerate:" + key)
+      }
+    }
+  }
+  let c : Collector = { data: Map([]), emit, plots: Map([]), trace: tr, }
+  emit(
+    "t_ns,id,metric,value,valid,reason,source_lines,jsonl_line,fallback_id\n",
+  )
+  let shapes : Array[Json] = []
+  let evals = frames.filter(f => inside(f.t, ew))
+  if evals.is_empty() {
+    fail("empty evaluation")
+  }
+  let repeats : Map[String, Int32] = Map([])
+  let run_lengths : Map[String, Int32] = Map([])
+  let mut full = 0
+  let mut previous_valid = true
+  let mut smallest = 1.0e300
+  let gaps : Array[Json] = []
+  let mut gap_start = 0L
+  for i, f in evals {
+    let t = f.t
+    if !tr.lines.is_empty() && !tr.lines.contains(t) {
+      fail("trace mismatch")
+    }
+    let sec = t.to_double() / 1.0e9
+    let ok = complete(f, ids, span)
+    if ok {
+      full += 1
+    }
+    let leaders_ok = tetra && complete(f, cfg.leaders, span)
+    let actual = if leaders_ok { Some(shape_for(f.x, cfg)) } else { None }
+    let target = if leaders_ok { Some(shape_for(f.y, cfg)) } else { None }
+    if tetra {
+      if !leaders_ok && previous_valid {
+        gap_start = t
+      }
+      if leaders_ok && !previous_valid {
+        gaps.push({ "start_ns": gap_start.to_string(), "end_ns": t.to_string() })
+      }
+      previous_valid = leaders_ok
+      if actual is Some(a) &&
+        a.rank < 3 &&
+        !warnings.contains("actual_dimension_loss") {
+        warnings.push("actual_dimension_loss")
+      }
+      shapes.push({
+        "t_ns": t.to_string(),
+        "actual": shape_json(actual),
+        "reason": if leaders_ok {
+          @json.null
+        } else {
+          Json::string("missing_leader_or_span")
+        },
+        "target": shape_json(target),
+      })
+      diagnose(c, f, cfg, ids, target, actual, sec, span)
+      if actual is Some(s) && s.volume < smallest {
+        smallest = s.volume
+        for (label, data) in [("plan", f.y), ("measured", f.x)] {
+          let path : Array[(Double, Double)?] = []
+          for k in [0, 1, 2, 0, 3, 1, 2, 3] {
+            let p = data[cfg.leaders[k]].p
+            path.push(Some((p.x - 0.45 * p.y, p.z + 0.25 * p.y)))
+          }
+          c.plots[label] = path
+        }
+      }
+    }
+    for id in ids {
+      let valid = complete(f, [id], span)
+      let lines = refs(f, id)
+      let delta = if valid { Some(f.x[id].p.sub(f.y[id].p)) } else { None }
+      let why = "missing_or_span"
+      let err = delta.map(d => d.norm())
+      c.record(t, id, "raw", err, lines, why)
+      c.plot("raw:" + id, err.map(x => (sec, x)))
+      c.record(t, id, "dx", delta.map(d => d.x), lines, why)
+      c.record(t, id, "dy", delta.map(d => d.y), lines, why)
+      c.record(t, id, "dz", delta.map(d => d.z), lines, why)
+      if !tr.lines.is_empty() {
+        if id == "7" {
+          if tr.fallback.get(t) == Some(id) {
+            c.plot("flag", err.map(x => (sec, x)))
+          }
+          if i > 0 &&
+            valid &&
+            evals[i - 1].x.get(id) is Some(prev) &&
+            prev.p == f.x[id].p {
+            c.plot("repeat", Some((sec, 0.0)))
+          }
+        }
+        if tr.fallback.get(t) != Some(id) {
+          c.record(t, id, "unflagged", err, lines, why)
+        }
+        if i > 0 &&
+          valid &&
+          evals[i - 1].x.get(id) is Some(last) &&
+          last.p == f.x[id].p {
+          repeats[id] = repeats.get_or_default(id, 0) + 1
+        }
+      }
+      run_lengths[id] = if valid {
+        run_lengths.get_or_default(id, 0) + 1
+      } else {
+        0
+      }
+      if i >= cfg.step {
+        let start = i - cfg.step
+        let cont = run_lengths[id] > cfg.step
+        let g = evals[start]
+        let value = if cont {
+          rpe(g.y[id], f.y[id], g.x[id], f.x[id])
+        } else {
+          None
+        }
+        c.record(
+          t,
+          id,
+          "rpe",
+          value,
+          refs(g, id) + "|" + lines,
+          if cont {
+            "no_orientation"
+          } else {
+            "gap"
+          },
+        )
+      }
+      for mode in modes {
+        let k = if mode == "shared" { "shared" } else { "individual:" + id }
+        let tf = transforms[k]
+        let aligned = if ok && tf is Some(a) {
+          Some(a.apply(f.x[id].p))
+        } else {
+          None
+        }
+        c.record(
+          t,
+          id,
+          mode,
+          aligned.map(p => p.sub(f.y[id].p).norm()),
+          lines,
+          if !ok {
+            "incomplete_frame"
+          } else {
+            "degenerate"
+          },
+        )
+        c.plot(mode + ":" + id, aligned.map(p => (p.x, p.y)))
+      }
+      c.plot(
+        "ref:" + id,
+        if valid {
+          Some((f.y[id].p.x, f.y[id].p.y))
+        } else {
+          None
+        },
+      )
+    }
+    for pair in pairs {
+      let a = pair[0]
+      let b = pair[1]
+      let key = a + "|" + b
+      let valid = complete(f, pair, span) &&
+        (tr.lines.is_empty() || target is Some(_))
+      let reference_side = if valid {
+        let point = fn(id : String) {
+          if !tr.lines.is_empty() && target is Some(s) {
+            s.predict(cfg.template[id])
+          } else {
+            f.y[id].p
+          }
+        }
+        Some(point(a).sub(point(b)).norm())
+      } else {
+        None
+      }
+      let measured = if valid {
+        Some(f.x[a].p.sub(f.x[b].p).norm())
+      } else {
+        None
+      }
+      let delta = if reference_side is Some(y) && measured is Some(x) {
+        Some(x - y)
+      } else {
+        None
+      }
+      let lines = refs(f, a) +
+        "|" +
+        refs(f, b) +
+        (if tr.lines.is_empty() {
+          ""
+        } else {
+          "|" + cfg.leaders.map(id => refs(f, id)).join("|")
+        })
+      c.record(t, key, "distance", delta, lines, "missing_or_span")
+      c.record(
+        t,
+        key,
+        "distance_abs",
+        delta.map(d => d.abs()),
+        lines,
+        "missing_or_span",
+      )
+      if pair == pairs[0] {
+        c.plot("spacing_ref", reference_side.map(d => (sec, d)))
+        c.plot("spacing_est", measured.map(d => (sec, d)))
+      }
+    }
+  }
+  if !previous_valid {
+    gaps.push({ "start_ns": gap_start.to_string(), "end_ns": @json.null })
+  }
+  let metrics : Map[String, Stats] = Map([])
+  if cfg.step >= evals.length() {
+    for id in ids {
+      metrics["rpe:" + id] = stats([], 0, reason="insufficient_frames")
+    }
+  }
+  let peaks : Map[String, Json] = Map([])
+  for key, b in c.data {
+    if b.values.iter().any(d => !d.is_finite() || d.abs() > 1.0e145) {
+      fail("numeric overflow")
+    }
+    metrics[key] = stats(b.values, b.total, reason=b.reason)
+    if b.peak >= 0.0 {
+      peaks[key] = {
+        "abs": b.peak,
+        "first_ns": b.first.to_string(),
+        "last_ns": b.last.to_string(),
+        "first_jsonl_line": nullable(tr.lines.get(b.first)),
+      }
+    }
+  }
+  for mode in ["raw"] + modes {
+    let all = []
+    for id in ids {
+      for x in c.data[mode + ":" + id].values {
+        all.push(x)
+      }
+    }
+    if tr.lines.is_empty() {
+      metrics[mode + ":team"] = stats(all, evals.length() * ids.length())
+    } else {
+      for (role, leaders) in [("leaders", true), ("followers", false)] {
+        let values = []
+        let group = ids.filter(id => cfg.leaders.contains(id) == leaders)
+        for id in group {
+          for x in c.data[mode + ":" + id].values {
+            values.push(x)
+          }
+        }
+        metrics[mode + ":" + role] = stats(
+          values,
+          evals.length() * group.length(),
+        )
+      }
+    }
+    if all.is_empty() && (mode == "raw" || mode == cfg.alignment) {
+      fail("no valid samples: \{mode}")
+    }
+  }
+  if tetra && metrics["actual_rank:team"].valid == 0 {
+    fail("no complete leader frame")
+  }
+  let fits : Map[String, Json] = Map([])
+  for k, tf in transforms {
+    fits[k] = nullable(tf)
+  }
+  let results : Map[String, Json] = Map([])
+  for k, s in metrics {
+    results[k] = s.json()
+  }
+  let alignment : Json = {
+    "direction": "estimate_to_reference",
+    "fit_scope": if modes.is_empty() {
+      "disabled"
+    } else if cfg.fit_ns.is_empty() {
+      "full_sequence_in_sample"
+    } else {
+      "configured_interval"
+    },
+    "rank_rtol": 1.0e-10,
+    "fit_frames": if modes.is_empty() {
+      0
+    } else {
+      train.length()
+    },
+    "fit_times_ns": @json.to_json(
+      (if modes.is_empty() { [] } else { train }).map(f => f.t.to_string()),
+    ),
+    "transforms": @json.to_json(fits),
+  }
+  c.plots["window"] = [
+    Some(
+      (
+        evals[0].t.to_double() / 1.0e9,
+        evals[evals.length() - 1].t.to_double() / 1.0e9,
+      ),
+    ),
+  ]
+  let summary : Json = {
+    "schema_version": 1,
+    "version": "0.1.0",
+    "config": @json.to_json(cfg),
+    "units": "m, ns; shape diagnostics dimensionless",
+    "frames": evals.length(),
+    "evaluation_start_ns": evals[0].t.to_string(),
+    "evaluation_last_ns": evals[evals.length() - 1].t.to_string(),
+    "fallback_events": tr.fallback.length(),
+    "complete": full,
+    "alignment": alignment,
+    "sync": @json.to_json(sync),
+    "metrics": @json.to_json(results),
+    "peaks": @json.to_json(peaks),
+    "repeats": @json.to_json(repeats),
+    "warnings": @json.to_json(warnings),
+    "leader_gaps": @json.to_json(gaps),
+    "shapes": @json.to_json(shapes),
+  }
+  { summary, alignment, metrics, plots: c.plots, }
+}

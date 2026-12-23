@@ -1,0 +1,169 @@
+///|
+fn read(path : String) -> String raise {
+  @fs.read_file_to_string(path) catch {
+    _ => fail("cannot read \{path}")
+  }
+}
+
+///|
+fn save(path : String, s : String) -> Unit raise {
+  @fs.write_string_to_file(path, s)
+}
+
+///|
+fn create(path : String) -> Unit raise {
+  if !@fs.path_exists(path) {
+    if path.rev_split_once("/") is Some((parent, _)) && !parent.is_empty() {
+      create(parent.to_owned())
+    }
+    @fs.create_dir(path)
+  }
+}
+
+///|
+fn load(
+  base : String,
+  group : Array[@e.Input],
+) -> Map[String, Array[@e.Pose]] raise {
+  let data = Map([])
+  for g in group {
+    if g.path.contains_any(chars=",|\n\r\"") {
+      fail("unsupported CSV source label")
+    }
+    let rows = @e.parse(
+      read(base + g.path),
+      g.path,
+      tum_id=if g.format == "tum" { g.id } else { "" },
+      offset=@e.ns(g.offset_ns),
+    )
+    for id, s in rows {
+      if data.contains(id) {
+        fail("duplicate stream \{id}")
+      }
+      data[id] = s
+    }
+  }
+  data
+}
+
+///|
+fn demo(name : String, out : String) -> @e.Config raise {
+  let cfg = @e.example(name)
+  for est in [false, true] {
+    save(
+      out + (if est { "estimate.csv" } else { "reference.csv" }),
+      if name == "pair" {
+        @e.pair(est)
+      } else {
+        @e.tetra(est)
+      },
+    )
+  }
+  save(out + "config.json", @json.to_json(cfg).stringify(indent=2))
+  cfg
+}
+
+///|
+fn execute(args : Array[String]) -> Unit raise {
+  let (op, name, folder) = match args {
+    [_, "demo", n, "--out", path] if n == "pair" || n == "tetra" =>
+      ("demo", n, path)
+    [_, "flight", "--data", path, "--out", dest] => ("flight", path, dest)
+    [_, "eval", "--config", path, "--out", dest] => ("eval", path, dest)
+    _ => {
+      println(
+        "moonevo demo pair|tetra --out DIR | eval --config FILE --out DIR | flight --data DIR --out DIR",
+      )
+      @env.exit(2)
+    }
+  }
+  let root = folder.replace_all(old="\\", new="/")
+  let input = name.replace_all(old="\\", new="/")
+  if root == "" ||
+    (
+      @fs.path_exists(root) &&
+      (!@fs.is_dir(root) || !@fs.read_dir(root).is_empty())
+    ) {
+    println("output must be empty")
+    @env.exit(2)
+  }
+  let out = root + "/"
+  let base = match op {
+    "demo" => out
+    "flight" => input + "/"
+    _ =>
+      match input.rev_split_once("/") {
+        Some((d, _)) => d.to_owned() + "/"
+        None => ""
+      }
+  }
+  let cfg = match op {
+    "demo" => {
+      create(root)
+      demo(name, out)
+    }
+    "flight" => @e.decode(read(base + "config.json"))
+    _ =>
+      @e.decode(read(input)) catch {
+        e => {
+          println(e.to_string())
+          @env.exit(2)
+        }
+      }
+  }
+  let a = load(base, cfg.reference)
+  let b = load(base, cfg.estimate)
+  let tr = @e.trace(
+    if cfg.trace == "" {
+      ""
+    } else {
+      read(base + cfg.trace)
+    },
+    if cfg.checks == "" {
+      ""
+    } else {
+      read(base + cfg.checks)
+    },
+  )
+  if op == "flight" {
+    for id, _ in cfg.template {
+      for side in [a, b] {
+        guard side.get(id) is Some(stream) &&
+          stream.length() == tr.lines.length() &&
+          !tr.lines.is_empty() &&
+          stream.iter().all(p => tr.lines.contains(p.t)) else {
+          fail("incomplete flight stream " + id)
+        }
+      }
+    }
+  }
+  let csv = StringBuilder()
+  let result = @e.evaluate(cfg, a, b, tr, fn(s) { csv.write_string(s) })
+  if op == "demo" {
+    @e.assert_demo(name, result)
+  }
+  create(root)
+  save(out + "summary.json", result.summary.stringify())
+  save(out + "alignment.json", result.alignment.stringify(indent=2))
+  save(out + "samples.csv", csv.to_string())
+  save(out + "overview.svg", @e.overview(result, cfg))
+  for
+    k in [
+      "individual:team", "shared:team", "distance_abs:A|B", "holdout:9", "raw:7",
+      "raw:team",
+    ] {
+    if result.metrics.get(k) is Some(s) && s.rmse is Some(x) {
+      println("\{k}  RMSE \{x} m  (\{s.valid}/\{s.total})")
+    }
+  }
+}
+
+///|
+fn main {
+  execute(@env.args()) catch {
+    e => {
+      println(e.to_string())
+      @env.exit(1)
+    }
+  }
+}

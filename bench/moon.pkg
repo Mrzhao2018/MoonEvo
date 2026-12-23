@@ -1,0 +1,7 @@
+import {
+  "mrzhao2018/moonevo" @e,
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+}
+
+pkgtype(kind: "executable")

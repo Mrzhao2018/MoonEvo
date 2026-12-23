@@ -1,0 +1,163 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "mrzhao2018/moonevo"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn assert_demo(String, Report) -> Unit raise
+
+pub fn associate(Array[Int64], Array[Pose], Int64) -> Sync raise
+
+pub fn decode(String) -> Config raise
+
+pub fn det(Array[V]) -> Double
+
+pub fn distance_error(V, V, V, V) -> Double
+
+pub fn evaluate(Config, Map[String, Array[Pose]], Map[String, Array[Pose]], Trace, (String) -> Unit) -> Report raise
+
+pub fn example(String) -> Config
+
+pub fn fit(Array[V], Array[V]) -> Transform? raise
+
+pub fn formation(Array[V], Array[V], max_condition? : Double) -> Shape raise
+
+pub fn input(String, String) -> Input
+
+pub fn interval(Array[String]) -> (Int64, Int64)? raise
+
+pub fn mv(Array[V], V) -> V
+
+pub fn ns(String) -> Int64 raise
+
+pub fn overview(Report, Config) -> String
+
+pub fn pair(Bool) -> String
+
+pub fn parse(String, String, tum_id? : String, offset? : Int64) -> Map[String, Array[Pose]] raise
+
+pub fn rpe(Pose, Pose, Pose, Pose) -> Double?
+
+pub fn seconds(StringView) -> Int64 raise
+
+pub fn shift(Int64, Int64) -> Int64 raise
+
+pub fn stats(Array[Double], Int32, reason? : String) -> Stats
+
+pub fn tetra(Bool, count? : Int32) -> String
+
+pub fn trace(String, String) -> Trace raise
+
+pub fn v(Double, Double, Double) -> V
+
+pub fn within(Int64, Int64, Int64) -> Bool
+
+// Errors
+
+// Types and methods
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Config {
+  reference : Array[Input]
+  estimate : Array[Input]
+  anchor : String
+  tolerance_ns : String
+  max_span_ns : String
+  alignment : String
+  step : Int32
+  fit_ns : Array[String]
+  eval_ns : Array[String]
+  leaders : Array[String]
+  template : Map[String, V]
+  pairs : Array[Array[String]]
+  max_condition : Double
+  trace : String
+  checks : String
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Input {
+  path : String
+  format : String
+  id : String
+  offset_ns : String
+  frame : String
+  clock : String
+  source : String
+}
+
+pub(all) struct Pose {
+  t : Int64
+  p : V
+  rot : Array[V]?
+  line : Int32
+  source : String
+  normalized : Bool
+}
+
+pub(all) struct Report {
+  summary : @json.Json
+  alignment : @json.Json
+  metrics : Map[String, Stats]
+  plots : Map[String, Array[(Double, Double)?]]
+}
+
+#derive(@json.ToJson)
+pub(all) struct Shape {
+  a : Array[V]
+  b : V
+  sigma : Array[Double]
+  determinant : Double
+  volume : Double
+  rank : Int32
+  condition : Double?
+}
+pub fn Shape::predict(Self, V) -> V
+
+pub(all) struct Stats {
+  valid : Int32
+  total : Int32
+  mean : Double?
+  rmse : Double?
+  median : Double?
+  p95 : Double?
+  maximum : Double?
+  reason : String?
+}
+
+pub(all) struct Sync {
+  poses : Array[Pose?]
+  diagnostics : @json.Json
+}
+
+pub(all) struct Trace {
+  lines : Map[Int64, Int32]
+  fallback : Map[Int64, String]
+}
+
+#derive(@json.ToJson)
+pub(all) struct Transform {
+  r : Array[V]
+  t : V
+  count : Int32
+  rank : Int32
+}
+pub fn Transform::apply(Self, V) -> V
+pub fn Transform::pose(Self, Pose) -> Pose
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct V {
+  x : Double
+  y : Double
+  z : Double
+}
+pub fn V::add(Self, Self) -> Self
+pub fn V::dot(Self, Self) -> Double
+pub fn V::norm(Self) -> Double
+pub fn V::scale(Self, Double) -> Self
+pub fn V::sub(Self, Self) -> Self
+
+// Type aliases
+
+// Traits

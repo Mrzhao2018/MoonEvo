@@ -1,0 +1,34 @@
+///|
+test "ns precision, early tie, no reuse" {
+  let d = parse(
+      " # x\n1700000000.000000001 1  2 3 0 0 0 -2\n1700000000.000000003\t1 2 3 0 0 0 1",
+      "a",
+      tum_id="01",
+    )["01"]
+  let t = 1700000000000000002L
+  let s = associate([t, t + 1L, t + 2L], d, 1L)
+  assert_true(s.poses[0].unwrap().line == 2 && s.poses[2] is None)
+  assert_true(s.poses[0].unwrap().normalized)
+  assert_true(rpe(d[0], d[1], d[1], d[0]) == Some(0.0))
+  assert_true(!within(@int64.MIN_VALUE, @int64.MAX_VALUE, @int64.MAX_VALUE))
+}
+
+///|
+test "reject malformed input" {
+  for
+    bad in [
+      "0,a,1,2,3\n0,a,1,2,3", "2,a,1,2,3\n1,a,1,2,3", "1,a,NaN,2,3", "1,a,1",
+    ] {
+    let r = Some(parse("t_ns,robot_id,x,y,z\n" + bad, "bad")) catch {
+      _ => None
+    }
+    assert_true(r is None)
+  }
+  assert_true((Some(seconds("1.0000000001")) catch { _ => None }) is None)
+  assert_true((Some(shift(@int64.MAX_VALUE, 1L)) catch { _ => None }) is None)
+  assert_true(
+    (Some(parse("1 0 0 0 0 0 0 0", "bad", tum_id="1")) catch { _ => None })
+    is None,
+  )
+  assert_true(stats([1, 3], 2).p95 == Some(2.9))
+}

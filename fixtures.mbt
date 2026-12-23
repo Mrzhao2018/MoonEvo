@@ -1,0 +1,146 @@
+///|
+pub fn input(path : String, source : String) -> Input {
+  {
+    path,
+    source,
+    id: "",
+    format: "csv",
+    offset_ns: "0",
+    clock: "mission",
+    frame: "world",
+  }
+}
+
+///|
+pub fn example(name : String) -> Config {
+  let pair = name == "pair"
+  let template : Map[String, V] = if pair {
+    Map([])
+  } else {
+    {
+      "1": v(0, 0, 0),
+      "4": v(1, 0, 0),
+      "7": v(0, 1, 0),
+      "8": v(0, 0, 1),
+      "2": v(0.5, 0, 0),
+      "3": v(0, 0.5, 0),
+      "5": v(0.5, 0.5, 0),
+      "6": v(0, 0, 0.5),
+      "9": v(0.5, 0, 0.5),
+      "10": v(0, 0.5, 0.5),
+    }
+  }
+  {
+    reference: [input("reference.csv", "synthetic")],
+    estimate: [input("estimate.csv", "synthetic")],
+    anchor: if pair {
+      "A"
+    } else {
+      "1"
+    },
+    tolerance_ns: "0",
+    max_span_ns: "0",
+    alignment: if pair {
+      "all"
+    } else {
+      "none"
+    },
+    step: 1,
+    fit_ns: [],
+    eval_ns: [],
+    leaders: if pair {
+      []
+    } else {
+      ["1", "4", "7", "8"]
+    },
+    template,
+    pairs: [],
+    max_condition: 1.0e8,
+    trace: "",
+    checks: "",
+  }
+}
+
+// Five consecutive 80-frame windows at 20 Hz. The disturbance lasts [5,7).
+
+///|
+pub fn tetra(estimated : Bool, count~ : Int32 = 400) -> String {
+  let out = StringBuilder()
+  out.write_string("t_ns,robot_id,x,y,z\n")
+  let q = example("tetra").template
+  for i in 0..<count {
+    let t = i.to_double() * 0.05
+    let a = @math.cos(0.4 * t)
+    let b = @math.sin(0.4 * t)
+    for id, point in q {
+      if estimated && id == "4" && i >= 340 && i < 360 {
+        continue
+      }
+      let x = point.x * (1.0 + 0.2 * @math.sin(t)) +
+        0.15 * point.y * @math.cos(t)
+      let y = point.y * (1.0 + 0.1 * @math.cos(t))
+      let z = point.z + 0.3
+      let h = if estimated && i >= 240 && i < 320 {
+        0.3
+      } else if estimated &&
+        ((i >= 100 && i < 140 && id == "9") || (i >= 160 && i < 240)) {
+        z + 0.12
+      } else {
+        z
+      }
+      out.write_string(
+        "\{i.to_int64()*50000000L},\{id},\{a*x-b*y+0.1*t},\{b*x+a*y},\{h}\n",
+      )
+    }
+  }
+  out.to_string()
+}
+
+///|
+pub fn assert_demo(name : String, r : Report) -> Unit raise {
+  let m = r.metrics
+  let close = fn(key : String, x : Double) raise {
+    guard m.get(key) is Some(s) && s.rmse is Some(y) && (x - y).abs() < 1.0e-8 else {
+      fail("unexpected \{key}")
+    }
+  }
+  if name == "pair" {
+    close("individual:team", 0)
+    close("shared:team", 0.1)
+    close("distance_abs:A|B", 0.2)
+    close("rpe:A", 0)
+    close("rpe:B", 0)
+  } else {
+    for id in ["2", "3", "5", "6", "9", "10"] {
+      let k = "holdout:" + id
+      if m[k].valid != 380 {
+        fail("bad coverage")
+      }
+      close(k, if id == "9" { 0.12 * (40.0 / 380.0).sqrt() } else { 0 })
+    }
+    for i in 0..<400 {
+      let point = r.plots["holdout:9"][i]
+      if i >= 340 && i < 360 {
+        if point is Some(_) {
+          fail("expected gap")
+        }
+        continue
+      }
+      let expected = if i >= 100 && i < 140 { 0.12 } else { 0.0 }
+      guard point is Some((_, d)) && (d - expected).abs() < 1.0e-8 else {
+        fail("holdout timing")
+      }
+      if i >= 240 && i < 320 {
+        guard r.plots["actual_volume"][i] is Some((_, a)) &&
+          a < 1.0e-8 &&
+          r.plots["target_volume"][i] is Some((_, b)) &&
+          b > 0.5 else {
+          fail("flattening")
+        }
+      }
+    }
+    if m["actual_condition:team"].valid != 300 || m["distance:1|7"].valid != 400 {
+      fail("bad shape or pair coverage")
+    }
+  }
+}

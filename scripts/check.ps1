@@ -1,0 +1,25 @@
+param([string]$Out = ('out/run-' + (Get-Date -Format 'yyyyMMdd-HHmmss')), [switch]$Flight)
+$ErrorActionPreference = 'Stop'
+Push-Location (Join-Path $PSScriptRoot '..')
+try {
+  . "$PSScriptRoot/env.ps1"
+  function Invoke-MoonEvoStep {
+    param([string]$Program, [string[]]$Arguments)
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Program failed ($LASTEXITCODE)" }
+  }
+  Invoke-MoonEvoStep moon @('version','--all')
+  Invoke-MoonEvoStep moon @('check','--target','native','--deny-warn')
+  Invoke-MoonEvoStep moon @('test','--target','native')
+  Invoke-MoonEvoStep moon @('build','--target','native','--release')
+  $exe = '_build/native/release/build/cmd/moonevo.exe'
+  Copy-Item '_build/native/release/build/cmd/cmd.exe' $exe -Force
+  Invoke-MoonEvoStep $exe @('demo','pair','--out',"$Out/pair")
+  Invoke-MoonEvoStep $exe @('demo','tetra','--out',"$Out/tetra")
+  Invoke-MoonEvoStep $exe @('eval','--config','examples/pair.json','--out',"$Out/custom")
+  if ($Flight) {
+    if (!$env:MOONEVO_FLIGHT) { throw 'Set MOONEVO_FLIGHT to a local export directory' }
+    Invoke-MoonEvoStep $exe @('flight','--data',$env:MOONEVO_FLIGHT,'--out',"$Out/flight")
+  }
+  Write-Output "Verified $exe -> $Out"
+} finally { Pop-Location }
