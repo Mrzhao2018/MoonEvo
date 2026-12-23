@@ -170,6 +170,8 @@ fn run(text : String) -> Json raise {
   }
   let vectors : Map[String, Array[Json]] = Map([])
   let csv = StringBuilder()
+  let ticks : Array[Int64] = []
+  let paired : Array[(@e.V, @e.V)?] = []
   let residuals : Map[String, Array[Json]] = Map([])
   let report = @e.evaluate(
     cfg,
@@ -199,6 +201,9 @@ fn run(text : String) -> Json raise {
     },
     on_residual?=if n == 1 {
       Some(fn(mode, _, delta, angle) {
+        if mode == "raw" && delta is None {
+          paired[paired.length() - 1] = None
+        }
         residuals
         .get_or_init(mode, fn() { [] })
         .push(@json.to_json([point(delta), point(angle)]))
@@ -209,13 +214,36 @@ fn run(text : String) -> Json raise {
     on_pose=fn(t, id, r, x) {
       if id == cfg.anchor {
         times.push(t.to_string())
+        if n == 1 {
+          ticks.push(t)
+          paired.push(
+            match (r, x) {
+              (Some(a), Some(b)) => Some((a, b))
+              _ => None
+            },
+          )
+        }
       }
       tracks
       .get_or_init(id, fn() { [] })
       .push(@json.to_json([point(r), point(x)]))
     },
   )
+  let travel : Map[String, Array[Json]] = Map([])
+  if n == 1 {
+    for k in [1, 10, 20, 50, 100] {
+      if k < ticks.length() {
+        travel[k.to_string()] = @e.travel_ratios(ticks, paired, k).map(value => {
+          match value {
+            Some(x) => @json.to_json(x)
+            None => @json.null
+          }
+        })
+      }
+    }
+  }
   {
+    "travel": @json.to_json(travel),
     "documents": @json.to_json(@e.publications(report)),
     "overview": @e.overview(report, cfg),
     "vectors": @json.to_json(vectors),

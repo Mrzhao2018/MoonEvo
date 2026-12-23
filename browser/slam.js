@@ -25,6 +25,7 @@ function setupSlam(){
   el('scene').classList.remove('split')
   el('slamTools').hidden=true
   el('residualPanel').hidden=true
+  el('driftPanel').hidden=true
   if(data.ids.length!==1||formationReady())return
   const mode=fits.sim3?'sim3':fits.shared?'shared':fits['individual:'+id]?'individual':''
   const tf=mode&&fits[mode==='individual'?'individual:'+id:mode]
@@ -36,6 +37,11 @@ function setupSlam(){
   const limit=Math.max(.001,p95||0)
   slamView={id,ref,raw,aligned,mode,limit,heat:demoName==='slam',split:demoName==='slam'}
   el('residualPanel').hidden=false
+  const windows=Object.keys(data.travel)
+  el('driftPanel').hidden=!windows.length
+  const pick=el('driftWindow')
+  pick.replaceChildren(...windows.map(k=>new Option('最近 '+k+' 个间隔',k)))
+  if(windows.length)pick.value=windows.includes('20')?'20':windows.at(-1)
   const options=el('residualMode')
   options.replaceChildren()
   for(const name of Object.keys(data.residuals)){
@@ -77,6 +83,7 @@ function slamBounds(ref,est){
 }
 function drawSplit(){
   const [g,w,h]=canvas('map'),v=slamView
+  if(!w||!h)return
   const vertical=w<540,W=vertical?w:w/2,H=vertical?h/2:h
   const key=[w,h,yaw,pitch,zoom,v.heat].join('/')
   if(v.key!==key){
@@ -173,7 +180,7 @@ map.addEventListener('click',e=>{
 // Cache the traces. The playhead and readouts are the only per-frame layers.
 function plotBands(id,bands,colors){
   const [g,w,h]=canvas(id),left=36,right=w-82,step=(h-24)/bands.length
-  if(right<=left)return
+  if(right<=left||h<25)return
   const x=i=>left+(right-left)*seconds[i]/(seconds.at(-1)||1)
   const cache=slamView.charts??={}
   let chart=cache[id]
@@ -225,6 +232,7 @@ function drawAxes(){
   const mode=el('residualMode').value,v=slamView
   if(v.axisMode!==mode){
     v.axisMode=mode
+    set('orientationNote',data.residuals[mode].some(row=>row[1])?'参考机体系 · °':'无有效姿态，无法计算')
     v.axes=[0,1].map(k=>['X','Y','Z'].map((name,j)=>({
       name,values:data.residuals[mode].map(row=>row[k]?.[j]??null)
     })))
@@ -232,6 +240,7 @@ function drawAxes(){
   for(const [k,id] of ['positionPlot','anglePlot'].entries()){
     plotBands(id,v.axes[k],[mint,gold,lilac])
   }
+  if(!el('driftPanel').hidden)drawDrift()
 }
 el('positionPlot').onclick=el('anglePlot').onclick=axisSeek
 el('residualMode').onchange=drawAxes
@@ -240,4 +249,33 @@ el('axisExport').onclick=()=>{
   const lines=data.residuals[mode].map(([p,r],i)=>
     [data.time[i],mode,...(p||Array(3)),...(r||Array(3))].join(','))
   download('residuals.csv','t_ns,mode,dx_m,dy_m,dz_m,rx_deg,ry_deg,rz_deg\n'+lines.join('\n')+'\n')
+}
+
+function drawDrift(){
+  const v=slamView,k=el('driftWindow').value
+  if(v.window!==k){
+    v.window=k
+    const s=data.summary.alignment.transforms.sim3?.scale
+    const percent=gain=>data.travel[k].map(r=>r==null?null:(r*gain-1)*100)
+    v.drift=[{name:'原',values:percent(1)}]
+    if(s!=null)v.drift.push({name:'校',values:percent(s)})
+    const values=v.drift.at(-1).values
+    v.driftPeak=values.reduce((best,d,i)=>d!=null&&(best<0||Math.abs(d)>Math.abs(values[best]))?i:best,-1)
+    el('driftPeak').disabled=v.driftPeak<0
+    set('driftPeak',s==null?'最大绝对偏差':'校正后最大绝对偏差')
+    set('driftCount','有效窗口 '+values.filter(value=>value!=null).length+' / '+(values.length-Number(k)))
+  }
+  const label=value=>value==null?'—':(value>0?'+':'')+fmt(value,2)+'%'
+  set('driftRaw','原始 '+label(v.drift[0].values[frame]))
+  set('driftFit',v.drift.length>1?'Sim(3) 校正后 '+label(v.drift[1].values[frame]):'')
+  plotBands('driftPlot',v.drift,[gold,mint])
+}
+el('driftPlot').onclick=axisSeek
+el('driftPeak').onclick=()=>seek(slamView.driftPeak)
+el('driftWindow').onchange=drawDrift
+el('driftCsv').onclick=()=>{
+  const {window:k,drift}=slamView
+  const header='start_ns,end_ns,intervals,raw_pct'+(drift.length>1?',sim3_pct':'')
+  const rows=data.time.map((t,i)=>[data.time[i-Number(k)],t,k,...drift.map(d=>d.values[i])].join(','))
+  download('scale.csv',[header,...rows.slice(Number(k))].join('\n')+'\n')
 }

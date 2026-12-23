@@ -179,6 +179,10 @@ dialog aside{padding:0}
 #axesGrid small,#residualPanel>small{color:var(--dim);font-weight:400}
 #axesGrid canvas{height:210px;cursor:crosshair}
 @media(max-width:740px){#axesGrid{grid-template-columns:minmax(0,1fr)}}
+#driftPanel{margin-top:12px}#driftInfo{margin:10px 0;gap:18px}
+#driftPanel small{color:var(--dim);font-weight:400}
+#driftRaw{color:var(--gold)}#driftFit{color:var(--teal)}
+#driftPlot{height:155px;background:#091624;border-radius:10px;cursor:crosshair;margin-bottom:8px}
 </style></head><body><main>
 <header>__BRAND__<span class="title">编队实验室</span></div>
 <div class="row wrap"><span class="tag">本地计算</span><button id="tour" hidden>▶ 演示导览</button>
@@ -279,9 +283,16 @@ dialog aside{padding:0}
 <div class="row wrap"><select id="residualMode" aria-label="误差坐标对照"></select><button id="axisExport">↓ 分量 CSV</button></div></div>
 <div id="axesGrid">
 <section><h3>位置偏差　<small>参考世界系 · m</small></h3><canvas id="positionPlot" aria-label="位置分量，点击跳转"></canvas></section>
-<section><h3>旋转向量　<small>参考机体系 · °</small></h3><canvas id="anglePlot" aria-label="旋转向量分量，点击跳转"></canvas></section>
+<section><h3>旋转向量　<small id="orientationNote">参考机体系 · °</small></h3><canvas id="anglePlot" aria-label="旋转向量分量，点击跳转"></canvas></section>
 </div>
 <small>位置为估计减参考，旋转向量为 log(Rᵣᵀ Rₑ)。每列共用对称纵轴，灰紫色表示缺测。点击曲线跳转。</small>
+</article>
+<article class="card pad" id="driftPanel" hidden>
+<div class="row wrap between"><h2>局部尺度漂移　<small>路程偏差 / %</small></h2>
+<div class="row wrap"><select id="driftWindow" aria-label="尺度窗口"></select><button id="driftPeak">最大绝对偏差</button><button id="driftCsv">↓ 尺度 CSV</button></div></div>
+<div class="row wrap" id="driftInfo"><b id="driftRaw"></b><b id="driftFit"></b><small id="driftCount"></small></div>
+<canvas id="driftPlot" aria-label="滑动路程偏差，点击跳转"></canvas>
+<small>窗口内累计路程的相对偏差，正值表示估计路程更长。缺测、时间间隔超过中位数 3 倍或参考路程不足 1 mm 时留空。噪声和轨迹形变也会影响比值。</small>
 </article>
 <article class="card pad" id="incidents">
 <div class="row between wrap"><h2 id="eventTitle">异常时间轴</h2>

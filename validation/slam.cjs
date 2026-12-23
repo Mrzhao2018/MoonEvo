@@ -6,7 +6,7 @@ async function main(){
   try{
     const p=await browser.newPage({offline:true,viewport:{width:1400,height:960}})
     const errors=[]
-    p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+    p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
     await p.goto(pathToFileURL(process.argv[2]).href)
     await p.locator('#status').filter({hasText:'计算完成'}).waitFor()
     await p.selectOption('#experiment','slam')
@@ -27,7 +27,30 @@ async function main(){
     const lines=require('node:fs').readFileSync(await exported.path(),'utf8').trim().split('\n')
     assert.equal(lines.length,482)
     assert.equal(lines[301].split(',')[0],'15000000000')
-    if(process.env.SLAM_SHOT)await p.screenshot({path:process.env.SLAM_SHOT})
+    assert.equal(await p.inputValue('#driftWindow'),'20')
+    assert.ok(await p.evaluate(()=>Object.values(data.travel).flat().every(x=>x===null||Number.isFinite(x))))
+    const [base,corrected,scale]=await p.evaluate(()=>[
+      slamView.drift[0].values[100],slamView.drift[1].values[100],
+      data.summary.alignment.transforms.sim3.scale])
+    assert.ok(Math.abs(base-25)<1e-9)
+    assert.ok(Math.abs(corrected-(125*scale-100))<1e-9)
+    const saveScale=p.waitForEvent('download')
+    await p.click('#driftCsv')
+    const driftRows=require('node:fs').readFileSync(await (await saveScale).path(),'utf8').trim().split('\n')
+    assert.equal(driftRows.length,462)
+    assert.equal(driftRows[1].split(',')[1],'1000000000')
+    assert.ok(Math.abs(Number(driftRows[1].split(',')[3])-25)<1e-9)
+    await p.selectOption('#driftWindow','50')
+    await p.click('#driftPeak')
+    assert.equal(await p.inputValue('#slider'),String(await p.evaluate(()=>slamView.driftPeak)))
+    await p.selectOption('#driftWindow','20')
+    await p.evaluate(()=>{seek(300);scrollTo(0,0)})
+    if(process.env.SLAM_SHOT){
+      await p.setViewportSize({width:1400,height:1420})
+      await p.waitForFunction(()=>slamView.layer.height===document.getElementById('map').clientHeight*2)
+      await p.screenshot({path:process.env.SLAM_SHOT})
+      await p.locator('#driftPanel').screenshot({path:'out/drift.png'})
+    }
     assert.ok(await p.isVisible('#heatKey'))
     const point=await p.evaluate(()=>{
       const v=slamView.views[1],q=v.tracks[1][110]
@@ -47,6 +70,10 @@ async function main(){
     await p.setViewportSize({width:390,height:850})
     await p.waitForFunction(()=>slamView.views[1].top>0)
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390)
+    await p.click('[data-panel=compare]')
+    assert.ok(await p.isHidden('#driftPanel'))
+    await p.click('[data-panel=path]')
+    assert.ok(await p.isVisible('#driftPanel'))
     await p.selectOption('#experiment','pair')
     await p.locator('#status').filter({hasText:'201 帧'}).waitFor()
     assert.ok(await p.isHidden('#slamTools'))

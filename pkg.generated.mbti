@@ -96,6 +96,8 @@ pub fn timing(Bool) -> String
 
 pub fn trace(String, String) -> Trace raise
 
+pub fn travel_ratios(Array[Int64], Array[(V, V)?], Int32, min_distance_m? : Double) -> Array[Double?] raise
+
 pub fn v(Double, Double, Double) -> V
 
 pub fn within(Int64, Int64, Int64) -> Bool
