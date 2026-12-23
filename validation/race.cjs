@@ -7,13 +7,13 @@ async function main(){
     const p=await browser.newPage({offline:true,viewport:{width:1440,height:1024}})
     const errors=[]
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
-    await p.goto(pathToFileURL(process.argv[2]).href)
-    await p.locator('#status').filter({hasText:'计算完成'}).waitFor()
+    const local=pathToFileURL(process.argv[2]).href
+    await p.goto(local+'#compare')
+    await p.locator('#race:not([hidden])').waitFor()
     const ready=async()=>{
       await p.waitForFunction(()=>!document.querySelector('#raceView').hidden||document.querySelector('#raceState').classList.contains('error'),null,{timeout:12000})
       assert.equal(await p.isVisible('#raceView'),true,await p.innerText('#raceState'))
     }
-    await p.click('[data-work=race]')
     await ready()
     console.log(await p.innerText('#raceState'))
     if(process.env.RACE_SHOT)await p.screenshot({path:process.env.RACE_SHOT,fullPage:true})
@@ -62,6 +62,11 @@ async function main(){
     await p.selectOption('#paperSource','single')
     assert.doesNotMatch(await p.innerText('#paperText'),/partial.tum/)
     await p.click('[data-work=race]')
+    await p.click('#raceImport')
+    await p.setInputFiles('#raceEst',[file('full')])
+    await p.click('#raceLoad')
+    assert.match(await p.innerText('#raceError'),/2–4/)
+    await p.locator('#raceDialog [data-close]').click()
     for(const width of [375,768,1130]){
       await p.setViewportSize({width,height:900})
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width)

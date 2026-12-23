@@ -141,6 +141,7 @@ el('svg').onclick=()=>download('overview.svg',data.overview)
 el('json').onclick=()=>download('summary.json',JSON.stringify(data.summary,null,2))
 el('csv').onclick=()=>download('samples.csv',data.csv)
 
+let openBenchmark=location.hash==='#compare'
 function render(){
   for(const b of document.querySelectorAll('[data-work]'))b.disabled=false
   frame=0;slider.max=data.time.length-1
@@ -165,6 +166,7 @@ function render(){
   el('results').hidden=false
   setupPanel();setupSlam();resetView();table();selectSeries();setupEvents()
   el('tour').hidden=demoName!=='corridor'
+  if(openBenchmark){openBenchmark=false;workspaceTab('race')}
 }
 function table(){
   const body=el('table').querySelector('tbody')

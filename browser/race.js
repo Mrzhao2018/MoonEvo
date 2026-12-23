@@ -4,6 +4,7 @@ const raceNames={raw_m:'原始位置',raw_deg:'原始旋转',ape_m:'位置 APE',
 const raceExample=el('raceExample'),raceFit=el('raceFit'),raceMetric=el('raceMetric')
 let race=null,raceWorker=null,raceLocal=null,raceAnimation=0
 if(publicTracks){
+  document.querySelector('[data-work=race]').textContent='算法对比 · KITTI'
   raceExample.add(new Option('KITTI 00 · 城市道路','kitti'),0)
   raceExample.value='kitti'
 }
@@ -51,11 +52,13 @@ function leaveRace(){raceStop();raceWorker?.terminate();raceWorker=null}
 function enterRace(){if(!race)startRace();else paintRace()}
 function startRace(){
   leaveRace()
-  const source=raceExample.value,alignment=raceFit.value,keep=race?.source===source?race.i:null
+  const source=raceExample.value,alignment=raceFit.value
+  const keep=race?.source===source&&(source!=='local'||race.local===raceLocal)?race.i:null
   race=null
   el('raceView').hidden=true;el('raceSave').disabled=true
   set('raceTitle',source==='kitti'?'KITTI 00  /  ORB 与 S-PTAM':source==='local'?'本地轨迹对比':'回环漂移与跟踪中断')
   const request={...raceInputs(source),alignment}
+  const requestLocal=raceLocal
   const w=raceWorker=new Worker(workerUrl)
   const state=el('raceState')
   state.classList.remove('error')
@@ -73,10 +76,10 @@ function startRace(){
     }
     const {race:r,truth,positions}=result
     const times=r.times_ns.map(t=>Number(BigInt(t)-BigInt(r.times_ns[0]))/1e9)
-    race={source,r,times,n:times.length,i:keep??0,tracks:[truth,...positions],visible:[true,...positions.map(()=>true)]}
+    race={source,local:source==='local'?requestLocal:null,r,times,n:times.length,i:keep??0,tracks:[truth,...positions],visible:[true,...positions.map(()=>true)]}
     el('raceView').hidden=false;el('raceSave').disabled=false
     el('raceSeek').max=times.length-1
-    const info=source==='kitti'?'名义 10 Hz · 按行配对':source==='loop'?'20 Hz · B 在回环附近缺测 45 帧':'参考轴一对一 · 容差 '+r.tolerance_ns+' ns'
+    const info=source==='kitti'||request.format==='kitti'?'名义 10 Hz · 按行配对':source==='loop'?'20 Hz · B 在回环附近缺测 45 帧':'参考轴一对一 · 容差 '+r.tolerance_ns+' ns'
     state.textContent=info+'　/　'+r.times_ns.length.toLocaleString()+' 参考帧　/　'+(alignment==='none'?'未配准':r.fit_times_ns.length.toLocaleString()+' 个共同拟合点')
     set('raceGeometry','轨迹叠加 · '+raceFit.selectedOptions[0].text.split(' · ')[0])
     const legend=el('raceLegend')
