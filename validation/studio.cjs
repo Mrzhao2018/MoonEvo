@@ -1,0 +1,48 @@
+// Optional local smoke test. Requires Playwright and Microsoft Edge.
+const assert = require('node:assert/strict')
+const {pathToFileURL} = require('node:url')
+const {chromium} = require('playwright')
+
+async function main(){
+  const browser = await chromium.launch({channel:'msedge', headless:true})
+  try {
+    const p = await browser.newPage({offline:true})
+    const errors = []
+    p.on('pageerror', e=>errors.push(e.message))
+    p.setDefaultTimeout(12000)
+    await p.goto(pathToFileURL(process.argv[2] || 'out/MoonEvo-Studio.html').href)
+    const done = ()=>p.locator('#status').filter({hasText:'计算完成'}).waitFor()
+    await done()
+    await p.click('#import')
+    const locked = async expected=>{
+      for(const id of ['format','tolerance_ns','offset_ns']){
+        assert.equal(await p.isDisabled('#'+id),expected,id+' lock')
+      }
+      assert.equal(await p.isDisabled('#interpolate_ns'),false)
+    }
+    await locked(false)
+    await p.setInputFiles('#config','examples/pair.json')
+    await locked(true)
+    await p.click('#clear')
+    await locked(false)
+    await p.setInputFiles('#reference','examples/reference.csv')
+    await p.setInputFiles('#estimate','examples/estimate.csv')
+    await p.setInputFiles('#config','examples/pair.json')
+    await locked(true)
+    await p.click('#start')
+    await done()
+    assert.match(await p.innerText('#status'),/201 帧/)
+    await p.click('#import')
+    await p.setInputFiles('#config',{name:'empty.json',mimeType:'application/json',buffer:Buffer.alloc(0)})
+    await p.click('#start')
+    await p.locator('#status').filter({hasText:'配置 JSON 为空'}).waitFor()
+    await p.click('#import')
+    await p.setInputFiles('#config',[])
+    await locked(false)
+    await p.click('#start')
+    await done()
+    assert.deepEqual(errors,[])
+    console.log('Offline Studio smoke passed')
+  } finally { await browser.close() }
+}
+main().catch(e=>{ console.error(e); process.exitCode=1 })

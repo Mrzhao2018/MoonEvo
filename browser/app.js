@@ -36,8 +36,8 @@ for(const id of ['format','offset_ns','tolerance_ns','interpolate_ns'])el(id).on
 for(const input of document.querySelectorAll('input[type=file]')){
   const zone=input.parentElement,caption=zone.querySelector('small'),defaultText=caption.textContent
   function choose(file){
-    changed()
     if(file)files.set(input.id,file);else files.delete(input.id)
+    changed()
     caption.textContent=file?file.name+' · '+Math.ceil(file.size/1024)+' KiB':defaultText
   }
   input.onchange=()=>choose(input.files[0])
@@ -75,6 +75,7 @@ async function run(demo=''){
         if(file.size>16*1024*1024)throw Error('文件超过 16 MiB，请截取片段或使用 CLI。')
         request[key]=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
         if(id!==version)return
+        if(key==='config'&&!request.config.trim())throw Error('配置 JSON 为空，请选择有效文件或清空输入。')
       }
     }
     worker=new Worker(workerUrl)
