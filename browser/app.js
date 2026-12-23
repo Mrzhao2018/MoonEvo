@@ -2,7 +2,7 @@
 const el=id=>document.getElementById(id),set=(id,v)=>el(id).textContent=v
 const mint='#48e5cb',gold='#ffbf70',dim='#9cb6d3',statusBar=el('status')
 const workerUrl=URL.createObjectURL(new Blob([el('worker').textContent],{type:'text/javascript'}))
-const files=new Map(),demos={timing:'异步变道',corridor:'十机穿越窄道',pair:'双机间距',direction:'等距转向',tetra:'十机编队'}
+const files=new Map(),demos={slam:'回环漂移',timing:'异步变道',corridor:'十机穿越窄道',pair:'双机间距',direction:'等距转向',tetra:'十机编队'}
 let blend=0
 let worker,version=0,data,frame=0,seconds=[],playing=0,series=[],peak=-1,paths=[]
 const robot=el('robot'),metric=el('series'),slider=el('slider'),group=el('group')
@@ -73,6 +73,7 @@ async function run(demo=''){
     if(el('inputs').open)el('inputs').close()
     el('start').disabled=true
     status('正在计算 · '+name)
+    if(demo==='slam')Object.assign(request,slamExample())
     if(!demo){
       if(!files.has('reference')||!files.has('estimate'))throw Error('请选择参考和估计两份轨迹。')
       for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','sync_mode','interpolate_ns'])request[key]=el(key).value.trim()
@@ -145,7 +146,7 @@ function render(){
   }
   metric.value=(metrics['sim3:team']?'sim3:':'raw:')+data.ids[0]
   el('results').hidden=false
-  setupPanel();resetView();table();selectSeries();setupEvents()
+  setupPanel();setupSlam();resetView();table();selectSeries();setupEvents()
   el('tour').hidden=demoName!=='corridor'
 }
 function table(){
@@ -169,6 +170,7 @@ function fitKind(){
 }
 function selectSeries(){
   if(panel==='path'&&viewFit!==fitKind())resetView()
+  if(panel==='path'&&slamView)syncSlam()
   const id=metric.value.split(':')[1]
   if(data.ids.includes(id))selected=id
   series=data.series.get(metric.value)
@@ -249,6 +251,7 @@ function resetView(){
 function scene(){
   if(!data)return
   if(panel==='formation')return formationScene()
+  if(panel==='path'&&slamView?.split)return drawSplit()
   const [g,w,h]=canvas('map'),s=.42*(demoName==='timing'?Math.min(w/1.55,h*1.22):Math.min(w,h))*zoom/radius
   const project=([a,b,c])=>{
     const x=a-center[0],y=b-center[1],z=c-center[2]

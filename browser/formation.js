@@ -62,6 +62,8 @@ function setupPanel(){
     frame=pass?92:240;metric.value=pass?'holdout:9':'actual_volume:team'
   }else if(demoName==='timing'){
     frame=95;metric.value='raw:A'
+  }else if(demoName==='slam'){
+    frame=300
   }else if(demoName==='direction'){
     frame=120;metric.value='relative_position_m:A|B'
   }
@@ -198,6 +200,10 @@ function insight(){
     set('proximity',(valid?'最近 '+pair+' · '+fmt(d)+' m':'无可用机对')+'　有效 '+valid+' / '+data.ids.length*(data.ids.length-1)/2+(d<limit?'　低于间距阈值':''))
     el('proximity').style.color=d<limit?coral:dim
     el('breach').disabled=!nearest.some(p=>p.d<limit)
+  }else if(demoName==='slam'){
+    caption='SLAM　 /　合成回环'
+    title='校正了尺度，弯道还偏多少？'
+    desc='估计轨迹整体放大了 25%，并有坐标系偏移。第 12–18 秒另有局部形变。切换配准前后，点击峰值查看仍未消除的误差。'
   }else if(timing){
     caption='异步采样 · 变道'
     if(frame<60){title='向前匀速，准备变道';desc='参考与估计采样相差 6–9 ms。打开下方采样质量面板，查看时移分析使用的连续段。'}
