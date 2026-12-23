@@ -180,6 +180,10 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 ## 验证
 
+[轨迹读取优化实测](docs/parser-benchmark.md) · [新旧版本逐次计时](docs/parser-runs.csv)
+
+本机百万帧合成 TUM 数据上，配对评估总耗时从 14.38 s 降至 6.99 s，常规 CLI 使用 --no-samples 从 24.64 s 降至 17.24 s。下方与 evo 的对照保留优化前的测试结果。
+
 [MoonEvo 与 evo 1.38.0 数值及性能对照](docs/evo-benchmark.md) · [逐次计时](docs/evo-runs.csv)
 
 在两组公开 TUM RGB-D 轨迹的相同配对上，平移 APE、RPE 逐样本差异均低于 3.23 × 10⁻¹⁵ m。本机 100 万帧预配对合成轨迹测试中，原始 APE、相邻帧 RPE 及刚体配准后 APE 合计用时中位数为 4.25 s（MoonEvo Native）和 29.25 s（evo Python API）。常规 MoonEvo 命令行另含关联与报告，使用 --no-samples 时总耗时为 24.93 s。详细口径与限制见上方报告。
