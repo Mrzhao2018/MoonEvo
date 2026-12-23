@@ -16,6 +16,17 @@ test "downward step uses signed overshoot and a sustained two percent band" {
 }
 
 ///|
+test "interpolated spike with insufficient observed support is not a delay" {
+  let x : Array[Double] = [0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 8, 8]
+  assert_true(
+    motion_lag(x, x, 0.1, indices=[
+      0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7,
+    ])
+    is Null,
+  )
+}
+
+///|
 test "constant speed and stationary signals have no identifiable motion lag" {
   let x : Array[Double] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
   assert_true(motion_lag(x, x, 0.1) is Null)

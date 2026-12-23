@@ -122,6 +122,28 @@ async function main(){
     compare(result.summary,JSON.parse(read(base+'summary.json')),demo)
     console.log(demo,rows.length-1,'rows verified')
   }
+  // Two asynchronous clocks with jitter, a delayed pulse and a dropped block.
+  function pulse(skew, delay, dropped) {
+    const lines=['t_ns,robot_id,x,y,z']
+    for(let i=0;i<240;i++){
+      if(dropped && i>=180 && i<190)continue
+      const ms=i*50+[0,2,2,0,0][i%5]+skew
+      const u=Math.max(0,Math.min(1,(ms-delay-3000)/3000))
+      lines.push((1700000000000000000n+BigInt(ms)*1000000n)+',A,'+(u*u*(3-2*u))+',0,0')
+    }
+    return lines.join('\n')
+  }
+  for(const delay of [-300,0,400]){
+    const result=await evaluate(wasm,{reference:pulse(0,0,false),estimate:pulse(9,delay,true),tolerance_ns:'10000000'})
+    const c=result.summary.control.A
+    assert.equal(c.sampling.method,'resampled')
+    assert.equal(c.sampling.max_skew_ns,'9000000')
+    assert.equal(c.sampling.segments,2)
+    assert.equal(c.sampling.last,179)
+    assert.equal(c.axes.x.step,null)
+    compare(c.axes.x.lag.seconds,delay/1000,'asynchronous pulse lag')
+    assert.ok(result.summary.events.some(e=>e.kind==='missing' && e.first===180 && e.last===189))
+  }
   const reference='t_ns,robot_id,x,y,z\n1700000000000000001,机🚁,0,0,0\n1700000000000000002,机🚁,1,0,0'
   const estimate=reference.replace('000000002,','000000003,').replace(',1,0,0',',2,0,0')
   const r=await evaluate(wasm,{reference,estimate,interpolate_ns:'2'})

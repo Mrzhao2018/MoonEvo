@@ -697,7 +697,13 @@ pub fn evaluate(
   for id in ids {
     let errors = c.plots["raw:" + id].map(p => p.map(q => q.1))
     events.append(detect_events(ticks, errors, id, threshold_m~))
-    control[id] = dynamics(evals, id, span, ticks)
+    control[id] = dynamics(
+      evals,
+      id,
+      span,
+      ticks,
+      cfg.reference[0].frame == cfg.estimate[0].frame,
+    )
   }
   let stability = team_review(
     events, evals, ids, cfg, span, threshold_m, c, control,

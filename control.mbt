@@ -2,7 +2,12 @@
 /// Estimate the sample lag of the strongest signed reference motion.
 /// Search the same reference window for every offset. Reject weak, tied
 /// and boundary optima, where the lag cannot be identified reliably.
-fn motion_lag(r : Array[Double], x : Array[Double], dt : Double) -> Json {
+fn motion_lag(
+  r : Array[Double],
+  x : Array[Double],
+  dt : Double,
+  indices? : Array[Int32],
+) -> Json {
   let n = r.length()
   if n < 9 || dt > 1.0 {
     return @json.null
@@ -31,6 +36,19 @@ fn motion_lag(r : Array[Double], x : Array[Double], dt : Double) -> Json {
   }
   while b < n - 1 && active(b + 1) {
     b += 1
+  }
+  // A few interpolated increments can match a noise spike at an arbitrary lag.
+  // Count distinct reference intervals, not synthetic grid samples.
+  let mut support = 0
+  if indices is Some(ids) {
+    for j in a..<(b + 1) {
+      if ids[j] != ids[j - 1] {
+        support += 1
+      }
+    }
+    if support < 6 {
+      return @json.null
+    }
   }
   let mut radius = 0
   while radius < 64 &&
@@ -68,9 +86,22 @@ fn motion_lag(r : Array[Double], x : Array[Double], dt : Double) -> Json {
   }
   {
     "seconds": lag.to_double() * dt,
-    "from": a - 1,
-    "to": b,
+    "from": if indices is Some(ids) {
+      ids[a - 1]
+    } else {
+      a - 1
+    },
+    "to": if indices is Some(ids) {
+      ids[b]
+    } else {
+      b
+    },
     "normalized_mse": best,
+    "support": if indices is None {
+      b - a + 1
+    } else {
+      support
+    },
   }
 }
 
@@ -124,6 +155,7 @@ fn dynamics(
   id : String,
   span : Int64,
   ticks : Array[Int64],
+  same_frame : Bool,
 ) -> Json {
   let n = ticks.length()
   let mut velocity : V? = None
@@ -131,7 +163,6 @@ fn dynamics(
   let mut previous_dt = 0.0
   let speeds = []
   let accels = []
-  let mut regular = n >= 2
   let periods = []
   for i in 1..<n {
     periods.push(ticks[i] - ticks[i - 1])
@@ -143,7 +174,7 @@ fn dynamics(
     0.0
   }
   for i, f in frames {
-    let delta = if complete(f, [id], span) {
+    let delta = if same_frame && complete(f, [id], span) {
       Some(f.x[id].p.sub(f.y[id].p))
     } else {
       None
@@ -153,9 +184,7 @@ fn dynamics(
     } else {
       0.0
     }
-    if delta is None || (i > 0 && dt != cadence) {
-      regular = false
-    }
+
     if delta is Some(d) && previous is Some(p) && dt > 0 && dt <= 3.0 * cadence {
       let speed = d.sub(p).scale(1.0 / dt)
       speeds.push(speed.norm())
@@ -170,7 +199,18 @@ fn dynamics(
     previous = delta
   }
   let axes : Map[String, Json] = Map([])
-  if regular {
+  let window = motion_window(
+    frames,
+    id,
+    span,
+    if n >= 2 {
+      periods[(n - 2) / 2]
+    } else {
+      0L
+    },
+    same_frame,
+  )
+  if window.planned.length() >= 2 {
     for axis in ["x", "y", "z"] {
       let read = fn(p : V) {
         if axis == "x" {
@@ -181,11 +221,15 @@ fn dynamics(
           p.z
         }
       }
-      let r = frames.map(f => read(f.y[id].p))
-      let x = frames.map(f => read(f.x[id].p))
+      let r = window.planned.map(read)
+      let x = window.est.map(read)
       axes[axis] = {
-        "lag": motion_lag(r, x, cadence),
-        "step": step_response(r, x, cadence),
+        "lag": motion_lag(r, x, cadence, indices=window.indices),
+        "step": if window.exact {
+          step_response(r, x, cadence)
+        } else {
+          @json.null
+        },
       }
     }
   }
@@ -197,5 +241,6 @@ fn dynamics(
     "velocity_samples": speeds.length(),
     "acceleration_samples": accels.length(),
     "axes": @json.to_json(axes),
+    "sampling": window.info,
   }
 }
