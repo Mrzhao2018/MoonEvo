@@ -58,3 +58,32 @@ jobs:
           python validation/evo_report.py out/evo-smoke 1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python validation/pose_suite.py --smoke _build/native/release/build/bench/bench.exe out/evo-smoke/1000
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [native, reference]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: MoonEvo-Studio
+          path: studio
+      - name: Publish only the standalone Studio tested by this run
+        run: |
+          mkdir site
+          cp studio/MoonEvo-Studio.html site/index.html
+          grep -q 'const publicTracks=null' site/index.html
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
