@@ -185,6 +185,12 @@ dialog aside{padding:0}
 #driftPlot{height:155px;background:#091624;border-radius:10px;cursor:crosshair;margin-bottom:8px}
 #scene :is(#orbit,#follow,#flat)[aria-pressed=true]{color:var(--teal);border-color:#338f89;background:#113339}
 #map{background:radial-gradient(ellipse at 50% 52%,#19436366,transparent 73%),linear-gradient(180deg,#06102066,transparent 45%,#07101e66)}
+#licenses{width:850px;max-width:94vw;max-height:86vh;overflow:auto;padding-top:0}
+#licenses .row{position:sticky;top:0;background:var(--panel);padding:14px 0;border-bottom:1px solid var(--edge)}
+#licenses h2{font-size:16px;overflow-wrap:anywhere;margin-top:16px}
+#licenses pre{font:13px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:#d1e2f3}
+#licenses a,#showLicenses{color:var(--blue)}
+#showLicenses{font-size:13px}
 </style></head><body><main>
 <header>__BRAND__<span class="title">轨迹与协同分析</span></div>
 <div class="row wrap"><span class="tag">本地计算</span><button id="projectButton">实验项目</button><button id="newTask">＋ 新分析</button><button id="examples">案例库 ↗</button><button id="tour" hidden>▶ 演示导览</button>
@@ -332,6 +338,20 @@ __RACE__
 <details class="card pad" id="rows"><summary>误差统计与原始行</summary><p id="source" class="muted"></p><select id="group" aria-label="指标分类"></select>
 <div id="table"><table><thead><tr><th>序列</th><th>有效 / 总数</th><th>RMSE</th><th>P95</th><th>最大值</th></tr></thead><tbody></tbody></table></div></details>
 </div>
-<footer class="wrap"><span>MoonEvo Studio · v__VERSION__</span><span>长度 m · 旋转 ° · 时间 s</span></footer></main>
+<footer class="wrap"><span>MoonEvo Studio · v__VERSION__</span><button id="showLicenses">第三方许可与声明</button><span>长度 m · 旋转 ° · 时间 s</span></footer></main>
+<dialog id="licenses" aria-labelledby="licensesTitle">
+<div class="row between"><h1 id="licensesTitle">第三方许可与声明</h1><button data-close>关闭</button></div>
+__LICENSES__
+</dialog>
 <script type="text/plain" id="worker">__WORKER__</script>
-<script>__APP__</script></body></html>
+<script>__APP__
+function showLicenses(){
+  stop();raceStop()
+  el('licenses').showModal()
+  el('licenses').scrollTop=0
+}
+el('showLicenses').onclick=showLicenses
+function licenseLink(){if(location.hash==='#licenses')showLicenses()}
+window.addEventListener('hashchange',licenseLink)
+licenseLink()
+</script></body></html>

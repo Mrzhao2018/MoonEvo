@@ -10,6 +10,8 @@ try {
   Copy-Item -LiteralPath '_build/native/release/build/cmd/moonevo.exe','out/MoonEvo-Studio.html','LICENSE','docs/portable.md' -Destination $dir
   Copy-Item -LiteralPath 'examples/pair.json','examples/reference.csv','examples/estimate.csv' -Destination "$dir/examples"
   Copy-Item -LiteralPath 'examples/tracks' -Destination "$dir/examples" -Recurse
+  node browser/licenses.cjs $dir
+  if ($LASTEXITCODE) { throw 'Missing or inconsistent third-party notices' }
   $version = & "$dir/moonevo.exe" --version
   if ($LASTEXITCODE -or !$version -or !(Select-String -SimpleMatch "version = ""$version""" moon.mod)) { throw 'Version mismatch' }
   if (!(Select-String -SimpleMatch "MoonEvo Studio · v$version" -LiteralPath "$dir/MoonEvo-Studio.html" -Quiet)) { throw 'Studio version mismatch' }
@@ -20,6 +22,9 @@ try {
   Expand-Archive -LiteralPath "$dir.zip" -DestinationPath $test
   Push-Location $test
   try {
+    foreach ($name in 'NOTICE','third_party/moonbitlang-core/LICENSE','third_party/moonbitlang-core/NOTICE','third_party/moonbitlang-core/VERSION') {
+      if (!(Test-Path -LiteralPath $name -PathType Leaf)) { throw "Missing $name in archive" }
+    }
     & ./moonevo.exe eval --config examples/pair.json --out run
     if ($LASTEXITCODE -or !(Test-Path run/samples.csv) -or !(Test-Path MoonEvo-Studio.html)) { throw 'Portable evaluation failed' }
     & ./moonevo.exe compare-tracks --config examples/tracks/job.json --out tracks

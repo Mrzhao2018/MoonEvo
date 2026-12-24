@@ -13,6 +13,17 @@ async function main(){
     await p.goto(pathToFileURL(process.argv[2] || 'out/MoonEvo-Studio.html').href)
     const done = ()=>p.locator('#status').filter({hasText:'计算完成'}).waitFor()
     assert.ok(await p.isVisible('#startPage'))
+    const upstream=require('../browser/licenses.cjs').core('wasm-gc')
+    await p.click('#showLicenses')
+    assert.ok(await p.isVisible('#licenses'))
+    assert.ok((await p.innerText('#licenses h2')).includes(upstream.version))
+    for(const [id,text] of [['coreLicense',upstream.license],['coreNotice',upstream.notice]]){
+      assert.equal(await p.textContent('#'+id),text.replaceAll('\r\n','\n'))
+    }
+    await p.click('#licenses [data-close]')
+    await p.goto(p.url()+'#licenses')
+    await p.waitForSelector('#licenses[open]')
+    await p.keyboard.press('Escape')
     assert.ok(await p.isHidden('#results'))
     await p.setInputFiles('#reference','examples/tracks/truth.tum')
     await p.setInputFiles('#estimate','examples/tracks/full.tum')

@@ -1,5 +1,7 @@
 # MoonEvo · Windows x64
 
+在 Studio 页脚点击“第三方许可与声明”，可离线查看 moonbitlang/core 的完整 Apache-2.0 许可和 NOTICE。便携包内另附 NOTICE 以及 third_party/moonbitlang-core 下的 LICENSE、NOTICE 和 VERSION。
+
 解压后，在 moonevo.exe 所在目录打开 PowerShell。无需安装 MoonBit。每次运行使用新的输出目录。
 
 Extract the entire archive. Open PowerShell beside moonevo.exe and choose a new output directory for each run. No MoonBit installation is required.

@@ -6,6 +6,8 @@
 
 **[在线体验 MoonEvo Studio](https://mrzhao2018.github.io/MoonEvo/)** · [下载 v1.0.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.0.0) · [Windows x64 便携包](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-1.0.0-Windows-x64.zip) · [离线 Studio](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-Studio.html)
 
+[Studio 第三方许可与声明](https://mrzhao2018.github.io/MoonEvo/#licenses) · [moonbitlang/core 许可副本](third_party/moonbitlang-core/LICENSE) · [上游 NOTICE](third_party/moonbitlang-core/NOTICE)
+
 [浏览器快速开始](#浏览器快速开始) · [原生工具](#原生工具) · [算法与数据格式](docs/methods.md) · [MILUV 实验](docs/miluv.md) · [路线图](ROADMAP.md) · [English](#english-quick-start)
 
 ### 百万帧配对评估 · 4.02 秒

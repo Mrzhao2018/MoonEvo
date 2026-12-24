@@ -1,0 +1,19 @@
+MoonEvo third-party notices
+
+MoonEvo Studio and the native CLI include compiled portions of moonbitlang/core.
+Upstream: https://github.com/moonbitlang/core
+License: Apache License, Version 2.0
+This product includes software developed at International Digital Economy
+Academy (https://www.idea.edu.cn/).
+
+See third_party/moonbitlang-core/LICENSE and third_party/moonbitlang-core/NOTICE
+for the complete upstream license and attribution notices. The source tree
+contains copies from the v1.0.0 release build (core 1.0.0-rc2+ca74ebe6d).
+Each distributed Studio embeds the texts from its own build toolchain.
+In portable distributions see third_party/moonbitlang-core/VERSION for the
+core version used in that build.
+
+The native CLI also uses moonbitlang/x/fs (moonbitlang/x 0.5.10).
+Copyright 2025 International Digital Economy Academy
+https://github.com/moonbitlang/x
+Licensed under the Apache License, Version 2.0 (see LICENSE).
