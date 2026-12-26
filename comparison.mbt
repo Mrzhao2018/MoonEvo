@@ -110,6 +110,19 @@ fn load_run(label : String, summary : Json, csv : String) -> Run raise {
     obj.get("frames") == Some(@json.to_json(axis.length())) else {
     fail("missing or incomplete comparison samples")
   }
+  // These are the first and last evaluated ticks, not the half-open config
+  // bounds. Older compact summaries did not retain them.
+  for
+    (key, t) in [
+      ("evaluation_start_ns", axis[0]),
+      ("evaluation_last_ns", axis[axis.length() - 1]),
+    ] {
+    if obj.get(key) is Some(value) {
+      guard value is String(s) && ns(s) == t else {
+        fail("sample timestamps disagree with summary: " + key)
+      }
+    }
+  }
   let mut expected = 0
   for k, metric in metrics {
     if !k.has_prefix("raw:") &&

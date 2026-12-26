@@ -58,13 +58,36 @@ priv struct Svd {
 fn svd(a : Array[V]) -> Svd raise {
   let b = transpose(a)
   let vt = eye()
+  // Keep the column dot products in range, including for covariance matrices
+  // whose entries already have squared position units.
+  let mut largest = 0.0
+  for p in b {
+    largest = largest.max(p.x.abs()).max(p.y.abs()).max(p.z.abs())
+  }
+  let scale = if largest > 1.0e120 || (largest > 0.0 && largest < 1.0e-120) {
+    largest
+  } else {
+    1.0
+  }
+  if scale != 1.0 {
+    for i, p in b {
+      b[i] = v(p.x / scale, p.y / scale, p.z / scale)
+    }
+  }
+  // A null column can retain roundoff parallel to a nonzero column. Its
+  // relative correlation never vanishes, even when the rotation rounds to
+  // zero. Stop rotating at machine precision, well below the 1e-10 rank test.
+  let tiny = 1.0e-15 * (largest / scale)
+  let tiny_sq = tiny * tiny
   for sweep in 0..<48 {
     let mut changed = false
     for (i, j) in [(0, 1), (0, 2), (1, 2)] {
       let g = b[i].dot(b[j])
       let x = b[i].dot(b[i])
       let y = b[j].dot(b[j])
-      if g.abs() <= 1.0e-15 * x.sqrt() * y.sqrt() {
+      if x <= tiny_sq ||
+        y <= tiny_sq ||
+        g.abs() <= 1.0e-15 * x.sqrt() * y.sqrt() {
         continue
       }
       let tau = (y - x) / (2.0 * g)
@@ -89,14 +112,16 @@ fn svd(a : Array[V]) -> Svd raise {
     }
   }
   let sigma = b.map(p => p.norm())
+  let cutoff = sigma[0] * 1.0e-10
   let mut rank = 0
   for i in 0..<3 {
-    if !sigma[i].is_finite() {
-      fail("nonfinite decomposition")
-    }
-    if sigma[i] > sigma[0] * 1.0e-10 {
+    if sigma[i] > cutoff {
       rank += 1
       b[i] = b[i].scale(1.0 / sigma[i])
+    }
+    sigma[i] *= scale
+    if !sigma[i].is_finite() {
+      fail("nonfinite decomposition")
     }
   }
   { u: b, vt, sigma, rank, }

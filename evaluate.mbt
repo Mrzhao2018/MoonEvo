@@ -380,6 +380,21 @@ pub fn evaluate_stream(
     fail("missing anchor")
   }
   validate_config(cfg)
+  // Direct callers can supply poses without going through the file loaders.
+  // Check labels before emitting any CSV, including its header.
+  if emit is Some(_) {
+    for streams in [reference, estimate] {
+      for _, stream in streams {
+        let mut previous = ""
+        for pose in stream {
+          if pose.source != previous {
+            validate_source_label(pose.source)
+            previous = pose.source
+          }
+        }
+      }
+    }
+  }
   guard threshold_m.is_finite() && threshold_m > 0.0 else {
     fail("expected positive event threshold (m)")
   }

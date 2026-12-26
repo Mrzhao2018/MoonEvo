@@ -189,6 +189,21 @@ fn document_text(text : String) -> String {
 }
 
 ///|
+// Replacement characters could collapse distinct robot IDs into one stream.
+fn decode_input(bytes : BytesView, source : String) -> String raise {
+  @utf8.decode(bytes) catch {
+    _ => fail("\{source}: invalid UTF-8")
+  }
+}
+
+///|
+fn validate_source_label(source : String) -> Unit raise {
+  if source.contains_any(chars=",|\n\r\"") {
+    fail("unsupported CSV source label")
+  }
+}
+
+///|
 pub fn parse(
   text : String,
   source : String,
@@ -232,7 +247,7 @@ fn parse_utf8(
 ) -> Map[String, Array[Pose]] raise {
   let mut start = 0
   parse_blocks(
-    fn() {
+    fn() raise {
       let n = bytes.length()
       if start >= n {
         return None
@@ -242,7 +257,7 @@ fn parse_utf8(
         end += 1
       }
       // split() supplies the last row, so consume its delimiter only once.
-      let text = @utf8.decode_lossy(bytes[start:end])
+      let text = decode_input(bytes[start:end], source)
       start = if end < n { end + 1 } else { n }
       Some(text)
     },
@@ -254,11 +269,12 @@ fn parse_utf8(
 
 ///|
 fn parse_blocks(
-  next : () -> String?,
+  next : () -> String? raise,
   source : String,
   tum_id : String,
   offset : Int64,
 ) -> Map[String, Array[Pose]] raise {
+  validate_source_label(source)
   let result : Map[String, Array[Pose]] = Map([])
   let tum = tum_id != ""
   let mut cols = if tum { 8 } else { 0 }

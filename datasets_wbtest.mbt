@@ -42,3 +42,21 @@ test "EuRoC wxyz and integer nanoseconds survive bytes and text" {
     is None,
   )
 }
+
+///|
+test "dataset byte readers reject malformed UTF-8 even inside comments" {
+  for
+    (kind, bytes) in [
+      ("kitti", b"#\xff\n1 0 0 0 0 1 0 0 0 0 1 0"),
+      ("euroc", b"#\xff\n0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0"),
+    ] {
+    let g = { ..input("poses", "test"), format: kind, id: "A", }
+    let message = try {
+      ignore(load_sources_bytes([g], fn(_) { bytes }))
+      ""
+    } catch {
+      e => e.to_string()
+    }
+    assert_true(message.contains("poses: invalid UTF-8"))
+  }
+}

@@ -4,11 +4,11 @@ let pinned=[],comparison,comparisonWorker,preset=true
 const family=el('family'),weight=el('weight')
 function snapshotRun(label,r){
   const csv=r.csv.split('\n').filter((row,i)=>!i||/^[^,]+,[^,]+,(raw|holdout|relative_position_m|relative_rotation_deg),/.test(row)).join('\n')
-  const {config,schema_version,frames,metrics}=r.summary
+  const {config,schema_version,frames,metrics,evaluation_start_ns,evaluation_last_ns}=r.summary
   const anchor='reference:'+config.anchor
   const {method,query,max_gap_ns}=r.summary.sync[anchor]
   const sync={[anchor]:{method,query,max_gap_ns}}
-  return {label,summary:{config,schema_version,frames,metrics,sync},csv}
+  return {label,summary:{config,schema_version,frames,metrics,sync,evaluation_start_ns,evaluation_last_ns},csv}
 }
 function cancelComparison(){
   comparisonWorker?.terminate();comparisonWorker=null

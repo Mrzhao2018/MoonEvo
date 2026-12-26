@@ -96,3 +96,48 @@ test "UTF-8 blocks preserve physical lines, IDs and ordering across boundaries" 
   let tum = @utf8.encode("# test\n\n1 0 0 0 0 0 0 1\n2 0 0 0 0 0 0 1\n")
   assert_eq(parse_utf8(tum, "test", "A", 0L, 2)["A"][1].line, 4)
 }
+
+///|
+test "malformed UTF-8 cannot merge distinct robot IDs into a replacement character" {
+  let bytes = b"t_ns,robot_id,x,y,z\n1,\xff,0,0,0\n2,\xfe,1,0,0"
+  for size in [1, 262144] {
+    let message = try {
+      ignore(parse_utf8(bytes, "robots.csv", "", 0L, size))
+      ""
+    } catch {
+      e => e.to_string()
+    }
+    assert_true(message.contains("robots.csv: invalid UTF-8"))
+  }
+  // A literal U+FFFD in a valid UTF-8 document still denotes a real ID.
+  let valid = @utf8.encode("t_ns,robot_id,x,y,z\n1,\u{FFFD},0,0,0")
+  assert_eq(parse_bytes(valid, "csv")["\u{FFFD}"].length(), 1)
+}
+
+///|
+test "CSV provenance labels are validated before emitting rows" {
+  let text = "t_ns,robot_id,x,y,z\n1,A,0,0,0\n2,A,1,0,0"
+  for label in ["trial,1.csv", "bad|ref", "bad\nref", "bad\rref", "bad\"ref"] {
+    assert_true((Some(parse(text, label)) catch { _ => None }) is None)
+    assert_true(
+      (Some(parse_bytes(@utf8.encode(text), label)) catch { _ => None }) is None,
+    )
+  }
+  let r = parse(text, "reference")
+  let x = parse(text, "estimate")
+  x["A"][1] = { ..x["A"][1], source: "trial,1.csv", }
+  let mut writes = 0
+  let report = Some(
+    evaluate_stream(
+      { ..example("pair"), alignment: "none", },
+      r,
+      x,
+      trace("", ""),
+      emit=fn(_) { writes += 1 },
+    ),
+  ) catch {
+    _ => None
+  }
+  assert_true(report is None)
+  assert_eq(writes, 0)
+}

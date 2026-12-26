@@ -35,3 +35,35 @@ test "comparison respects sync mode, interpolation bound and evo query side" {
     )
   }
 }
+
+///|
+test "comparison checks actual inclusive endpoints and accepts legacy summaries" {
+  let stream = parse(
+    "t_ns,robot_id,x,y,z\n0,A,0,0,0\n10,A,1,0,0\n20,A,2,0,0\n30,A,3,0,0", "poses",
+  )
+  let csv = StringBuilder()
+  let r = evaluate(
+    { ..example("pair"), alignment: "none", eval_ns: ["5", "30"], },
+    stream,
+    stream,
+    trace("", ""),
+    fn(row) { csv.write_string(row) },
+  )
+  let rows = csv.to_string()
+  guard r.summary is Object(summary) else { fail("missing summary") }
+  assert_true(summary["evaluation_start_ns"] == Json::string("10"))
+  assert_true(summary["evaluation_last_ns"] == Json::string("20"))
+  ignore(load_run("valid", r.summary, rows))
+  // Preserve every metric value, sample count and ordering while moving a
+  // complete tick by one nanosecond.
+  for (tick, moved) in [("10", "11"), ("20", "21")] {
+    let wrong = rows.replace_all(old="\n" + tick + ",", new="\n" + moved + ",")
+    assert_true(
+      (Some(load_run("mismatched", r.summary, wrong)) catch { _ => None })
+      is None,
+    )
+  }
+  summary.remove("evaluation_start_ns")
+  summary.remove("evaluation_last_ns")
+  ignore(load_run("legacy", r.summary, rows))
+}
