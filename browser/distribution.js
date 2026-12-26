@@ -79,7 +79,7 @@ function raceStatistics(){
   })
 }
 function distributionPlots(){
-  if(!race?.sorted||workspace!=='race')return
+  if(!race?.sorted||workspace!=='race'||!el('cdfPlot').clientWidth)return
   const {sorted,quartiles,m,unit}=race
   const max=Math.max(0,...sorted.map(a=>a.at(-1)||0))
   const cap=max>1e-10?max*1.06:1

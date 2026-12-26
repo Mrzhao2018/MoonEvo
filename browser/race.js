@@ -2,7 +2,7 @@
 const racePalette=['#ffce7b','#46ead1','#b49aff','#ff809b','#6fbaff']
 const raceNames={raw_m:'原始位置',raw_deg:'原始旋转',ape_m:'位置 APE',ape_deg:'旋转 APE',rpe_m:'平移 RPE',rpe_deg:'旋转 RPE',scaled_rpe_m:'尺度校正 RPE'}
 const raceExample=el('raceExample'),raceFit=el('raceFit'),raceMetric=el('raceMetric')
-let race=null,raceWorker=null,raceLocal=null,raceAnimation=0
+let race=null,raceLocal=null,raceAnimation=0
 if(publicTracks){
   raceExample.add(new Option('KITTI 00 · 城市道路','kitti'),0)
   raceExample.value='kitti'
@@ -25,39 +25,49 @@ function raceInputs(source){
     {label:'A · 连续跟踪',text:make(1.03,.42,false)},
     {label:'B · 局部缺测',text:make(1.12,.05,true)}]}
 }
-el('raceImport').onclick=()=>el('raceDialog').showModal()
-el('raceLoad').onclick=async()=>{
-  if(!validFiles(el('raceDialog')))return
-  const btn=el('raceLoad')
-  btn.disabled=true
-  try{
-    const ref=el('raceRef').files[0],files=[...el('raceEst').files]
-    if(!ref||files.length<2||files.length>4)throw Error('请选择一份参考和 2–4 份估计轨迹。')
-    if([ref,...files].some(f=>f.size>16*1024*1024))throw Error('每份文件不得超过 16 MiB。')
-    const read=async f=>new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
-    const request={format:el('raceRefType').value,estimate_format:el('raceEstType').value,
-      tolerance_ns:el('raceTol').value.trim(),reference:await read(ref),
-      algorithms:await Promise.all(files.map(async f=>({label:f.name,text:await read(f)})))}
-    if(!el('raceDialog').open)return
-    loadRace(request,null,ref.name)
-  }catch(e){set('raceError',e.message)}finally{btn.disabled=false}
+const draftFit=el('raceDraftFit')
+for(const option of raceFit.options)draftFit.add(option.cloneNode(true))
+el('raceImport').onclick=()=>{
+  raceStop();draftFit.value=raceFit.value
+  el('raceDialog').showModal()
 }
+el('raceLoad').onclick=()=>{if(checkIntake(true))loadRace()}
 let raceRefName=''
-function loadRace(request,item,refName){
-  raceLocal=request;raceRefName=item?.names.reference||refName
-  if(!raceExample.querySelector('[value=local]'))raceExample.add(new Option('本地轨迹','local'))
-  raceExample.value='local'
-  set('raceError','');el('raceDialog').close();openComparison(item)
+function loadRace(item){
+  set('raceError','')
+  const ref=el('raceRef').files[0],files=[...el('raceEst').files]
+  let request=item?.request
+  stageImport('正在对比算法',async()=>{
+    if(item)return request
+    await detectedFormats('raceRef','raceEst')
+    if([ref,...files].some(f=>f.size>16*1024*1024))throw Error('每份文件不得超过 16 MiB。')
+    request={format:el('raceRefType').value,estimate_format:el('raceEstType').value,
+      tolerance_ns:el('raceTol').value.trim(),alignment:draftFit.value,eval_ns:[],
+      reference:await readTrajectoryFile(ref),
+      algorithms:await Promise.all(files.map(async f=>({label:f.name,text:await readTrajectoryFile(f)})))}
+    return request
+  },result=>{
+    hideStart()
+    el('raceDialog').close()
+    if(item)restoreDraft(item)
+    const {alignment,eval_ns,...input}=request
+    raceLocal=input;raceRefName=item?.names.reference||ref.name
+    if(!raceExample.querySelector('[value=local]'))raceExample.add(new Option('本地轨迹','local'))
+    raceExample.value='local';raceFit.value=alignment
+    openComparison({range:eval_ns,view:item?.view,result})
+  },message=>{
+    if(item)projectMessage(message||'已取消复算。')
+    else if(message)showInputError(true,message)
+  })
 }
 function raceStop(){
   cancelAnimationFrame(raceAnimation);raceAnimation=0;set('racePlay','▶ 播放')
 }
-function leaveRace(){hint.hidden=true;if(race)race.brush=null;raceStop();raceWorker?.terminate();raceWorker=null}
-function enterRace(item){if(!race)startRace(item?.request.eval_ns,item?.view);else paintRace()}
-function startRace(selection,view){
+function leaveRace(){hint.hidden=true;if(race)race.brush=null;raceStop()}
+function enterRace(item){if(!race)startRace(item?.range,item?.view,item?.result);else paintRace()}
+function startRace(selection,view,prepared){
   leaveRace()
   const source=raceExample.value,alignment=raceFit.value
-  raceExample.hidden=source==='local'
   const same=race?.source===source&&(source!=='local'||race.local===raceLocal)
   const range=Array.isArray(selection)?selection:same?race.range:[]
   const keep=same&&range===race.range?race.i:null
@@ -65,35 +75,37 @@ function startRace(selection,view){
   const origin=same?race.origin:null
   const metricKey=same?raceMetric.value:null
   el('raceHint').hidden=true
-  race=null
   el('raceView').hidden=true;el('raceSave').disabled=true
-  set('raceTitle',source==='kitti'?'KITTI 00  /  ORB 与 S-PTAM':source==='local'?'本地轨迹对比':'回环漂移与跟踪中断')
-  const request={...raceInputs(source),alignment,eval_ns:range}
   const requestLocal=raceLocal
-  const w=raceWorker=new Worker(workerUrl)
   const state=el('raceState')
+  const previous=state.textContent
   state.classList.remove('error')
+  if(prepared){finish(prepared);return}
   state.textContent='正在计算共同拟合点与逐帧误差…'
-  w.onerror=e=>finish({error:e.message})
-  w.onmessage=e=>finish(e.data)
-  w.postMessage(request)
-  function finish(result){
-    if(w!==raceWorker)return
-    w.terminate();raceWorker=null
-    if(result.error){
-      state.classList.add('error')
-      state.textContent='对比失败 · '+result.error+'。请检查文件与配对参数。共同点不足时可切换到原始轨迹。'
-      return
+  stageImport('正在计算共同样本',()=>({...raceInputs(source),alignment,eval_ns:range}),finish,message=>{
+    if(race){
+      raceFit.value=race.r.alignment
+      raceExample.value=race.source
+      el('raceView').hidden=false;el('raceSave').disabled=false
+      paintRace()
     }
+    state.classList.toggle('error',!!message)
+    state.textContent=message?
+      '对比失败 · '+message+(race?'。保留上次结果。':'。共同点不足时可切换到原始轨迹。'):
+      race?previous:'已取消计算，请重新选择配准方式或导入轨迹。'
+  })
+  function finish(result){
+    raceExample.hidden=source==='local'
+    set('raceTitle',source==='kitti'?'KITTI 00  /  ORB 与 S-PTAM':source==='local'?'本地轨迹对比':'回环漂移与跟踪中断')
     const {race:r,truth,positions}=result
     const times=r.times_ns.map(t=>Number(BigInt(t)-BigInt(r.times_ns[0]))/1e9)
     const epoch=view?.origin??origin??r.times_ns[0]
     const offset=Number(BigInt(r.times_ns[0])-BigInt(epoch))/1e9
-    race={source,refName:{reference:raceRefName},range,origin:epoch,offset,local:source==='local'?requestLocal:null,r,times,n:times.length,i:keep??0,tracks:[truth,...positions],visible:[true,...positions.map(()=>true)]}
+    race={source,refName:{reference:raceRefName},range,origin:epoch,offset,local:source==='local'?requestLocal:null,r,times,n:times.length,i:keep??0,tracks:[truth,...positions],visible:same?race.visible:[true,...positions.map(()=>true)]}
     document.querySelector('[data-work=paper]').disabled=false
     el('raceView').hidden=false;el('raceSave').disabled=false
     el('raceSeek').max=times.length-1
-    const info=source==='kitti'||request.format==='kitti'?'名义 10 Hz · 按行配对':source==='loop'?'20 Hz · B 在回环附近缺测 45 帧':'参考轴一对一 · 容差 '+r.tolerance_ns+' ns'
+    const info=source==='kitti'||(source==='local'&&requestLocal.format==='kitti')?'名义 10 Hz · 按行配对':source==='loop'?'20 Hz · B 在回环附近缺测 45 帧':'参考轴一对一 · 容差 '+r.tolerance_ns+' ns'
     state.textContent=info+'　/　'+r.times_ns.length.toLocaleString()+' 参考帧　/　'+(alignment==='none'?'未配准':r.fit_times_ns.length.toLocaleString()+' 个共同拟合点')
     el('rangeBack').hidden=!range.length
     if(range.length)state.textContent+='　/　选区 '+fmt(offset,3)+'–'+fmt(offset+times.at(-1),3)+' s · 全程配准参数不变'
@@ -103,7 +115,7 @@ function startRace(selection,view){
     legend.replaceChildren()
     ;['参考',...r.labels].forEach((label,j)=>{
       const b=part(legend,'button',(j?'━ ':'┅ ')+label)
-      b.style.color=racePalette[j];b.setAttribute('aria-pressed','true')
+      b.style.color=racePalette[j];b.setAttribute('aria-pressed',race.visible[j])
       b.title='切换轨迹显示 · '+label
       b.onclick=()=>{race.visible[j]=!race.visible[j];b.setAttribute('aria-pressed',race.visible[j]);paintRace()}
     })
@@ -184,7 +196,7 @@ function raceLayer(id,render){
   return ()=>{g.clearRect(0,0,w,h);g.drawImage(layer,0,0,w,h);return [g,w,h]}
 }
 function paintRace(){
-  if(workspace!=='race'||!race?.m)return
+  if(workspace!=='race'||!race?.m||!raceMap.clientWidth)return
   const {tracks,yaw,pitch,zoom,bounds:{origin:mid,scale},m,max,times}=race
   race.map=raceLayer('raceMap',(g,w,h)=>{
     const k=scale(w-(w>530?215:48),h-74)*zoom
@@ -283,6 +295,7 @@ function raceDraw(){
   el('raceSeek').value=i
   race.sectionUpdate()
   set('raceTime',fmt(race.offset+times[i],2)+' s · '+(i+1)+' / '+race.n)
+  el('raceSeek').setAttribute('aria-valuetext',el('raceTime').textContent)
 }
 function raceJump(i){raceStop();race.i=i;raceDraw()}
 el('raceSeek').oninput=e=>raceJump(Number(e.target.value))

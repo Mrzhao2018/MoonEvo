@@ -98,12 +98,12 @@ fn run(text : String) -> Json raise {
     guard entries.length() >= 2 && entries.length() <= 4 else {
       fail("expected 2–4 estimates")
     }
-    let load = fn(text : String, format : String) raise {
+    let load = fn(text : String, format : String, source : String) raise {
       guard (format == "kitti") == (get("format") == "kitti") else {
         fail("KITTI requires frame indices on both sides")
       }
       let src = {
-        ..@e.input("track", "local"),
+        ..@e.input(source, "local"),
         format,
         id: if format == "csv" {
           ""
@@ -115,17 +115,19 @@ fn run(text : String) -> Json raise {
       guard rows.length() == 1 else { fail("one robot per file required") }
       rows.values().to_array()[0]
     }
-    let reference = load(get("reference"), get("format"))
+    let reference = load(get("reference"), get("format"), "reference.csv")
     guard reference.length() * entries.length() <= 40000 else {
       fail("comparison sample budget exceeded; use CLI")
     }
     let inputs = []
     let positions : Array[Array[Json]] = []
-    for entry in entries {
+    for i, entry in entries {
       guard entry is { "label": String(label), "text": String(content), .. } else {
         fail("invalid algorithm")
       }
-      inputs.push((label, load(content, get("estimate_format"))))
+      inputs.push(
+        (label, load(content, get("estimate_format"), "estimate-\{i}")),
+      )
       positions.push([])
     }
     let point = fn(p : @e.V) { @json.to_json([p.x, p.y, p.z]) }

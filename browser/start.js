@@ -22,6 +22,101 @@ function formatGuide(){
   set('formatTips',tips[kind]+(task==='multi'?'':' 点「检查数据」预览时间轴。')+' 每份 ≤ 16 MiB。'+(kind==='kitti'?'':'默认精确匹配。若时钟有抖动，可调整时间容差，1 ms = 1000000 ns。'))
   el('getTemplate').onclick=()=>download('reference.'+({tum:'tum',kitti:'txt'}[kind]||'csv'),rows.join('\n')+'\n')
 }
+// Keep the active experiment, camera and annotations intact until a candidate
+// has passed parsing and evaluation. File reads can finish after cancellation.
+const progressDialog=el('importProgress'),importJob=inspectorJob(progressDialog)
+let pendingImport=null
+function abortImport(){
+  if(!pendingImport)return
+  const job=pendingImport
+  pendingImport=null;importJob.cancel();progressDialog.close()
+  job.reject()
+}
+progressDialog.oncancel=e=>{e.preventDefault();abortImport()}
+el('abortImport').onclick=abortImport
+async function stageImport(title,prepare,apply,reject){
+  abortImport()
+  stop();raceStop()
+  const job=pendingImport={reject}
+  set('importStage',title)
+  set('importNote',data||race?'取消后保留当前分析结果。':'仅在本机处理，可随时取消。')
+  progressDialog.showModal()
+  function finish(answer,error){
+    if(job!==pendingImport)return
+    pendingImport=null
+    progressDialog.close()
+    if(error){reject(error);return}
+    try{apply(answer)}catch(e){reject(e.message)}
+  }
+  try{
+    const request=await prepare()
+    if(job===pendingImport)importJob.run(request,answer=>finish(answer),error=>finish(null,error))
+  }catch(e){finish(null,e.message)}
+}
+async function readTrajectoryFile(file){
+  const bytes=await file.arrayBuffer()
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+  catch{throw Error(file.name+' 无法按 UTF-8 读取，请转换编码后重新选择。')}
+}
+function updateReadiness(){
+  if(el('startPage').hidden)return
+  const multi=task==='multi'
+  const ref=el(multi?'raceRef':'reference').files.length,n=el(multi?'raceEst':'estimate').files.length
+  const invalid=el('intakeForm').querySelector('input:invalid')
+  const ready=!invalid&&ref&&n>=(multi?2:1)&&n<=(multi?4:1)
+  el('fileState').classList.toggle('ready',!!ready)
+  set('fileState',invalid?'请重新选择':ready?'✓ 已选 '+(ref+n)+' 份':!ref&&!n?'待选文件':
+    !ref?'还需参考轨迹':multi?'需 2–4 份估计':'还需估计轨迹')
+}
+// Translate common input failures at the UI boundary, retaining the parser's
+// original line number. Unknown failures still expose the engine's reason.
+function intakeMessage(message,multi=false){
+  if(!message.startsWith('Failure:'))return message
+  const reason=message.replace(/Failure: [^ \n]+ FAILED: /g,'')
+  const row=reason.match(/^(reference\.csv|estimate\.csv|estimate-(\d+)):(?:(\d+):)? (.*)$/)
+  let source=''
+  if(row){
+    const file=multi?el(row[2]?'raceEst':'raceRef').files[Number(row[2]||0)]:
+      files.get(row[1]==='reference.csv'?'reference':'estimate')
+    source=(file?.name||row[1])+(row[3]?' · 第 '+row[3]+' 行':'')+'　'
+  }
+  const cause=row?.[4]||reason
+  const advice=[
+    [/bad CSV header/,'CSV 表头应为 t_ns,robot_id,x,y,z，可追加 ,qx,qy,qz,qw。请核对格式选择。'],
+    [/non-increasing time/,'同一成员的时间戳必须严格递增，请检查重复或倒序记录。'],
+    [/invalid fields/,'请核对所选格式、分隔符和每行的列数。'],
+    [/invalid quaternion/,'请检查四元数的顺序和模长。'],
+    [/invalid id/,'请检查成员编号是否为空或包含保留字符。'],
+    [/^empty$/,'文件中没有可用的轨迹记录。'],
+    [/KITTI requires/,'KITTI 按帧号配对，请将两侧格式都设为 KITTI。'],
+    [/one robot per file/,'算法对比每份文件只支持一个成员。多机轨迹请使用编队分析。'],
+    [/different fleet|missing robot/,'两侧成员编号不一致，请检查参考和估计文件的 robot_id。'],
+    [/degenerate common fit|degenerate Sim/,'有效拟合点不足或几何退化，请核对时间容差或改用原始轨迹。'],
+    [/empty evaluation|no valid samples/,'评估范围内没有可用样本，请检查时钟、时间单位和配对容差。'],
+    [/sample budget exceeded/,'样本数超出浏览器限制，请缩短片段或使用 CLI。']
+  ]
+  return source+(advice.find(([pattern])=>pattern.test(cause))?.[1]||cause)
+}
+function showInputError(multi,message){
+  const node=el(multi?'raceError':'inputMessage')
+  node.textContent=intakeMessage(message,multi)
+  node.scrollIntoView({block:'nearest'})
+}
+function checkIntake(multi){
+  const dialog=el(multi?'raceDialog':'inputs')
+  if(!validFiles(dialog))return false
+  const a=el(multi?'raceRef':'reference'),b=el(multi?'raceEst':'estimate')
+  const missing=[!a.files.length&&a,(multi?b.files.length<2||b.files.length>4:!b.files.length)&&b].filter(Boolean)
+  for(const input of missing){
+    input.parentElement.classList.add('missing')
+    input.setAttribute('aria-invalid','true')
+  }
+  if(!missing.length)return true
+  showInputError(multi,multi?'请选择一份参考和 2–4 份估计轨迹。':missing.length===2?'请先选择参考和估计两份轨迹。':
+    '还需选择'+missing[0].getAttribute('aria-label')+'。')
+  missing[0].focus()
+  return false
+}
 function hideStart(){
   if(el('startPage').hidden)return
   const dialog=el('intakeForm').querySelector('dialog')
@@ -38,11 +133,18 @@ function showStart(next=task){
   el('startPage').hidden=false
   el('resume').hidden=!data&&!race
   el('intakeForm').append(dialog);dialog.show()
+  // Native non-modal dialogs focus the first file input even on first load.
+  if(document.readyState==='loading')document.activeElement?.blur()
+  else document.querySelector('[data-task='+task+']').focus({preventScroll:true})
   for(const b of document.querySelectorAll('[data-task]'))b.setAttribute('aria-pressed',b.dataset.task===task)
   for(const [i,key] of ['taskTitle','taskHelp','outcome'].entries())set(key,layouts[task][i])
   set('inputMessage','');set('raceError','')
+  for(const input of dialog.querySelectorAll('.missing input')){
+    input.parentElement.classList.remove('missing')
+    input.removeAttribute('aria-invalid')
+  }
   if(task==='fleet'&&!files.size){el('format').value='csv';el('estimate_format').value=''}
-  formatGuide();window.scrollTo(0,0)
+  set('intakeError','');updateReadiness();formatGuide();window.scrollTo(0,0)
 }
 function openComparison(item){
   hideStart();race=null
@@ -59,7 +161,13 @@ el('resetFiles').onclick=()=>{
   set('inputMessage','');set('raceError','')
 }
 for(const id of ['format','raceRefType'])el(id).addEventListener('change',formatGuide)
-async function inspectFile(id,file){
+// Wait for the current file's format detection even on an immediate submit.
+const formatReads=new Map()
+function detectedFormats(...ids){return Promise.all(ids.map(id=>formatReads.get(id)))}
+function inspectFile(id,file){
+  formatReads.set(id,detectFormat(id,file))
+}
+async function detectFormat(id,file){
   if(!file||id==='config'||el('startPage').hidden)return
   const select=el(({reference:'format',estimate:'estimate_format',raceRef:'raceRefType',raceEst:'raceEstType'})[id])
   const prior=select.value
@@ -73,9 +181,10 @@ for(const id of ['raceRef','raceEst']){
   const input=el(id),zone=input.parentElement,caption=zone.querySelector('small'),initial=caption.textContent
   bindFiles(input,file=>{
     caption.textContent=[...input.files].map(f=>f.name).join(' · ')||initial
-    inspectFile(id,file)
+    set('raceError','');updateReadiness();inspectFile(id,file)
   })
 }
+for(const id of ['raceRefType','raceEstType','raceDraftFit','raceTol'])el(id).oninput=()=>set('raceError','')
 if(location.hash==='#compare')openComparison()
 else if(location.hash==='#corridor')run('corridor')
 else showStart()

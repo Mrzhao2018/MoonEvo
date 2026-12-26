@@ -12,6 +12,7 @@ async function main(){
   const click=selector=>p.click(selector)
   const close=id=>click(id+' [data-close]')
   async function prepare(intervals){
+    await p.locator('#status').filter({hasText:'计算完成'}).waitFor()
     await p.waitForSelector('#markOpen')
     await p.evaluate(spans=>restoreMarks(spans.map(([i,j],k)=>({
       name:'阶段 '+k,kind:['normal','issue','recovery'][k]||'other',note:'=文字,"备注"',

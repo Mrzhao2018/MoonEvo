@@ -13,7 +13,7 @@
 <div class="row between wrap labPad"><h2 id="raceGeometry">轨迹叠加</h2><div class="row"><button id="race3d">3D</button><button id="raceFlat">俯视</button><button id="raceReset">复位</button></div></div>
 <div class="row wrap" id="raceLegend"></div>
 <canvas id="raceMap" aria-label="拖动旋转，滚轮缩放，点击路径定位"></canvas>
-<div id="raceTransport" class="row"><button id="racePlay">▶ 播放</button><select id="raceRate" aria-label="回放速度"><option>1×</option><option>2×</option><option>5×</option><option>10×</option></select><input type="range" min="0" id="raceSeek" aria-label="对比帧"><output id="raceTime"></output></div>
+<div id="raceTransport" class="row"><button id="racePlay">▶ 播放</button><select id="raceRate" aria-label="回放速度"><option>1×</option><option>2×</option><option>5×</option><option>10×</option></select><input type="range" min="0" id="raceSeek" aria-label="对比帧"><output id="raceTime"></output><button class="keyHelp" aria-label="回放快捷键" title="回放快捷键 (?)">快捷键</button></div>
 </article>
 <article class="card labPad labScores">
 <div class="row wrap between"><h2>共同样本评分</h2><select id="raceMetric" aria-label="评分指标"></select></div>
@@ -45,6 +45,7 @@
 <label class="field">参考格式<select id="raceRefType" aria-label="对比参考格式"></select></label>
 <label class="field">估计格式<select id="raceEstType" aria-label="对比估计格式"></select></label>
 <label class="field">时间容差 ns<input id="raceTol" value="0" inputmode="numeric"></label>
+<label class="field">统一配准<select id="raceDraftFit"></select></label>
 <p class="muted">按参考轴一对一配对。每份 ≤ 16 MiB，参考帧数 × 算法数 ≤ 40,000。KITTI 两侧按行配对。</p>
 <p id="raceError" role="alert"></p><button id="raceLoad">开始对比 →</button>
 </dialog>

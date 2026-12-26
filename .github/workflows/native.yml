@@ -27,6 +27,7 @@ jobs:
       - run: ./scripts/package.ps1
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
       - run: node validation/studio.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
+      - run: node validation/workspace.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/slam.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/race.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/projects.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html

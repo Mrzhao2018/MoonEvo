@@ -34,9 +34,16 @@ for(const [key,category,title,detail,a,b] of galleryItems){
   btn.onclick=()=>{
     gallery.close()
     if(key==='loop'||key==='kitti'){
-      leaveRace();race=null
-      raceFit.value='se3';raceExample.value=key
-      openComparison()
+      // Keep the old dataset and playhead if a case is cancelled.
+      stageImport('正在对比算法',()=>({...raceInputs(key),alignment:'se3',eval_ns:[]}),result=>{
+        raceFit.value='se3';raceExample.value=key
+        openComparison({result})
+      },message=>{
+        if(!message)return
+        if(!el('startPage').hidden)set('intakeError',message)
+        else if(workspace==='race')set('raceState',message)
+        else status(message,true)
+      })
     }else run(key)
   }
 }

@@ -13,6 +13,8 @@ function activeInput(){
   }
   if(!data||demoName||!singleInput)return null
   const view={index:frame,metric:metric.value,member:selected,limit:el('limit').value}
+  if(panel!=='compare')view.panel=panel
+  if(panel==='matrix')Object.assign(view,{pairKey,pairType:pairType.value})
   if(sliceRange)view.segment_ns=[data.time[sliceRange.lo],data.time[sliceRange.hi]]
   const annotations=exportMarks()
   if(annotations.length)view.annotations=annotations
@@ -83,6 +85,14 @@ function readRun(run){
       request.config=q.config;safeNames.config=names.config
     }
     view.member=v.member;view.limit=v.limit
+    if(v.panel!==undefined){
+      checkProject(['path','formation','matrix'].includes(v.panel),'实验面板无效。')
+      view.panel=v.panel
+      if(v.panel==='matrix'){
+        checkProject(str(v.pairKey,1025)&&/^[^|:]+\|[^|:]+$/.test(v.pairKey)&&choice('pairType',v.pairType),'矩阵机对或指标无效。')
+        view.pairKey=v.pairKey;view.pairType=v.pairType
+      }
+    }
     if(v.annotations!==undefined)view.annotations=readMarks(v.annotations)
     if(v.segment_ns!==undefined){
       const bounds=v.segment_ns
@@ -210,25 +220,22 @@ function restoreFiles(id,list){
   el(id).files=dt.files;el(id).onchange()
 }
 function restoreRun(item,group){
-  if(item.type!=='multi'){
-    if(!canReplaceMarks())return
-    markModified=false
-  }
-  projects.close();hideStart()
+  if(item.type==='multi')loadRace(item)
+  else run('',item,group)
+}
+function restoreDraft(item){
+  projects.close()
   const {type,names,request:q}=item
   task=type
   if(type==='multi'){
     restoreFiles('raceRef',[[names.reference,q.reference]])
     restoreFiles('raceEst',q.algorithms.map(a=>[a.label,a.text]))
     el('raceRefType').value=q.format;el('raceEstType').value=q.estimate_format;el('raceTol').value=q.tolerance_ns
-    raceFit.value=q.alignment
-    loadRace({reference:q.reference,format:q.format,estimate_format:q.estimate_format,tolerance_ns:q.tolerance_ns,algorithms:q.algorithms},item)
+    el('raceDraftFit').value=q.alignment
     return
   }
   for(const k of projectFields)el(k).value=q[k]
   for(const k of ['reference','estimate','config'])restoreFiles(k,q[k]?[[names[k],q[k]]]:[])
-  appliedThreshold=+q.threshold_m
-  run('',item.view,group)
 }
 function restorePlayhead(view){
   if(data.ids.includes(view.member))selected=view.member
@@ -240,7 +247,15 @@ function restorePlayhead(view){
     const [lo,hi]=view.segment_ns.map(t=>data.time.indexOf(t))
     if(lo>=0&&hi>=lo)markSlice({lo,hi})
   }
-  selectSeries()
+  // Older projects have no panel. Keep the default if the selected pair
+  // or orientation metric is unavailable in the recomputed experiment.
+  if(view.panel==='matrix'&&Object.hasOwn(data.vectors,view.pairKey)&&
+    [...pairType.options].some(o=>o.value===view.pairType&&!o.disabled)){
+    pairKey=view.pairKey;pairType.value=view.pairType
+    changePanel('matrix')
+  }else if(view.panel==='path'||(view.panel==='formation'&&formationReady())){
+    changePanel(view.panel,metric.value)
+  }else selectSeries()
 }
 function recompute(run,validateOnly=false){
   return new Promise((resolve,reject)=>{

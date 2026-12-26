@@ -47,6 +47,35 @@ async function main(){
     await p.click('#start')
     await done()
     assert.equal(await p.getAttribute('[data-panel=formation]','aria-pressed'),'true')
+    // A and B match the anchor individually at t=100, but span 18 ns.
+    // C is coincident with A and excluded by the configured pair list.
+    const fleet=(name,rows)=>({name,mimeType:'text/csv',buffer:Buffer.from(
+      't_ns,robot_id,x,y,z\n'+rows.map(([t,id,x])=>[t,id,x,0,0].join(',')).join('\n'))})
+    const pairConfig=eval_ns=>({name:'pair.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
+      ...require('../examples/pair.json'),alignment:'none',pairs:[['B','A']],tolerance_ns:'10',max_span_ns:'10',eval_ns
+    }))})
+    await p.click('#import')
+    await p.setInputFiles('#reference',fleet('r.csv',[100,200,300].flatMap(t=>[[t,'A',0],[t,'B',1],[t,'C',0]])))
+    await p.setInputFiles('#estimate',fleet('x.csv',[
+      [91,'A',0],[100,'C',0],[109,'B',0],[195,'A',0],[200,'C',0],[205,'B',1],[300,'A',0],[300,'B',2],[300,'C',0]
+    ]))
+    await p.setInputFiles('#config',pairConfig([]))
+    await p.click('#start');await done()
+    await p.fill('#limit','0.5')
+    assert.match(await p.innerText('#proximity'),/无可用机对.*有效 0 \/ 1/)
+    assert.ok(await p.isDisabled('#breach'))
+    await p.click('#nearest')
+    assert.equal(await p.inputValue('#slider'),'1')
+    assert.match(await p.innerText('#proximity'),/1\.000 m.*有效 1 \/ 1/)
+    await p.fill('#limit','1.1')
+    await p.click('#next');await p.click('#breach')
+    assert.equal(await p.inputValue('#slider'),'1')
+    assert.match(await p.innerText('#proximity'),/低于间距阈值/)
+    await p.click('#import')
+    await p.setInputFiles('#config',pairConfig(['100','200']))
+    await p.click('#start');await done()
+    assert.ok(await p.isDisabled('#nearest'))
+    assert.ok(await p.isDisabled('#breach'))
     await p.click('#newTask')
     await p.click('#resetFiles')
     await p.click('#tryCase')
@@ -200,8 +229,9 @@ async function main(){
     await p.click('#import')
     await p.setInputFiles('#config',{name:'empty.json',mimeType:'application/json',buffer:Buffer.alloc(0)})
     await p.click('#start')
-    await p.locator('#status').filter({hasText:'配置 JSON 为空'}).waitFor()
-    await p.click('#import')
+    await p.locator('#inputMessage').filter({hasText:'配置 JSON 为空'}).waitFor()
+    assert.equal(await p.isVisible('#inputs'),true)
+    assert.match(await p.innerText('#status'),/201 帧/)
     await p.setInputFiles('#config',[])
     await locked(false)
     await p.click('#start')

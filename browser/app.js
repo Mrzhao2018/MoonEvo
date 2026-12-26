@@ -10,7 +10,7 @@ if(publicTracks){
 }
 el('publicFit').onchange=()=>run(demoName)
 let blend=0
-let worker,version=0,data,frame=0,seconds=[],playing=0,series=[],peak=-1,paths=[]
+let worker,data,frame=0,seconds=[],playing=0,series=[],peak=-1,paths=[]
 const robot=el('robot'),metric=el('series'),slider=el('slider'),group=el('group')
 const labels={raw:'原始位置',individual:'逐机配准',shared:'共享配准',sim3:'Sim(3) 位置',rotation_deg:'原始旋转',rpe_rotation_deg:'相对旋转 RPE',individual_rotation_deg:'逐机旋转',shared_rotation_deg:'共享旋转',sim3_rotation_deg:'Sim(3) 旋转',rpe:'相对位移',distance_abs:'间距绝对误差',relative_position_m:'机间位置',relative_rotation_deg:'机间旋转',holdout:'仿射留出'}
 Object.assign(labels,{actual_volume:'实测体积比',target_volume:'目标体积比',actual_rank:'实测秩',target_rank:'目标秩'})
@@ -29,7 +29,7 @@ function cancel(){
   workspaceTab('')
   for(const b of document.querySelectorAll('[data-work]'))b.disabled=true
   el('tour').hidden=true
-  el("curveTip").hidden=true;clearEvents();cancelComparison();version++;worker?.terminate();worker=null;stop()
+  el("curveTip").hidden=true;clearEvents();cancelComparison();worker?.terminate();worker=null;stop()
   el('experiment').value=''
   for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
   el('qualityOpen').disabled=true
@@ -46,7 +46,9 @@ function changed(){
   el('interpolate_ns').disabled=nearest
   if(nearest)el('interpolate_ns').value=''
   for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns'])el(key).disabled=configured
-  if(!data)status('输入已变更，请点击「开始分析」重新计算。')}
+  set('inputMessage','')
+  updateReadiness()
+}
 for(const id of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','sync_mode','interpolate_ns'])el(id).oninput=changed
 // Validate drops before assigning FileList: single-file controls may silently
 // keep only the first file. A rejected drop must not submit the old selection.
@@ -57,6 +59,8 @@ function bindFiles(input,choose){
   input.onchange=()=>{
     input.setCustomValidity('');error.textContent=''
     zone.classList.toggle('chosen',!!input.files.length)
+    zone.classList.remove('missing')
+    input.removeAttribute('aria-invalid')
     choose(input.files[0])
   }
   zone.ondragover=e=>{e.preventDefault();zone.classList.add('over')}
@@ -69,6 +73,7 @@ function bindFiles(input,choose){
       input.value='';input.onchange()
       error.textContent=input.multiple?'请一次拖入 2–4 份估计轨迹。':'这里只能放一份文件，请重新选择。'
       input.setCustomValidity(error.textContent)
+      updateReadiness()
       return
     }
     input.files=dropped;input.onchange()
@@ -92,16 +97,10 @@ for(const input of document.querySelectorAll('#inputs input[type=file]')){
 }
 for(const name of ['dragover','drop'])window.addEventListener(name,e=>e.preventDefault())
 el('clear').onclick=()=>{
-  if(!canReplaceMarks())return
-  cancel();clearComparison()
-  el('raceRef').value=el('raceEst').value=''
-  el('raceRef').onchange();el('raceEst').onchange()
-  leaveRace();raceLocal=null;race=null
-  raceExample.querySelector('[value=local]')?.remove()
   for(const input of document.querySelectorAll('#inputs input[type=file]')){input.value='';input.onchange()}
   el('offset_ns').value=el('tolerance_ns').value='0'
   el('interpolate_ns').value='';el('format').value='csv';el('estimate_format').value='';el('alignment').value='all';el('rotation').value='';el('sync_mode').value='';el('interpolate_ns').disabled=false
-  status('已清空。请选择文件或内置实验。')
+  changed();formatGuide()
 }
 function computeRun(request,done,fail){
   const current=worker=new Worker(workerUrl)
@@ -116,64 +115,75 @@ function computeRun(request,done,fail){
   current.postMessage(request)
 }
 async function readLocalInput(request,names){
+  await detectedFormats('reference','estimate')
   if(!files.has('reference')||!files.has('estimate'))throw Error('请选择参考和估计两份轨迹。')
   for(const key of projectFields)request[key]=el(key).value.trim()
   for(const [key,file] of [...files]){
     names[key]=file.name
     if(file.size>16*1024*1024)throw Error('文件超过 16 MiB，请截取片段或使用 CLI。')
-    request[key]=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+    request[key]=await readTrajectoryFile(file)
     if(key==='config'&&!request.config.trim())throw Error('配置 JSON 为空，请选择有效文件或清空输入。')
   }
 }
-async function run(demo='',view=null,group=null){
+function run(demo='',item=null,group=null){
   const retained=demo&&demo===demoName&&annotations.length?{items:exportMarks(),modified:markModified}:null
-  if(!retained&&!canReplaceMarks()){el('experiment').value=demoName;return}
-  const names={}
-  const fromStart=!el('startPage').hidden
-  hideStart();cancel()
-  const id=version,request={threshold_m:String(appliedThreshold),demo:demo==='tetra'?'flight':demo},name=datasets[demo]?datasets[demo]:demo?'合成示例 · '+demos[demo]:'本地文件'
-  function fail(message){
-    if(id!==version)return
-    cancel();status('分析失败 · '+message,true)
-    if(fromStart){showStart();set('inputMessage',message)}
-  }
-  try{
-    if(el('inputs').open)el('inputs').close()
-    el('start').disabled=true
-    status('正在计算 · '+name)
+  if((demo||item)&&!retained&&!canReplaceMarks()){el('experiment').value=demoName;return}
+  const names=item?.names||{},view=item?.view
+  const request=item?.request||{threshold_m:String(appliedThreshold),demo:demo==='tetra'?'flight':demo}
+  const name=datasets[demo]||(demo?'合成示例 · '+demos[demo]:'本地文件')
+  const previous=statusBar.textContent,wasError=statusBar.classList.contains('error')
+  set('inputMessage','')
+  status('正在计算 · '+name)
+  stageImport('正在分析轨迹',async()=>{
     if(demo==='slam')Object.assign(request,slamExample())
     if(datasets[demo]){
       Object.assign(request,{demo:'',alignment:el('publicFit').value,rotation:'yes',estimate:publicTracks[demo]},
         demo==='v102'?{reference:publicTracks.euroc,format:'euroc',estimate_format:'tum',sync_mode:'evo',tolerance_ns:'10000000'}
           :{reference:publicTracks.kitti,format:'kitti'})
     }
-    if(!demo){
-      await readLocalInput(request,names)
-      if(id!==version)return
+    if(!demo&&!item)await readLocalInput(request,names)
+    return request
+  },report=>{
+    for(const m of retained?.items||view?.annotations||[])markBounds(m,report.time)
+    if(view?.segment_ns)checkProject(view.segment_ns.every(t=>report.time.includes(t)),
+      '所选片段的端点不在本次评估时间轴上。')
+    if(!demo&&!item&&!canReplaceMarks()){status(previous,wasError);return}
+    hideStart()
+    el('inputs').close()
+    if(item)restoreDraft(item)
+    cancel()
+    appliedThreshold=report.summary.threshold_m
+    demoName=demo;data=report;render()
+    singleInput={type:report.ids.length>1?'fleet':'track',names,request}
+    el('qualityOpen').disabled=false
+    if(retained)restoreMarks(retained.items,retained.modified)
+    if(view)restorePlayhead(view)
+    if(group){
+      const first=snapshotRun(group.first,data)
+      clearComparison();pinned=[first,...group.others];changePanel('compare')
     }
-    computeRun(request,report=>{
-      demoName=demo;data=report;render()
-      singleInput={type:report.ids.length>1?'fleet':'track',names,request}
-      el('qualityOpen').disabled=false
-      if(retained)restoreMarks(retained.items,retained.modified)
-      if(view)restorePlayhead(view)
-      if(group){
-        const first=snapshotRun(group.first,data)
-        clearComparison();pinned=[first,...group.others];changePanel('compare')
-      }
-      const messages={kitti_nominal_10hz_frame_index:'KITTI 按帧号使用名义 10 Hz',actual_dimension_loss:'实测队形降维',raw_components_in_different_frames:'世界坐标系不同，请核对原始误差',reconstructed_plan_vs_onboard_estimate:'重建目标与机载估计'}
-      const warnings=report.summary.warnings.map(w=>messages[w]||(w.startsWith('degenerate:')?'配准退化 '+w.slice(11):w))
-      const sync=Object.values(report.summary.sync)
-      if(sync.some(s=>s.method==='evo_nearest'))warnings.unshift('evo 近邻，复用 '+sync.reduce((n,s)=>n+(s.reused||0),0)+' 帧')
-      const source=demo?name:names.reference+' → '+names.estimate+(names.config?' · '+names.config:'')
-      status(source+' · '+report.ids.length+' 台 · '+report.time.length+' 帧 · 计算完成'+
-        (warnings.length?' · 提示 '+warnings.slice(0,4).join(' / '):''))
-      el('start').disabled=el('csv').disabled=el('json').disabled=false
-    },fail)
-  }catch(e){fail(e.message)}
+    const messages={kitti_nominal_10hz_frame_index:'KITTI 按帧号使用名义 10 Hz',actual_dimension_loss:'实测队形降维',raw_components_in_different_frames:'世界坐标系不同，请核对原始误差',reconstructed_plan_vs_onboard_estimate:'重建目标与机载估计'}
+    const warnings=report.summary.warnings.map(w=>messages[w]||(w.startsWith('degenerate:')?'配准退化 '+w.slice(11):w))
+    const sync=Object.values(report.summary.sync)
+    if(sync.some(s=>s.method==='evo_nearest'))warnings.unshift('evo 近邻，复用 '+sync.reduce((n,s)=>n+(s.reused||0),0)+' 帧')
+    const source=demo?name:names.reference+' → '+names.estimate+(names.config?' · '+names.config:'')
+    status(source+' · '+report.ids.length+' 台 · '+report.time.length+' 帧 · 计算完成'+
+      (warnings.length?' · 提示 '+warnings.slice(0,4).join(' / '):''))
+    el('start').disabled=el('csv').disabled=el('json').disabled=false
+  },message=>{
+    el('experiment').value=demoName
+    status(previous,wasError)
+    if(demo){
+      if(datasets[demoName]&&singleInput)el('publicFit').value=singleInput.request.alignment
+      if(!message)return
+      if(el('startPage').hidden)status('分析失败 · '+message,true)
+      else set('intakeError',message)
+    }else if(item)projectMessage(message||'已取消复算。')
+    else if(message)showInputError(false,message)
+  })
 }
-el('start').onclick=()=>{if(validFiles(el('inputs')))run()}
-el('import').onclick=()=>el('inputs').showModal()
+el('start').onclick=()=>{if(checkIntake(false))run()}
+el('import').onclick=()=>{stop();el('inputs').showModal()}
 el('export').onclick=()=>{if(data)el('downloads').showModal();else status('请先完成分析。')}
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close()
 el('experiment').onchange=e=>{
@@ -394,7 +404,7 @@ el('orbit').onclick=()=>{
 }
 el('flat').onclick=()=>{perspective=false;yaw=0;pitch=Math.PI/2;if(panel==='path'){zoom=1;fitPathCamera()}scene()}
 function draw(){
-  if(!data||workspace||panel==='compare')return
+  if(!data||workspace||panel==='compare'||!el('startPage').hidden)return
   if(panel==='matrix')heatmap();else{scene();insight()}
   if(slamView)drawAxes()
   el('eventCursor').style.left=(seconds[frame]/(seconds.at(-1)||1)*100)+'%'
@@ -402,6 +412,7 @@ function draw(){
   slider.value=frame
   const item=series[frame],value=item?.value
   set('time',fmt(seconds[frame])+' s · '+(frame+1)+' / '+seconds.length)
+  slider.setAttribute('aria-valuetext',el('time').textContent)
   set('source',data.time[frame]+' ns · '+(item?.reason||'')+' '+(item?.lines||'无对应样本'))
   set('current',value==null?'不可用':panel==='matrix'?fmt(value,2)+(pairType.value==='angle'?'°':' cm'):fmt(value,4)+' '+unit(metric.value))
   plotCurve('curve',sliceRange,frame)

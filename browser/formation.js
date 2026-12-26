@@ -1,4 +1,4 @@
-let panel='path',demoName='',selected='',hits=[],nearest=[],leaders=[],roster=[]
+let panel='path',demoName='',selected='',hits=[],nearest=[],pairCount=0,leaders=[],roster=[]
 const coral='#ff8297',sky='#7ec3ff',lilac='#bd9aff'
 const mission=[
  [0,'巡航接近',mint,'4 米宽的队形，怎样过窄道？','十架飞机沿直线前进。前方通道只有 2.4 米宽，需要在入口前收窄。','holdout:9'],
@@ -23,24 +23,31 @@ function setupPanel(){
   panel=formationReady()?'formation':'path'
   el('chapters').replaceChildren();el('members').replaceChildren()
   el('limit').value=''
-  nearest=[]
+  nearest=[];pairCount=0
   if(formationReady()){
     prepareCamera()
+    // Reuse the core's configured pairs and validity mask. Two observations
+    // can each match the anchor but exceed the allowed span together.
+    const pairs=[]
+    for(const [key,rows] of data.series){
+      if(!key.startsWith('distance_abs:'))continue
+      const [a,b]=key.slice('distance_abs:'.length).split('|')
+      pairs.push({a,b,rows})
+    }
+    pairCount=pairs.length
     nearest=data.time.map((_,i)=>{
       let d=Infinity,pair='',valid=0
-      for(let j=0;j<data.ids.length;j++){
-        const a=data.ids[j],p=data.tracks[a][i][1]
-        if(!p)continue
-        for(let k=j+1;k<data.ids.length;k++){
-          const b=data.ids[k],q=data.tracks[b][i][1]
-          if(!q)continue
-          valid++
-          const v=Math.hypot(...p.map((x,l)=>x-q[l]))
-          if(v<d){d=v;pair=a+' ↔ '+b}
-        }
+      for(const {a,b,rows} of pairs){
+        if(rows[i]?.value==null)continue
+        // The mask comes from the distance error, the alert uses actual metres.
+        const p=data.tracks[a][i][1],q=data.tracks[b][i][1]
+        valid++
+        const v=Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])
+        if(v<d){d=v;pair=a+' ↔ '+b}
       }
       return {d,pair,valid}
     })
+    el('nearest').disabled=!nearest.some(p=>p.valid)
     roster=data.ids.map(id=>{
       const b=document.createElement('button'),s=document.createElement('small')
       b.style.color=leaders.includes(id)?gold:mint
@@ -207,7 +214,7 @@ function insight(){
       b.setAttribute('aria-pressed',id===selected)
     }
     const {d,pair,valid}=nearest[frame],limit=el('limit').valueAsNumber
-    set('proximity',(valid?'最近 '+pair+' · '+fmt(d)+' m':'无可用机对')+'　有效 '+valid+' / '+data.ids.length*(data.ids.length-1)/2+(d<limit?'　低于间距阈值':''))
+    set('proximity',(valid?'最近 '+pair+' · '+fmt(d)+' m':'无可用机对')+'　有效 '+valid+' / '+pairCount+(d<limit?'　低于间距阈值':''))
     el('proximity').style.color=d<limit?coral:dim
     el('breach').disabled=!nearest.some(p=>p.d<limit)
   }else if(demoName==='slam'){

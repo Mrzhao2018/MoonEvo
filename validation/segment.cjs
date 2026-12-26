@@ -15,6 +15,7 @@ async function main(){
   async function demo(key){
     await p.click('#examples')
     await p.click('[data-case='+key+']')
+    await p.locator('#status').filter({hasText:'计算完成'}).waitFor()
     await visible('#sliceOpen')
     assert.ok(await p.isHidden('#sliceClear'))
   }

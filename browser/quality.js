@@ -41,13 +41,13 @@ function openQuality(draft){
   return ctx
 }
 el('qualityDraft').onclick=async()=>{
-  if(!validFiles(el('inputs')))return
+  if(!checkIntake(false))return
   const ctx=openQuality(true)
   const request={},names={}
   function fail(message){
     if(ctx!==diagnostic)return
     el('qualityStatus').classList.add('error')
-    set('qualityStatus',message)
+    set('qualityStatus',intakeMessage(message))
   }
   try{
     await readLocalInput(request,names)

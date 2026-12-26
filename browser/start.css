@@ -42,7 +42,25 @@ body.starting header .tag{display:flex}
 #sampleType,.outputGuide b{font:600 13px var(--mono);color:#bdd1e5}
 #template{padding:15px 13px;font:13px/1.8 var(--mono);border:1px solid #29435c;border-radius:9px;background:#081522;color:#78e4d8;overflow:auto;margin:6px 0 12px}
 .outputGuide{border-top:1px solid var(--edge);margin-top:16px;padding-top:14px}
-.startFoot{margin:16px 0;justify-content:center}
+#startPage .startFoot{margin-top:7px;gap:4px 12px}
+#startPage #tryCase{padding:3px 0;font-weight:600}
+#startPage #tryCase:hover,#getTemplate:hover,#resetFiles:hover{text-decoration:underline}
+#fileState{font-size:12px;color:var(--dim);background:#16273c;padding:3px 9px;border-radius:20px}
+#fileState.ready{background:#123639;color:var(--teal)}
+#resume{background:#12343c;color:var(--teal);border-color:#31737a}
+#importProgress{width:min(380px,92vw);padding:22px}
+#importProgress h2{font-size:18px;margin:6px 0 0}
+#importProgress progress{display:block;margin:18px 0 10px;width:100%;height:5px;accent-color:var(--teal)}
+#importNote{color:var(--dim)}
+.drop.chosen strong b{font-size:0}
+.drop.chosen strong b:before{content:'✓';font-size:15px;color:var(--teal)}
+#inputs .drop.missing,#raceDialog .drop.missing,.drop:has(:invalid){border-color:#ffaf8a;background:#30242c}
+#inputs .drop:has(:focus-visible),#raceDialog .drop:has(:focus-visible){outline:2px solid #9eeeff;outline-offset:2px}
+#inputMessage,#raceError,#intakeError{overflow-wrap:anywhere}
+#inputMessage:empty,#intakeError:empty,#raceError:empty{display:none}
+#startPage #intakeError,#inputMessage{color:#ffbd94}
+#inputs #inputMessage:not(:empty),#raceDialog #raceError:not(:empty),#startPage #intakeError:not(:empty){padding:9px 12px;background:#372632;color:#ffceaa;font-size:13px;line-height:1.6;border-radius:8px;border-left:3px solid #ffae83}
+@media(max-width:430px){#startPage #resetFiles{padding:5px 0}#startPage .intake .row{gap:6px}#fileState{padding:3px 6px}#startPage #resume{padding:7px 10px}}
 #startPage+footer{max-width:1120px}
 @media(max-width:900px){#tasks button{padding:12px;gap:8px}#tasks svg{width:24px}#startGrid{grid-template-columns:1fr}#startGrid article{padding:17px}#taskHelp{min-height:0}}
 @media(max-width:630px){#tasks{gap:6px;margin:10px 0}#tasks svg,#tasks small{display:none}#tasks button{justify-content:center;font-size:14px;padding:12px 2px}#startPage{margin-top:15px}#startPage #inputs aside,#startPage #raceDialog[open]{gap:9px}#startPage .drop{min-height:98px;padding:8px}#startPage .drop em{display:none}#startPage .drop strong{font-size:13px}#startPage .field select{font-size:12px;padding-inline:3px}.startFoot{gap:0}}

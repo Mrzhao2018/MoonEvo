@@ -206,8 +206,24 @@ __PROJECTS__
 __START__
 <dialog id="gallery" aria-labelledby="caseTitle"><div class="row between"><small class="kicker">MOONEVO　/　案例库</small><button data-close>关闭</button></div>
 <h1 id="caseTitle">从一个实验问题开始</h1><p class="muted">选择案例进入分析。虚线与实线为示意，所有计算均在本地完成。</p><div id="galleryList"></div></dialog>
+<dialog id="keyGuide" aria-labelledby="keyTitle">
+<div class="row between"><h1 id="keyTitle">回放快捷键</h1><button data-close>关闭</button></div>
+<dl>
+<div><dt>播放 / 暂停</dt><dd><kbd>空格</kbd></dd></div>
+<div><dt>前后逐帧</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+<div><dt>跳转 10 帧</dt><dd><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></dd></div>
+<div><dt>首帧 / 末帧</dt><dd><kbd>Home</kbd> <kbd>End</kbd></dd></div>
+<div><dt>快捷键帮助</dt><dd><kbd>?</kbd></dd></div>
+</dl>
+<small>点击画面或聚焦时间轴后使用。编辑字段和弹窗中保留原有按键操作。</small>
+</dialog>
+<dialog id="importProgress" aria-labelledby="importStage">
+<div class="row between"><div><small class="kicker">本地计算</small><h2 id="importStage"></h2></div><button id="abortImport">取消</button></div>
+<progress aria-label="正在处理轨迹"></progress>
+<small id="importNote"></small>
+</dialog>
 <dialog id="inputs"><aside>
-<div class="row between"><h1>导入本地轨迹</h1><button id="clear">清空输入和对比</button><button data-close>关闭</button></div>
+<div class="row between"><h1>导入本地轨迹</h1><button id="clear">重置输入</button><button data-close>关闭</button></div>
 <p class="muted">数据只在当前页面处理，无需上传。</p>
 <label class="drop"><strong><b>＋</b>参考轨迹</strong><small>点击选择或拖入文件</small><input id="reference" aria-label="参考轨迹" type="file" accept=".csv,.txt,.tum"></label>
 <label class="drop"><strong><b>＋</b>估计轨迹</strong><small>点击选择或拖入文件</small><input id="estimate" aria-label="估计轨迹" type="file" accept=".csv,.txt,.tum"></label>
@@ -223,6 +239,7 @@ __START__
 <small>开启插值后替代近邻匹配，不外推。配置文件优先于格式、偏移与容差。</small>
 <label class="drop"><strong>配置 JSON（可选）</strong><small>每侧一个文件，忽略路径</small><input id="config" type="file" aria-label="配置 JSON" accept=".json"></label>
 </details>
+<p id="inputMessage" role="alert"></p>
 <div class="inputActions"><button id="qualityDraft">检查数据</button><button id="start">开始分析 →</button></div>
 <details><summary>文件格式与限制</summary>
 <p class="muted">CSV 首行<br><code>t_ns,robot_id,x,y,z</code><br>可追加 <code>,qx,qy,qz,qw</code>。时间为整数纳秒，位置单位为米。每机时间严格递增。</p>
@@ -233,7 +250,7 @@ __START__
 </aside></dialog>
 <dialog id="downloads"><div class="row between"><h1>导出本次结果</h1><button data-close>关闭</button></div><p class="muted">包含轨迹标识和数据来源，请妥善保管。</p>
 <div class="row wrap"><button id="md">↓ 报告 Markdown</button><button id="tex">↓ 指标 LaTeX</button><button id="svg">↓ 概览 SVG</button><button id="eventCsv">↓ 事件 CSV</button><button id="json" disabled>↓ 报告 JSON</button><button id="csv" disabled>↓ 明细 CSV</button></div></dialog>
-<div class="row between wrap" id="bar"><nav class="wrap" id="tabs">
+<div class="row between wrap" id="bar"><nav class="wrap" id="tabs" aria-label="分析工具">
 <button data-work="overview">实验总览</button><button data-panel="path">轨迹分析</button><button data-panel="formation">编队分析</button><button data-work="race">算法对比</button><button data-work="paper">科研报告</button>
 <button id="qualityOpen" disabled>数据诊断</button><button data-panel="matrix">机间矩阵</button><button data-panel="compare">实验对比</button>
 </nav><div role="status" id="status">正在加载 MoonBit 计算模块…</div></div>
@@ -310,7 +327,7 @@ __RACE__
 </div>
 </article></div>
 <article class="card" id="transport">
-<div id="controls"><div class="row wrap"><button id="play">▶ 播放</button><button id="prev" aria-label="上一帧">◀</button><button id="next" aria-label="下一帧">▶</button><select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><input type="range" min="0" value="0" id="slider" aria-label="时间轴"><output id="time"></output></div></div>
+<div id="controls"><div class="row wrap"><button id="play">▶ 播放</button><button id="prev" aria-label="上一帧">◀</button><button id="next" aria-label="下一帧">▶</button><select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><input type="range" min="0" value="0" id="slider" aria-label="时间轴"><output id="time"></output><button class="keyHelp" aria-label="回放快捷键" title="回放快捷键 (?)">快捷键</button></div></div>
 <div id="chapters"></div>
 </article>
 <article class="card pad" id="residualPanel" hidden>

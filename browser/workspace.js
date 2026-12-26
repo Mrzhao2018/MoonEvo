@@ -75,3 +75,34 @@ function reportView(){
     part(holder,'button',el(id).textContent).onclick=()=>el(id).click()
   }
 }
+
+// Use the same keys in both players without taking native keys from forms,
+// buttons, dialogs, or charts in other workspaces.
+function keyGuide(){
+  stop();raceStop();el('keyGuide').showModal()
+}
+for(const b of document.querySelectorAll('.keyHelp'))b.onclick=keyGuide
+document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||
+     document.querySelector('dialog[open]')||e.target.isContentEditable)return
+  const multi=workspace==='race'
+  const axis=multi?el('raceSeek'):slider
+  if(!axis.clientWidth||(multi?!race:!data))return
+  if(e.target!==axis&&e.target.closest('input,select,textarea,button,a,summary'))return
+  const index=multi?race.i:frame,n=multi?race.n:seconds.length
+  const step=e.shiftKey?10:1
+  if(e.key===' '||e.key==='?'){
+    e.preventDefault()
+    if(!e.repeat){
+      if(e.key==='?')keyGuide()
+      else el(multi?'racePlay':'play').click()
+    }
+    return
+  }
+  const move={ArrowLeft:index-step,ArrowRight:index+step,Home:0,End:n-1}
+  if(!Object.hasOwn(move,e.key))return
+  e.preventDefault()
+  const next=Math.min(n-1,Math.max(0,move[e.key]))
+  if(multi)raceJump(next)
+  else seek(next)
+})

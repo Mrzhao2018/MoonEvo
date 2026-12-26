@@ -1,6 +1,7 @@
 <section id="startPage" hidden>
 <div class="startHeading row between wrap"><div><small class="kicker">MOONEVO　/　LOCAL WORKSPACE</small>
-<h1>分析你的轨迹</h1><p>选择分析任务，导入文件。数据只在当前浏览器中处理。</p></div>
+<h1>分析你的轨迹</h1>
+<div class="startFoot row wrap"><span>选择任务，导入文件。数据只在本机处理。</span><button id="tryCase">浏览案例 →</button></div></div>
 <button id="resume">返回当前结果 ↗</button></div>
 <div id="tasks">
 <button data-task="track"><svg viewBox="0 0 40 40"><path d="M6 29C8 6 33 37 34 10"/><circle cx="6" cy="31" r="3"/><circle cx="34" cy="8" r="3"/></svg><span>轨迹评估<small>一组估计与真值，查误差和漂移</small></span></button>
@@ -9,9 +10,9 @@
 </div>
 <div id="startGrid">
 <article class="card intake">
-<div class="row between wrap"><h2>导入轨迹文件</h2><button id="resetFiles">清空文件</button></div>
+<div class="row between wrap"><div class="row wrap"><h2>导入轨迹文件</h2><span id="fileState" role="status"></span></div><button id="resetFiles">清空文件</button></div>
+<p id="intakeError" role="alert"></p>
 <div id="intakeForm"></div>
-<p id="inputMessage" role="status"></p>
 </article>
 <article class="card setup">
 <small class="kicker">QUICK GUIDE</small><h2 id="taskTitle"></h2>
@@ -22,5 +23,4 @@
 <div class="outputGuide"><b>分析后可以查看</b><p id="outcome"></p></div>
 </article>
 </div>
-<div class="startFoot row between wrap"><span>还没有数据？可以用内置案例熟悉操作。</span><button id="tryCase">浏览案例 →</button></div>
 </section>

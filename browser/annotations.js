@@ -8,8 +8,8 @@ function canReplaceMarks(){
   return !markModified||!annotations.length||confirm('当前标注尚未导出或加入项目。继续会清除这些标注。要继续吗？')
 }
 function exportMarks(){return readMarks(annotations)}
-function markBounds(item){
-  const [lo,hi]=item.segment_ns.map(t=>data.time.indexOf(t))
+function markBounds(item,time=data.time){
+  const [lo,hi]=item.segment_ns.map(t=>time.indexOf(t))
   checkProject(lo>=0&&hi>=lo,'标注「'+item.name+'」的端点不在这次实验的评估时间轴上。')
   return {lo,hi}
 }

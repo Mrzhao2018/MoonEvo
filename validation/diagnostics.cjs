@@ -23,9 +23,9 @@ async function main(){
   try{
     await page.goto(pathToFileURL(process.argv[2]).href)
     await page.click('#qualityDraft')
-    await page.locator('#qualityStatus.error').waitFor()
-    assert.ok(await page.isDisabled('#saveQuality'))
-    await close()
+    await page.locator('#inputMessage').filter({hasText:'参考和估计'}).waitFor()
+    assert.ok(!await page.isVisible('#quality'))
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'reference')
     await page.click('#tryCase')
     await page.click('[data-case=timing]')
     await page.click('#qualityOpen')
