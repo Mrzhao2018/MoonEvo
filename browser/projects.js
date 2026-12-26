@@ -14,11 +14,36 @@ function activeInput(){
   if(!data||demoName||!singleInput)return null
   const view={index:frame,metric:metric.value,member:selected,limit:el('limit').value}
   if(sliceRange)view.segment_ns=[data.time[sliceRange.lo],data.time[sliceRange.hi]]
+  const annotations=exportMarks()
+  if(annotations.length)view.annotations=annotations
   return {...singleInput,view}
 }
 function projectMessage(s){set('projectStatus',s)}
 function checkProject(ok,message='项目结构或参数无效'){
   if(!ok)throw Error(message)
+}
+function readMarks(marks){
+  checkProject(Array.isArray(marks)&&marks.length<=32,'标注应为数组，每次实验最多 32 条。')
+  const names=new Set(),ranges=new Set()
+  return Array.from(marks,mark=>{
+    const {name,kind,note,segment_ns:bounds}=mark||{}
+    checkProject(typeof name==='string'&&name.trim()&&name.trim().length<=40,'标注名称应为 1–40 个字符。')
+    checkProject(['normal','issue','recovery','other'].includes(kind),'标注类型无效。')
+    checkProject(typeof note==='string'&&note.length<=240,'标注备注应为不超过 240 个字符的文本。')
+    checkProject(Array.isArray(bounds)&&bounds.length===2,'标注需要起止时间。')
+    const [lo,hi]=Array.from(bounds,t=>{
+      checkProject(typeof t==='string'&&/^-?\d{1,19}$/.test(t),'标注时间应为整数纳秒字符串。')
+      const ns=BigInt(t)
+      checkProject(BigInt.asIntN(64,ns)===ns,'标注时间超出 Int64 范围。')
+      return ns
+    })
+    checkProject(lo<=hi,'标注结束时间不能早于开始时间。')
+    const label=name.trim(),range=String(lo)+':'+String(hi)
+    checkProject(!names.has(label),'标注名称重复。')
+    checkProject(!ranges.has(range),'标注时间范围重复。')
+    names.add(label);ranges.add(range)
+    return {name:label,kind,note,segment_ns:[String(lo),String(hi)]}
+  })
 }
 function readRun(run){
   const {type,name,note,request:q,names,view:v}=run
@@ -34,6 +59,7 @@ function readRun(run){
   const request={reference:q.reference},view={index:v.index,metric:v.metric}
   const safeNames={reference:names.reference}
   if(type==='multi'){
+    checkProject(v.annotations===undefined,'算法对比不支持实验标注。')
     checkProject(choice('raceRefType',q.format)&&choice('raceEstType',q.estimate_format)&&choice('raceFit',q.alignment))
     checkProject(Array.isArray(q.algorithms)&&q.algorithms.length>=2&&q.algorithms.length<=4)
     checkProject(time(v.origin)&&Array.isArray(q.eval_ns)&&(q.eval_ns.length===0||q.eval_ns.length===2&&q.eval_ns.every(time)))
@@ -57,6 +83,7 @@ function readRun(run){
       request.config=q.config;safeNames.config=names.config
     }
     view.member=v.member;view.limit=v.limit
+    if(v.annotations!==undefined)view.annotations=readMarks(v.annotations)
     if(v.segment_ns!==undefined){
       const bounds=v.segment_ns
       checkProject(Array.isArray(bounds)&&bounds.length===2&&bounds.every(time)&&
@@ -103,6 +130,7 @@ function listRuns(){
     part(label,'strong',run.name)
     const q=run.request
     part(label,'small',runTypes[run.type]+'　·　'+run.names.reference+' → '+(run.names.estimate||q.algorithms.map(a=>a.label).join(' / ')))
+    if(run.view.annotations?.length)part(label,'small',run.view.annotations.length+' 条标注')
     if(run.note)part(label,'small',run.note)
     const restore=part(row,'button','复算')
     restore.className='restore';restore.onclick=()=>restoreRun(run)
@@ -133,6 +161,7 @@ el('addRun').onclick=()=>{
     checkProject(name,'请填写实验名称。')
     const run=readRun({...input,name,note:el('projectNote').value.trim()})
     appendRuns([run]);el('capture').hidden=true
+    if(run.view.annotations)markModified=false
     projectMessage('已加入「'+run.name+'」。请下载项目以便下次打开。')
   }catch(e){projectMessage(e.message)}
 }
@@ -181,6 +210,10 @@ function restoreFiles(id,list){
   el(id).files=dt.files;el(id).onchange()
 }
 function restoreRun(item,group){
+  if(item.type!=='multi'){
+    if(!canReplaceMarks())return
+    markModified=false
+  }
   projects.close();hideStart()
   const {type,names,request:q}=item
   task=type
@@ -202,6 +235,7 @@ function restorePlayhead(view){
   if(data.series.has(view.metric))metric.value=view.metric
   el('limit').value=view.limit
   frame=Math.min(view.index,seconds.length-1)
+  restoreMarks(view.annotations||[])
   if(view.segment_ns){
     const [lo,hi]=view.segment_ns.map(t=>data.time.indexOf(t))
     if(lo>=0&&hi>=lo)markSlice({lo,hi})
@@ -239,7 +273,8 @@ el('batchFiles').onchange=e=>{
       checkProject(bytes<=128*MiB,'估计文件总计超过 128 MiB。')
       const estimate=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
       const item=readRun({...base,name:file.name.slice(0,64),note:el('projectNote').value.trim(),
-        request:{...base.request,estimate},names:{...base.names,estimate:file.name},view:{...base.view,index:0,segment_ns:undefined}})
+        request:{...base.request,estimate},names:{...base.names,estimate:file.name},
+        view:{...base.view,index:0,segment_ns:undefined,annotations:undefined}})
       await recompute(item,true)
       runs.push(item)
     }

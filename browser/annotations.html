@@ -1,0 +1,31 @@
+<dialog id="markBook" aria-labelledby="bookTitle">
+  <div class="row between wrap bookTop">
+    <div><small class="kicker" id="bookSource"></small><h1 id="bookTitle">实验标注</h1></div>
+    <div class="row wrap">
+      <input id="markFile" type="file" accept=".json" hidden>
+      <button id="markImport">导入标注</button><button id="markExport">导出 JSON</button><button data-close>返回</button>
+    </div>
+  </div>
+  <div class="row between wrap bookTools">
+    <b id="markCount"></b><div class="row wrap"><button id="markFrame">标注当前帧</button><button id="markNew">＋ 标注片段</button></div>
+  </div>
+  <div id="markList"></div>
+  <p id="bookMessage" role="status"></p>
+  <small id="bookHint"></small>
+</dialog>
+<dialog id="markEditor" aria-labelledby="markTitle">
+  <form id="markForm">
+    <div class="row between wrap"><h1 id="markTitle">新建标注</h1><button type="button" data-close>取消</button></div>
+    <div class="markFields">
+      <label>标注名称<input id="markName" maxlength="40" placeholder="例如 9 号机进入窄道" required></label>
+      <label>类别<select id="markKind"><option value="normal">正常</option><option value="issue">异常</option><option value="recovery">恢复</option><option value="other">其他</option></select></label>
+    </div>
+    <div class="markFields bounds">
+      <label>起始帧<input id="markFirst" type="number" step="1" min="1" required></label>
+      <label>结束帧<input id="markLast" type="number" step="1" min="1" required></label>
+    </div>
+    <div id="markSpan"></div>
+    <label>备注（可选）<textarea id="markNote" rows="3" maxlength="240" placeholder="记录实验条件、观察和待查原因"></textarea></label>
+    <div class="row between wrap"><small id="markError" role="alert"></small><button id="markSubmit" type="submit">保存标注</button></div>
+  </form>
+</dialog>

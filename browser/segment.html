@@ -6,12 +6,13 @@
 <div class="sliceWindow">
   <div class="row between wrap"><strong id="sliceSpan"></strong><small id="sliceSeries"></small></div>
   <canvas id="sliceChart" aria-label="全程曲线，横向拖选片段，也可在下方输入帧号"></canvas>
+  <div id="sliceMarkTrack" class="markTrack" hidden></div>
   <div class="row between wrap sliceControls">
     <div class="row wrap">
       <label>起始帧 <input id="sliceFirst" type="number" min="1" step="1" required></label>
       <label>结束帧 <input id="sliceLast" type="number" min="1" step="1" required></label>
     </div>
-    <div class="row wrap"><button id="sliceAll">全程</button><button id="sliceGo">重算片段</button></div>
+    <div class="row wrap"><button id="sliceBook" hidden>标注列表</button><button id="sliceMark" disabled>＋ 标注此段</button><button id="sliceAll">全程</button><button id="sliceGo">重算片段</button></div>
   </div>
 </div>
 <p id="sliceStatus" role="status"></p>

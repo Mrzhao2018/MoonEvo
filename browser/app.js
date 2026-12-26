@@ -92,6 +92,7 @@ for(const input of document.querySelectorAll('#inputs input[type=file]')){
 }
 for(const name of ['dragover','drop'])window.addEventListener(name,e=>e.preventDefault())
 el('clear').onclick=()=>{
+  if(!canReplaceMarks())return
   cancel();clearComparison()
   el('raceRef').value=el('raceEst').value=''
   el('raceRef').onchange();el('raceEst').onchange()
@@ -125,6 +126,8 @@ async function readLocalInput(request,names){
   }
 }
 async function run(demo='',view=null,group=null){
+  const retained=demo&&demo===demoName&&annotations.length?{items:exportMarks(),modified:markModified}:null
+  if(!retained&&!canReplaceMarks()){el('experiment').value=demoName;return}
   const names={}
   const fromStart=!el('startPage').hidden
   hideStart();cancel()
@@ -152,6 +155,7 @@ async function run(demo='',view=null,group=null){
       demoName=demo;data=report;render()
       singleInput={type:report.ids.length>1?'fleet':'track',names,request}
       el('qualityOpen').disabled=false
+      if(retained)restoreMarks(retained.items,retained.modified)
       if(view)restorePlayhead(view)
       if(group){
         const first=snapshotRun(group.first,data)

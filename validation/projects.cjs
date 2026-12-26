@@ -26,6 +26,10 @@ async function main(){
       await p.waitForFunction(()=>!projectBusy)
     }
     const json=(name,content)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(content))})
+    const marks=[
+      {name:'偏离',kind:'issue',note:'逐帧核对',segment_ns:['500000000','1500000000']},
+      {name:'观察点',kind:'other',note:'',segment_ns:['750000000','750000000']}
+    ]
     async function recheck(value){
       await p.fill('#eventLimit',String(value))
       await p.click('#recheck')
@@ -80,7 +84,9 @@ async function main(){
         await p.click('#sliceGo')
         await p.waitForSelector('#sliceResult')
         await p.click('#sliceDialog [data-close]')
+        await p.evaluate(items=>restoreMarks(items),marks)
       }else{
+        assert.deepEqual(await p.evaluate(()=>exportMarks()),[])
         await p.click('#newTask')
         await p.click('#resetFiles')
         await p.click('#resume')
@@ -117,6 +123,9 @@ async function main(){
     assert.equal(doc.runs[0].request.threshold_m,'0.05')
     assert.equal(doc.runs[0].names.estimate,'estimate.csv')
     assert.deepEqual(doc.runs[0].view.segment_ns,['500000000','1500000000'])
+    assert.deepEqual(doc.runs[0].view.annotations,marks)
+    assert.equal(doc.runs[1].view.annotations,undefined)
+    assert.equal(doc.runs[2].view.annotations,undefined)
     assert.equal(doc.runs[1].view.segment_ns,undefined)
     assert.equal(doc.runs[1].names.estimate,'reference.csv')
     assert.equal(doc.runs[2].request.eval_ns.length,2)
@@ -125,9 +134,27 @@ async function main(){
     await load([json('ok.json',doc),json('bad.json',{schema:'unknown'})])
     assert.match(await p.innerText('#projectStatus'),/版本/)
     assert.equal(await p.locator('#runList article').count(),0)
+    const [a,b]=marks
+    for(const annotations of [null,[{...a,name:' '}],[{...a,name:'x'.repeat(41)}],
+      [{...a,kind:'unexpected'}],[{...a,note:'x'.repeat(241)}],[a,{...b,name:' 偏离 '}],
+      [a,{...b,segment_ns:['0500000000','1500000000']}],[{...a,segment_ns:['2','1']}],
+      [{...a,segment_ns:[0,'1']}],[{...a,segment_ns:['0','9223372036854775808']}],
+      Array.from({length:33},(_,i)=>({...a,name:String(i),segment_ns:[String(i),String(i)]}))]){
+      const run=doc.runs[0]
+      await load(json('invalid.json',{...doc,runs:[doc.runs[1],{...run,view:{...run.view,annotations}}]}))
+      assert.match(await p.innerText('#projectStatus'),/标注/)
+      assert.equal(await p.locator('#runList article').count(),0)
+    }
+    // Normalization must not preserve injected fields or references to the caller's array.
+    assert.deepEqual(await p.evaluate(items=>{
+      const clean=readMarks(items)
+      items[0].segment_ns[0]='0'
+      return clean
+    },[{...a,name:' 偏离 ',unexpected:'ignored'},b]),marks)
     await load(json('project.json',doc))
     assert.equal(await p.inputValue('#archiveTitle'),'同路段实验')
     assert.equal(await p.locator('#runList article').count(),3)
+    assert.match(await p.locator('#runList article').first().innerText(),/2 条标注/)
     await p.setViewportSize({width:375,height:812})
     assert.ok(await p.evaluate(()=>projects.scrollWidth<=projects.clientWidth+1))
     await p.setViewportSize({width:1366,height:900})
@@ -138,8 +165,12 @@ async function main(){
     assert.equal(await p.evaluate(()=>race.i),2)
     assert.equal(await p.innerText('#raceScores'),scores)
     await open()
+    await p.locator('.restore').nth(1).click();await ready()
+    assert.deepEqual(await p.evaluate(()=>exportMarks()),[])
+    await open()
     await p.locator('.restore').first().click();await ready()
     assert.equal(await p.inputValue('#slider'),'1')
+    assert.deepEqual(await p.evaluate(()=>exportMarks()),marks)
     assert.equal(await p.evaluate(()=>files.get('config').name),'pair.json')
     assert.match(await p.innerText('#sliceRange'),/21 帧/)
     await p.click('#sliceOpen')
@@ -157,7 +188,7 @@ async function main(){
     assert.equal(await p.locator('#runList article').count(),3)
     await batch(['examples/reference.csv','examples/estimate.csv'])
     assert.equal(await p.locator('#runList article').count(),5)
-    assert.ok(await p.evaluate(()=>library.slice(3).every(run=>!run.view.segment_ns)))
+    assert.ok(await p.evaluate(()=>library.slice(3).every(run=>!run.view.segment_ns&&!run.view.annotations)))
     await p.check('#savedRun0');await p.check('#savedRun1')
     await p.click('#compareRuns')
     await p.waitForSelector('#bench')

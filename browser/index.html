@@ -200,6 +200,7 @@ dialog aside{padding:0}
 <button id="import">＋ 导入轨迹</button><button id="export">导出 ↓</button></div></header>
 __QUALITY__
 __SEGMENT__
+__ANNOTATIONS__
 __PROJECTS__
 __START__
 <dialog id="gallery" aria-labelledby="caseTitle"><div class="row between"><small class="kicker">MOONEVO　/　案例库</small><button data-close>关闭</button></div>
@@ -301,9 +302,10 @@ __RACE__
 <div id="stats"></div>
 <div class="row between wrap pad"><select id="series" aria-label="误差序列"></select><small id="pairSize" hidden></small><output id="current"></output><button id="peak">定位峰值</button></div>
 <output id="curveTip" hidden></output><canvas id="curve" aria-label="误差曲线，点击定位，横向拖选分析片段"></canvas>
+<div id="markTrack" class="markTrack" hidden></div>
 <div id="sliceBar" class="row between wrap">
 <small id="sliceRange">单击定位 · 横向拖选片段</small>
-<div class="row"><button id="sliceClear" hidden>清除</button><button id="sliceOpen">片段分析 ↗</button></div>
+<div class="row"><button id="sliceClear" hidden>清除</button><button id="markOpen">实验标注</button><button id="sliceOpen">片段分析 ↗</button></div>
 </div>
 </article></div>
 <article class="card" id="transport">

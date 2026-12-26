@@ -1,0 +1,46 @@
+#markOpen,#sliceMark,#markNew,#markSubmit{color:var(--teal);border-color:#387875;background:#14353f}
+#sliceBar>.row{flex-wrap:wrap}
+.markTrack{position:relative;margin:4px 20px 4px 65px;max-height:76px;overflow:auto;scrollbar-width:thin}
+.markTrack .normal,.markRow.normal{--ink:#5ce6cb}
+.markTrack .issue,.markRow.issue{--ink:#ff8d9d}
+.markTrack .recovery,.markRow.recovery{--ink:#79bcff}
+.markTrack .other,.markRow.other{--ink:#d3abff}
+.markTrack button,#sliceDialog .markTrack button{position:absolute;overflow:hidden;text-overflow:ellipsis;height:17px;min-width:3px;line-height:12px;font-size:11px;border:none;border-radius:3px;padding:1px 2px;border-top:3px solid var(--ink);color:var(--ink);background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.markTrack button:hover{filter:brightness(1.3)}
+#markBook,#markEditor{max-width:96vw;max-height:93vh;overflow:auto;background:#0e1b2d;color:#e1efff}
+#markBook{width:760px}
+#markEditor{width:450px}
+:is(#markBook,#markEditor) h1{font-size:20px;margin:3px 0}
+:is(#markBook,#markEditor) small{font-size:13px;line-height:1.55;color:#a9bfd6;overflow-wrap:anywhere}
+#markBook .kicker{color:var(--teal);font-size:12px}
+.bookTop{padding-bottom:15px;border-bottom:1px solid var(--edge)}
+.bookTools{font-size:14px;margin:12px 0}
+#markList{display:grid;gap:7px;max-height:52vh;overflow:auto;scrollbar-color:#32526e transparent}
+#markList>p{padding:28px 16px;text-align:center;background:#091728;border-radius:10px;color:#c5d7ec}
+.markRow{display:flex;gap:10px;align-items:center;background:#12243a;border:1px solid #27405a;border-radius:10px;padding:9px 12px}
+.markRow .markVisit{flex:1;min-width:0;text-align:left;background:transparent;white-space:normal;overflow-wrap:anywhere;padding:2px 4px;border:0}
+.markVisit b{font-size:15px}
+.markVisit span{display:inline-block;color:var(--ink);margin-right:9px}
+.markVisit small{display:block;margin:3px 0;font:12px var(--mono)}
+.markVisit p{margin:6px 0 0;color:#afc5dc;white-space:pre-wrap}
+.markBand{height:4px;background:#263c53;position:relative;border-radius:4px;margin-top:6px;overflow:hidden}
+.markBand i{position:absolute;min-width:3px;background:var(--ink);height:100%;border-radius:4px}
+#bookMessage,#markEditor #markError{color:var(--gold);font-size:13px;overflow-wrap:anywhere}
+#bookMessage:empty{display:none}
+#markEditor #markError{flex:1}
+#bookHint{display:block;margin-top:12px}
+#markForm{display:grid;gap:14px}
+.markFields{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:12px}
+.markFields.bounds{grid-template-columns:repeat(2,minmax(0,1fr))}
+#markForm label{font-size:13px;color:#acc4dd;display:grid;gap:6px}
+#markForm :is(input,select,textarea){background:#091628;border:1px solid #334e68;color:#e4f1ff;border-radius:7px;font:14px system-ui;padding:9px;width:100%;min-width:0;cursor:auto}
+#markForm textarea{resize:vertical}
+#markSpan{font:13px var(--mono);color:var(--gold)}
+@media(max-width:640px){
+ #markBook,#markEditor{padding:12px}
+ #markBook button,#markEditor button{font-size:12px;padding-inline:8px}
+ .markRow{flex-wrap:wrap;gap:6px;padding:9px}
+ .markRow .markVisit{flex-basis:100%;padding:2px}
+ .markRow>.row{margin-left:auto}
+ #sliceBar{gap:5px}
+}

@@ -1,5 +1,5 @@
-// Keep the full experiment and playhead intact. Only the two selected frame
-// indices persist between visits. Every report uses the active input snapshot.
+// Selections and annotations keep the full experiment and playhead intact.
+// Every report uses the active input snapshot.
 const sliceDialog=el('sliceDialog'),sliceJob=inspectorJob(sliceDialog)
 let sliceRange=null,sliceDrag=null,sliceReport=null
 function sliceStamp({lo,hi}){
@@ -12,6 +12,7 @@ function markSlice(range){
   if(data&&el('curve').clientWidth)plotCurve('curve',range,frame)
 }
 function resetSlice(){
+  resetMarks()
   sliceJob.cancel()
   sliceDrag=null;sliceReport=null
   if(sliceDialog.open)sliceDialog.close()
@@ -91,7 +92,7 @@ function previewSlice(){
 new ResizeObserver(previewSlice).observe(el('sliceChart'))
 function clearSliceResult(){
   sliceJob.cancel();sliceReport=null
-  el('slicePlay').disabled=el('sliceSave').disabled=true
+  el('sliceMark').disabled=el('slicePlay').disabled=el('sliceSave').disabled=true
   el('sliceResult').hidden=true
 }
 for(const id of ['sliceFirst','sliceLast']){
@@ -115,7 +116,9 @@ el('slicePlay').onclick=()=>{
   if(hi>lo)playUntil(hi)
 }
 el('sliceSave').onclick=()=>{
-  if(sliceReport)download('segment-'+(sliceRange.lo+1)+'-'+(sliceRange.hi+1)+'.json',JSON.stringify(sliceReport,null,2))
+  if(!sliceReport)return
+  const report={...sliceReport,annotation:activeMark()}
+  download('segment-'+(sliceRange.lo+1)+'-'+(sliceRange.hi+1)+'.json',JSON.stringify(report,null,2))
 }
 function runSlice(range){
   if(!range||!singleInput)return
@@ -136,6 +139,7 @@ function runSlice(range){
       return fail('时间轴与当前实验不一致。')
     sliceReport=segment
     markSlice(range)
+    updateSliceMark()
     set('sliceStatus','')
     el('sliceResult').hidden=false
     set('slicePlay',hi===lo?'定位此帧':'▶ 回放片段')
