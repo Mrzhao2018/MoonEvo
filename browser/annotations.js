@@ -20,6 +20,7 @@ function restoreMarks(items,modified=false){
   refreshMarks()
 }
 function resetMarks(){
+  resetSpanComparison()
   if(markEditor.open)markEditor.close()
   if(markBook.open)markBook.close()
   editingMark=null;annotations=[];markModified=false;markVersion++
@@ -34,6 +35,7 @@ function updateSliceMark(){
   set('sliceMark',activeMark()?'编辑标注':'＋ 标注此段')
 }
 function refreshMarks(){
+  syncMarkChoices()
   const n=annotations.length
   set('markOpen',n?'标注 · '+n:'实验标注')
   el('sliceBook').hidden=!n
@@ -82,6 +84,7 @@ function showMarkList(){
   list.replaceChildren()
   el('markExport').disabled=!annotations.length
   set('markCount',annotations.length+' 条标注 · '+seconds.length+' 帧')
+  el('markChoice').hidden=!annotations.length
   if(!annotations.length){
     part(list,'p','在曲线上拖选范围后点「标注此段」，或在这里标记当前播放帧。')
     return
@@ -90,6 +93,7 @@ function showMarkList(){
     const {lo,hi,start,end}=markPositions(m)
     const row=part(list,'div','')
     row.className='markRow '+m.kind
+    addMarkChoice(row,m)
     const info=part(row,'button','')
     info.className='markVisit'
     const heading=part(info,'div','')
@@ -112,6 +116,7 @@ function showMarkList(){
       set('bookMessage','已删除标注。')
     }
   }
+  updateMarkChoices()
 }
 function openMarkBook(){
   if(!singleInput||cutoff.disabled)return

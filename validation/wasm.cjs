@@ -63,6 +63,20 @@ async function checkSegment(){
     assert.deepEqual([s.evaluation_start_ns,s.evaluation_last_ns],s.segment_ns)
     return s
   }
+  async function compareSegments(request,segments_ns){
+    const result=await evaluate(wasm,{...request,inspect:'segments',segments_ns})
+    assert.equal(result.error,undefined)
+    const expected=[]
+    for(const bounds of segments_ns){
+      const {segment_ns,frames,complete,metrics,peaks,stability,events,shapes}=await segment(request,...bounds)
+      expected.push({segment_ns,frames,complete,metrics,peaks,stability,
+        tracking:events.filter(e=>e.kind==='tracking').length,
+        missing:events.filter(e=>e.kind==='missing').length,
+        rank_loss:shapes.length?shapes.filter(s=>s.actual?.rank<3).length:null,
+        rank_unknown:shapes.length?shapes.filter(s=>!s.actual).length:null})
+    }
+    assert.deepEqual(result,{segments:expected},'compact rows match single segments in request order')
+  }
   // Two nanoseconds apart, with the last frame at Int64.MAX_VALUE.
   const t=i=>String(9223372036854775807n-2n*BigInt(8-i))
   const errors=[1,1,1,8,2,3,4,0,0]
@@ -99,6 +113,23 @@ async function checkSegment(){
   const team=await segment({demo:'tetra'},'15950000000','17100000000')
   assert.ok(team.events.some(e=>e.first===0&&e.evidence.pattern==='rank_loss'))
   assert.ok(team.events.some(e=>e.first===21&&e.last===23&&e.evidence.pattern==='leader_missing'))
+  // Out of order, overlapping and single-frame intervals all keep the original fit.
+  const windows=[[6,7],[3,7],[4,5],[5,5],[4,7],[3,5]].map(pair=>pair.map(t))
+  await compareSegments({...request,rotation:'yes',threshold_m:'2.5'},windows)
+  await compareSegments({demo:'tetra'},[team.segment_ns,['17000000000','17100000000']])
+  const tum={format:'tum',alignment:'none',reference:read('examples/tracks/truth.tum'),
+    estimate:read('examples/tracks/partial.tum')}
+  const spans=[['2000000000','4000000000'],['1000000000','2000000000']]
+  await compareSegments({...tum,sync_mode:'evo'},spans)
+  await compareSegments({...tum,interpolate_ns:'2000000000'},spans)
+  const a=windows[0]
+  for(const segments_ns of [undefined,[],[a],[...windows,[t(3),t(4)]],[a,a],[a,['0'+a[0],a[1]]],
+    [a,[t(2),t(4)]],[a,[t(4),t(8)]],[a,[t(5),t(4)]],[a,[t(3)]],[a,[...a,t(7)]],
+    [a,[0,t(4)]],[a,[t(3),'bad']],[a,[t(4),String(BigInt(t(5))-1n)]]]){
+    const invalid=await evaluate(wasm,{...request,inspect:'segments',segments_ns})
+    assert.ok(invalid.error,'invalid segment list '+JSON.stringify(segments_ns))
+    assert.equal(invalid.segments,undefined,'no partial comparison on failure')
+  }
 }
 async function main(){
   await checkOffsetScan()

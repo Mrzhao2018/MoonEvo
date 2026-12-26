@@ -1,0 +1,26 @@
+<dialog id="spanDialog" aria-labelledby="spanTitle">
+  <div class="row between wrap spanHead">
+    <div><small class="kicker" id="spanSource"></small><h1 id="spanTitle">片段对比</h1></div>
+    <div class="row wrap">
+      <button id="spanCSV" disabled>导出 CSV</button><button id="spanJSON" disabled>导出 JSON</button>
+      <button data-close>返回标注</button>
+    </div>
+  </div>
+  <p id="spanStatus" role="status"></p>
+  <div id="spanResult" hidden>
+    <div id="spanControls">
+      <label>误差指标<select id="spanType"></select></label>
+      <label>分析对象<select id="spanTarget"></select></label>
+      <label>统计量<select id="spanStat"><option value="rmse">RMSE</option><option value="p95">P95</option><option value="maximum">最大值</option></select></label>
+      <label>基准片段<select id="spanBase"></select></label>
+    </div>
+    <div id="spanPlot">
+      <div class="row between wrap"><h2 id="spanCaption"></h2><small id="spanLegend"></small></div>
+      <div id="spanBars"></div>
+    </div>
+    <p id="spanWarning" role="status"></p>
+    <div class="row between wrap spanSub"><h2>各段数据与异常</h2><small id="spanContext"></small></div>
+    <div id="spanTable"><table><thead id="spanHeader"></thead><tbody id="spanRows"></tbody></table></div>
+    <small id="spanNote">沿用同一份时间配对与空间配准。每段只统计本段的有效样本，覆盖率和片段长度会影响解读。点击片段名查看详情，点击峰值回到原实验。</small>
+  </div>
+</dialog>

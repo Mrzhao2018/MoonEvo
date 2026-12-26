@@ -33,6 +33,7 @@ jobs:
       - run: node validation/diagnostics.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/segment.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/annotations.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
+      - run: node validation/compare-segments.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/benchmark.cjs
       - uses: actions/upload-artifact@v4
         with:

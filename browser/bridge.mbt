@@ -34,6 +34,56 @@ pub fn compute() -> Int32 {
 }
 
 ///|
+// Retain aggregate values only. Sync diagnostics, fit ticks and per-frame
+// shapes can otherwise dwarf the comparison itself for a long experiment.
+fn segment_row(summary : Json) -> Json raise {
+  guard summary is Object(s) &&
+    s["events"] is Array(events) &&
+    s["shapes"] is Array(shapes) else {
+    fail("invalid segment summary")
+  }
+  let mut tracking = 0
+  let mut missing = 0
+  for event in events {
+    match event {
+      { "kind": "tracking", .. } => tracking += 1
+      { "kind": "missing", .. } => missing += 1
+      _ => fail("invalid segment event")
+    }
+  }
+  let mut loss = 0
+  let mut unknown = 0
+  for shape in shapes {
+    if shape is { "actual": { "rank": Number(rank, ..), .. }, .. } {
+      if rank < 3.0 {
+        loss += 1
+      }
+    } else {
+      unknown += 1
+    }
+  }
+  let count = fn(n : Int32) {
+    if shapes.is_empty() {
+      @json.null
+    } else {
+      @json.to_json(n)
+    }
+  }
+  {
+    "segment_ns": s["segment_ns"],
+    "frames": s["frames"],
+    "complete": s["complete"],
+    "metrics": s["metrics"],
+    "peaks": s["peaks"],
+    "stability": s["stability"],
+    "tracking": tracking,
+    "missing": missing,
+    "rank_loss": count(loss),
+    "rank_unknown": count(unknown),
+  }
+}
+
+///|
 fn run(text : String) -> Json raise {
   guard @json.parse(text, reject_duplicate_keys=true) is Object(o) else {
     fail("expected request")
@@ -290,20 +340,43 @@ fn run(text : String) -> Json raise {
   let threshold_m = @e.event_threshold(get("threshold_m"))
   let evo_sync = get("sync_mode") == "evo"
   let rotation = get("rotation") == "yes"
-  if get("inspect") == "segment" {
-    let segment_ns = (@e.ns(get("first_ns")), @e.ns(get("last_ns")))
-    let report = @e.evaluate_stream(
-      cfg,
-      refs,
-      est,
-      @e.trace("", ""),
-      segment_ns~,
-      evo_sync~,
-      rotation~,
-      threshold_m~,
-      interpolate_ns?=bound,
-    )
-    return { "segment": report.summary }
+  let inspection = get("inspect")
+  if inspection == "segment" || inspection == "segments" {
+    let trace = @e.trace("", "")
+    let summarize = fn(segment_ns : (Int64, Int64)) raise {
+      let report = @e.evaluate_stream(
+        cfg,
+        refs,
+        est,
+        trace,
+        segment_ns~,
+        evo_sync~,
+        rotation~,
+        threshold_m~,
+        interpolate_ns?=bound,
+      )
+      report.summary
+    }
+    if inspection == "segment" {
+      let window = (@e.ns(get("first_ns")), @e.ns(get("last_ns")))
+      return { "segment": summarize(window) }
+    }
+    guard o.get("segments_ns") is Some(Array(values)) &&
+      values.length() >= 2 &&
+      values.length() <= 6 else {
+      fail("expected 2–6 segments")
+    }
+    let windows : Array[(Int64, Int64)] = []
+    for value in values {
+      guard value is [String(first), String(last)] else {
+        fail("expected two nanosecond strings per segment")
+      }
+      let window = (@e.ns(first), @e.ns(last))
+      guard !windows.contains(window) else { fail("duplicate segment") }
+      windows.push(window)
+    }
+    let rows = windows.map(window => segment_row(summarize(window)))
+    return { "segments": Json::array(rows) }
   }
   let times : Array[String] = []
   let orientations : Map[String, Array[Json]] = Map([])

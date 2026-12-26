@@ -1,10 +1,10 @@
 #markOpen,#sliceMark,#markNew,#markSubmit{color:var(--teal);border-color:#387875;background:#14353f}
 #sliceBar>.row{flex-wrap:wrap}
 .markTrack{position:relative;margin:4px 20px 4px 65px;max-height:76px;overflow:auto;scrollbar-width:thin}
-.markTrack .normal,.markRow.normal{--ink:#5ce6cb}
-.markTrack .issue,.markRow.issue{--ink:#ff8d9d}
-.markTrack .recovery,.markRow.recovery{--ink:#79bcff}
-.markTrack .other,.markRow.other{--ink:#d3abff}
+.markTrack .normal,.markRow.normal,.spanBar.normal{--ink:#5ce6cb}
+.markTrack .issue,.markRow.issue,.spanBar.issue{--ink:#ff8d9d}
+.markTrack .recovery,.markRow.recovery,.spanBar.recovery{--ink:#79bcff}
+.markTrack .other,.markRow.other,.spanBar.other{--ink:#d3abff}
 .markTrack button,#sliceDialog .markTrack button{position:absolute;overflow:hidden;text-overflow:ellipsis;height:17px;min-width:3px;line-height:12px;font-size:11px;border:none;border-radius:3px;padding:1px 2px;border-top:3px solid var(--ink);color:var(--ink);background:color-mix(in srgb,var(--ink) 14%,transparent)}
 .markTrack button:hover{filter:brightness(1.3)}
 #markBook,#markEditor{max-width:96vw;max-height:93vh;overflow:auto;background:#0e1b2d;color:#e1efff}
