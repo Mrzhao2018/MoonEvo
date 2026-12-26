@@ -1,7 +1,13 @@
 let appliedThreshold=.1,incidents=[]
 const scope=el('eventFilter'),cutoff=el('eventLimit')
 const endNames={recovered:'回到阈值内',observed:'恢复观测',gap:'时间轴中断',open:'至记录末尾',unavailable:'后续缺测'}
+function checkingThreshold(busy){
+  cutoff.disabled=el('recheck').disabled=busy
+  set('recheck',busy?'正在重算…':'重新分析')
+}
 function clearEvents(){
+  checkingThreshold(false)
+  set('eventError','')
   incidents=[]
   scope.replaceChildren()
   el('windowId').replaceChildren()
@@ -9,9 +15,30 @@ function clearEvents(){
   el('eventList').replaceChildren()
 }
 el('recheck').onclick=()=>{
-  if(!cutoff.reportValidity())return
-  appliedThreshold=cutoff.valueAsNumber
-  run(demoName)
+  if(!singleInput||!cutoff.reportValidity()||cutoff.disabled)return
+  // The import form can already contain the next experiment. Only change
+  // the threshold of the request that produced the visible result.
+  const request={...singleInput.request,threshold_m:String(cutoff.valueAsNumber)}
+  set('eventError','')
+  stop();checkingThreshold(true)
+  function fail(message){
+    checkingThreshold(false)
+    cutoff.value=appliedThreshold
+    set('eventError','阈值重算失败 · '+message)
+  }
+  try{
+    computeRun(request,report=>{
+      // Geometry, sample series and camera state are independent of the threshold.
+      const {summary,documents,overview:svg}=report
+      Object.assign(data,{summary,documents,overview:svg})
+      singleInput={...singleInput,request}
+      appliedThreshold=summary.threshold_m
+      checkingThreshold(false)
+      listEvents()
+      if(workspace==='overview')overview()
+      if(workspace==='paper'&&el('paperSource').value==='single')reportView()
+    },fail)
+  }catch(e){fail(e.message)}
 }
 function setupEvents(){
   cutoff.value=appliedThreshold

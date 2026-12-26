@@ -240,6 +240,20 @@ async function main(){
     await p.click('#start')
     await done()
     assert.match(await p.innerText('#status'),/复用 1 帧/)
+    // Switching experiments before a threshold update completes cancels it.
+    await p.click('#examples')
+    await p.click('[data-case=corridor]')
+    await done()
+    await p.evaluate(()=>{
+      el('eventLimit').value='0.25'
+      el('recheck').click()
+      el('experiment').value='pair'
+      el('experiment').dispatchEvent(new Event('change'))
+    })
+    await done()
+    assert.equal(await p.inputValue('#experiment'),'pair')
+    assert.equal(await p.inputValue('#eventLimit'),'0.1')
+    assert.ok(await p.isEnabled('#recheck'))
     assert.deepEqual(errors,[])
     console.log('Offline Studio smoke passed')
   } finally { await browser.close() }

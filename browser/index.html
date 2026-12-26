@@ -8,6 +8,8 @@ __THEME__
 main{max-width:1540px}h1{font-size:18px;margin:0}header .tag{color:var(--teal)}
 .wrap{flex-wrap:wrap}.layout{display:grid;grid-template-columns:295px minmax(0,1fr);gap:16px}
 aside{padding:19px;align-self:start}.drop{display:grid;text-align:center;padding:17px 8px;border:1px dashed #46637e;border-radius:10px;background:#0b1524;margin:12px 0;cursor:pointer;overflow-wrap:anywhere}
+.fileError{color:var(--pink);font-size:13px;line-height:1.5}
+.fileError:empty{display:none}
 .drop input{position:absolute;width:1px;height:1px;opacity:0}
 .drop:hover,.drop.over,.drop:focus-within{border-color:var(--teal);background:#10343d}
 .drop strong{color:var(--blue);margin-bottom:4px}.drop b{font-size:19px;margin-right:6px}
@@ -323,7 +325,7 @@ __RACE__
 <div class="row wrap"><label>跟踪阈值 (m) <input id="eventLimit" type="number" min="0.000000001" step="any" value="0.1" required></label>
 <button id="recheck">重新分析</button><select id="eventFilter" aria-label="事件筛选"></select></div></div>
 <div id="eventAxis"><canvas id="eventBand" aria-label="点击定位最近的事件峰值"></canvas><i id="eventCursor"></i></div>
-<div id="eventList"></div><div id="eventNote"></div>
+<div id="eventError" class="fileError" role="alert"></div><div id="eventList"></div><div id="eventNote"></div>
 </article>
 <details class="card pad" id="motion"><summary>采样质量与控制表现</summary>
 <div class="row between wrap" id="windowBar"><div class="row"><select id="windowId" aria-label="采样成员"></select><b id="windowMode"></b></div><span id="windowInfo"></span></div>

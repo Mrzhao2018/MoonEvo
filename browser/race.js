@@ -27,6 +27,7 @@ function raceInputs(source){
 }
 el('raceImport').onclick=()=>el('raceDialog').showModal()
 el('raceLoad').onclick=async()=>{
+  if(!validFiles(el('raceDialog')))return
   const btn=el('raceLoad')
   btn.disabled=true
   try{

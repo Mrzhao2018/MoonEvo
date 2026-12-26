@@ -28,7 +28,7 @@ function cancel(){
   workspaceTab('')
   for(const b of document.querySelectorAll('[data-work]'))b.disabled=true
   el('tour').hidden=true
-  el("curveTip").hidden=true;clearEvents();cancelComparison();version++;worker?.terminate();stop()
+  el("curveTip").hidden=true;clearEvents();cancelComparison();version++;worker?.terminate();worker=null;stop()
   el('experiment').value=''
   for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
   singleInput=null;data=null;slamView=null;camera=null;hits=[];paths=[];series=[];seconds=[]
@@ -46,22 +46,47 @@ function changed(){
   for(const key of ['format','estimate_format','alignment','offset_ns','tolerance_ns'])el(key).disabled=configured
   if(!data)status('输入已变更，请点击「开始分析」重新计算。')}
 for(const id of ['format','estimate_format','alignment','offset_ns','tolerance_ns','rotation','sync_mode','interpolate_ns'])el(id).oninput=changed
-for(const input of document.querySelectorAll('#inputs input[type=file]')){
-  const zone=input.parentElement,caption=zone.querySelector('small'),defaultText=caption.textContent
-  function choose(file){
-    if(file)files.set(input.id,file);else files.delete(input.id)
-    zone.classList.toggle('chosen',!!file)
-    changed();inspectFile(input.id,file)
-    caption.textContent=file?file.name+' · '+Math.ceil(file.size/1024)+' KiB':defaultText
+// Validate drops before assigning FileList: single-file controls may silently
+// keep only the first file. A rejected drop must not submit the old selection.
+function bindFiles(input,choose){
+  const zone=input.parentElement
+  const error=part(zone,'span','')
+  error.className='fileError';error.setAttribute('role','alert')
+  input.onchange=()=>{
+    input.setCustomValidity('');error.textContent=''
+    zone.classList.toggle('chosen',!!input.files.length)
+    choose(input.files[0])
   }
-  input.onchange=()=>choose(input.files[0])
   zone.ondragover=e=>{e.preventDefault();zone.classList.add('over')}
   zone.ondragleave=()=>zone.classList.remove('over')
   zone.ondrop=e=>{
     e.preventDefault();zone.classList.remove('over')
-    if(e.dataTransfer.files.length!==1)return status('每个输入框请只拖入一个文件。',true)
-    input.value='';choose(e.dataTransfer.files[0])
+    const dropped=e.dataTransfer.files
+    if(input.multiple?dropped.length<2||dropped.length>4:dropped.length!==1){
+      // Clear just this draft slot so reselecting the same file fires change.
+      input.value='';input.onchange()
+      error.textContent=input.multiple?'请一次拖入 2–4 份估计轨迹。':'这里只能放一份文件，请重新选择。'
+      input.setCustomValidity(error.textContent)
+      return
+    }
+    input.files=dropped;input.onchange()
   }
+}
+function validFiles(dialog){
+  const invalid=dialog.querySelector('input[type=file]:invalid')
+  if(!invalid)return true
+  const section=invalid.closest('details')
+  if(section)section.open=true
+  invalid.focus()
+  return false
+}
+for(const input of document.querySelectorAll('#inputs input[type=file]')){
+  const caption=input.parentElement.querySelector('small'),defaultText=caption.textContent
+  bindFiles(input,file=>{
+    if(file)files.set(input.id,file);else files.delete(input.id)
+    changed();inspectFile(input.id,file)
+    caption.textContent=file?file.name+' · '+Math.ceil(file.size/1024)+' KiB':defaultText
+  })
 }
 for(const name of ['dragover','drop'])window.addEventListener(name,e=>e.preventDefault())
 el('clear').onclick=()=>{
@@ -74,6 +99,18 @@ el('clear').onclick=()=>{
   el('offset_ns').value=el('tolerance_ns').value='0'
   el('interpolate_ns').value='';el('format').value='csv';el('estimate_format').value='';el('alignment').value='all';el('rotation').value='';el('sync_mode').value='';el('interpolate_ns').disabled=false
   status('已清空。请选择文件或内置实验。')
+}
+function computeRun(request,done,fail){
+  const current=worker=new Worker(workerUrl)
+  function finish(report){
+    if(current!==worker)return
+    current.terminate();worker=null
+    if(report.error)return fail(report.error)
+    try{done(report)}catch(e){fail(e.message)}
+  }
+  current.onerror=e=>finish({error:e.message||'计算线程启动失败，请检查浏览器兼容性。'})
+  current.onmessage=e=>finish(e.data)
+  current.postMessage(request)
 }
 async function run(demo='',view=null,group=null){
   const names={}
@@ -98,7 +135,7 @@ async function run(demo='',view=null,group=null){
     if(!demo){
       if(!files.has('reference')||!files.has('estimate'))throw Error('请选择参考和估计两份轨迹。')
       for(const key of projectFields)request[key]=el(key).value.trim()
-      for(const [key,file] of files){
+      for(const [key,file] of [...files]){
         names[key]=file.name
         if(file.size>16*1024*1024)throw Error('文件超过 16 MiB，请截取片段或使用 CLI。')
         request[key]=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
@@ -106,33 +143,26 @@ async function run(demo='',view=null,group=null){
         if(key==='config'&&!request.config.trim())throw Error('配置 JSON 为空，请选择有效文件或清空输入。')
       }
     }
-    worker=new Worker(workerUrl)
-    worker.onerror=e=>fail(e.message||'计算线程启动失败，请检查浏览器兼容性。')
-    worker.onmessage=({data:report})=>{
-      if(id!==version)return
-      worker.terminate()
-      if(report.error)return fail(report.error)
-      try{
-        demoName=demo;data=report;render()
-        if(!demo)singleInput={type:report.ids.length>1?'fleet':'track',names,request}
-        if(view)restorePlayhead(view)
-        if(group){
-          const first=snapshotRun(group.first,data)
-          clearComparison();pinned=[first,...group.others];changePanel('compare')
-        }
-        const messages={kitti_nominal_10hz_frame_index:'KITTI 按帧号使用名义 10 Hz',actual_dimension_loss:'实测队形降维',raw_components_in_different_frames:'世界坐标系不同，请核对原始误差',reconstructed_plan_vs_onboard_estimate:'重建目标与机载估计'}
-        const warnings=report.summary.warnings.map(w=>messages[w]||(w.startsWith('degenerate:')?'配准退化 '+w.slice(11):w))
-        const sync=Object.values(report.summary.sync)
-        if(sync.some(s=>s.method==='evo_nearest'))warnings.unshift('evo 近邻，复用 '+sync.reduce((n,s)=>n+(s.reused||0),0)+' 帧')
-        status(name+' · '+report.ids.length+' 台 · '+report.time.length+' 帧 · 计算完成'+
-          (warnings.length?' · 提示 '+warnings.slice(0,4).join(' / '):''))
-        el('start').disabled=el('csv').disabled=el('json').disabled=false
-      }catch(e){fail(e.message)}
-    }
-    worker.postMessage(request)
+    computeRun(request,report=>{
+      demoName=demo;data=report;render()
+      singleInput={type:report.ids.length>1?'fleet':'track',names,request}
+      if(view)restorePlayhead(view)
+      if(group){
+        const first=snapshotRun(group.first,data)
+        clearComparison();pinned=[first,...group.others];changePanel('compare')
+      }
+      const messages={kitti_nominal_10hz_frame_index:'KITTI 按帧号使用名义 10 Hz',actual_dimension_loss:'实测队形降维',raw_components_in_different_frames:'世界坐标系不同，请核对原始误差',reconstructed_plan_vs_onboard_estimate:'重建目标与机载估计'}
+      const warnings=report.summary.warnings.map(w=>messages[w]||(w.startsWith('degenerate:')?'配准退化 '+w.slice(11):w))
+      const sync=Object.values(report.summary.sync)
+      if(sync.some(s=>s.method==='evo_nearest'))warnings.unshift('evo 近邻，复用 '+sync.reduce((n,s)=>n+(s.reused||0),0)+' 帧')
+      const source=demo?name:names.reference+' → '+names.estimate+(names.config?' · '+names.config:'')
+      status(source+' · '+report.ids.length+' 台 · '+report.time.length+' 帧 · 计算完成'+
+        (warnings.length?' · 提示 '+warnings.slice(0,4).join(' / '):''))
+      el('start').disabled=el('csv').disabled=el('json').disabled=false
+    },fail)
   }catch(e){fail(e.message)}
 }
-el('start').onclick=()=>run()
+el('start').onclick=()=>{if(validFiles(el('inputs')))run()}
 el('import').onclick=()=>el('inputs').showModal()
 el('export').onclick=()=>{if(data)el('downloads').showModal();else status('请先完成分析。')}
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close()

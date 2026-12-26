@@ -71,12 +71,10 @@ async function inspectFile(id,file){
 }
 for(const id of ['raceRef','raceEst']){
   const input=el(id),zone=input.parentElement,caption=zone.querySelector('small'),initial=caption.textContent
-  input.onchange=()=>{
-    zone.classList.toggle('chosen',!!input.files.length)
+  bindFiles(input,file=>{
     caption.textContent=[...input.files].map(f=>f.name).join(' · ')||initial
-    inspectFile(id,input.files[0])
-  }
-  zone.ondrop=e=>{e.preventDefault();input.files=e.dataTransfer.files;input.onchange()}
+    inspectFile(id,file)
+  })
 }
 if(location.hash==='#compare')openComparison()
 else if(location.hash==='#corridor')run('corridor')
