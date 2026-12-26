@@ -199,6 +199,7 @@ dialog aside{padding:0}
 <select aria-label="实验" id="experiment"><option value="corridor">十机 · 穿越窄道</option><option value="slam">单机 · 回环漂移</option><option value="timing">单机 · 异步变道</option><option value="tetra">退化实验 · 压平</option><option value="direction">双机 · 等距转向</option><option value="pair">双机 · 间距偏差</option></select>
 <button id="import">＋ 导入轨迹</button><button id="export">导出 ↓</button></div></header>
 __QUALITY__
+__SEGMENT__
 __PROJECTS__
 __START__
 <dialog id="gallery" aria-labelledby="caseTitle"><div class="row between"><small class="kicker">MOONEVO　/　案例库</small><button data-close>关闭</button></div>
@@ -299,7 +300,11 @@ __RACE__
 <canvas id="widthGauge" hidden role="img"></canvas></div>
 <div id="stats"></div>
 <div class="row between wrap pad"><select id="series" aria-label="误差序列"></select><small id="pairSize" hidden></small><output id="current"></output><button id="peak">定位峰值</button></div>
-<output id="curveTip" hidden></output><canvas id="curve" aria-label="误差曲线，点击定位"></canvas>
+<output id="curveTip" hidden></output><canvas id="curve" aria-label="误差曲线，点击定位，横向拖选分析片段"></canvas>
+<div id="sliceBar" class="row between wrap">
+<small id="sliceRange">单击定位 · 横向拖选片段</small>
+<div class="row"><button id="sliceClear" hidden>清除</button><button id="sliceOpen">片段分析 ↗</button></div>
+</div>
 </article></div>
 <article class="card" id="transport">
 <div id="controls"><div class="row wrap"><button id="play">▶ 播放</button><button id="prev" aria-label="上一帧">◀</button><button id="next" aria-label="下一帧">▶</button><select id="rate" aria-label="播放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select><input type="range" min="0" value="0" id="slider" aria-label="时间轴"><output id="time"></output></div></div>

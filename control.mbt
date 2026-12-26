@@ -157,19 +157,17 @@ fn dynamics(
   span : Int64,
   ticks : Array[Int64],
   same_frame : Bool,
-) -> Json {
-  let n = ticks.length()
+  period_ns? : Int64,
+) -> Json raise {
   let mut velocity : V? = None
   let mut previous : V? = None
   let mut previous_dt = 0.0
   let speeds = []
   let accels = []
-  let periods = []
-  for i in 1..<n {
-    periods.push(ticks[i] - ticks[i - 1])
+  let period = match period_ns {
+    Some(value) => value
+    None => evaluation_period(ticks)
   }
-  periods.sort()
-  let period = if n >= 2 { periods[(n - 2) / 2] } else { 0L }
   let cadence = period.to_double() / 1.0e9
   let limit = cadence_limit(period)
   for i, f in frames {

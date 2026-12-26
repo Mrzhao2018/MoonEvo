@@ -1,23 +1,30 @@
 // Inspect the draft in its own worker. Neither the visible result nor a
 // threshold recheck should be replaced by a diagnostic request.
 const qualityDialog=el('quality')
-let diagnostic=null,diagnosticWorker=null
-function stopDiagnosticJob(){
-  diagnosticWorker?.terminate();diagnosticWorker=null
-}
-function diagnosticJob(request,done,fail){
-  stopDiagnosticJob()
-  const w=diagnosticWorker=new Worker(workerUrl)
-  function finish(answer){
-    if(w!==diagnosticWorker||!qualityDialog.open)return
-    diagnosticWorker=null;w.terminate()
-    if(answer.error)fail(answer.error)
-    else done(answer)
+let diagnostic=null
+// Each inspector has its own cancellable job. Requests never supersede the
+// active experiment, a threshold recheck, or another inspector's request.
+function inspectorJob(dialog){
+  let current
+  function cancel(){current?.terminate();current=null}
+  function run(request,done,fail){
+    cancel()
+    try{
+      const w=current=new Worker(workerUrl)
+      function finish(answer){
+        if(w!==current||!dialog.open)return
+        cancel()
+        if(answer.error)fail(answer.error)
+        else done(answer)
+      }
+      w.onerror=e=>finish({error:e.message||'诊断线程异常'})
+      w.onmessage=e=>finish(e.data)
+      w.postMessage(request)
+    }catch(e){cancel();fail(e.message)}
   }
-  w.onerror=e=>finish({error:e.message||'诊断线程异常'})
-  w.onmessage=e=>finish(e.data)
-  w.postMessage(request)
+  return {run,cancel}
 }
+const {run:diagnosticJob,cancel:stopDiagnosticJob}=inspectorJob(qualityDialog)
 qualityDialog.onclose=()=>{
   // A queued close event can run after the dialog has already reopened.
   if(qualityDialog.open)return

@@ -2,7 +2,8 @@ let appliedThreshold=.1,incidents=[]
 const scope=el('eventFilter'),cutoff=el('eventLimit')
 const endNames={recovered:'回到阈值内',observed:'恢复观测',gap:'时间轴中断',open:'至记录末尾',unavailable:'后续缺测'}
 function checkingThreshold(busy){
-  cutoff.disabled=el('recheck').disabled=busy
+  cutoff.disabled=el('recheck').disabled=el('sliceOpen').disabled=busy
+  for(const b of el('eventList').querySelectorAll('.sliceIncident'))b.disabled=busy
   set('recheck',busy?'正在重算…':'重新分析')
 }
 function clearEvents(){
@@ -99,6 +100,10 @@ function listEvents(){
       title.style.color=lost?lilac:coral
       const controls=part(row,'div','');controls.className='row wrap'
       const jump=(text,i)=>{part(controls,'button',text+' '+fmt(seconds[i])+' s').onclick=()=>jumpEvent(e,i)}
+      const inspect=part(controls,'button','分析此段')
+      inspect.className='sliceIncident'
+      inspect.disabled=cutoff.disabled
+      inspect.onclick=()=>openSlice({lo:e.first,hi:e.last})
       jump('开始',e.first)
       if(!lost)jump('峰值 '+fmt(e.peak_m*100,1)+' cm ·',e.peak)
       if(e.return_ns!=null)jump(endNames[e.end],e.last+1)

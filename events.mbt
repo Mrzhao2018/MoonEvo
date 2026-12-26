@@ -1,4 +1,24 @@
 ///|
+/// Validate one evaluation axis and take the lower median interval. With
+/// fewer than two ticks there are no consecutive samples to classify.
+fn evaluation_period(times : Array[Int64]) -> Int64 raise {
+  let steps = []
+  for i in 1..<times.length() {
+    let t = times[i]
+    guard t > times[i - 1] && within(t, times[i - 1], @int64.MAX_VALUE) else {
+      fail("invalid event timeline")
+    }
+    steps.push(t - times[i - 1])
+  }
+  steps.sort()
+  if steps.is_empty() {
+    0L
+  } else {
+    steps[(steps.length() - 1) / 2]
+  }
+}
+
+///|
 /// Thresholds and peak ties have a 1e-12 m numerical tolerance.
 /// Consecutive raw position errors strictly above the threshold, or unavailable
 /// observations. Missing observations interrupt a breach without confirming recovery.
@@ -13,24 +33,25 @@ pub fn detect_events(
     times.length() == errors.length() else {
     fail("invalid event threshold or sample count")
   }
-  let steps = []
-  for i, t in times {
-    if i > 0 {
-      guard t > times[i - 1] && within(t, times[i - 1], @int64.MAX_VALUE) else {
-        fail("invalid event timeline")
-      }
-      steps.push(t - times[i - 1])
-    }
-    if errors[i] is Some(x) && (!x.is_finite() || x < 0) {
+  events_for_period(times, errors, id, threshold_m, evaluation_period(times))
+}
+
+///|
+/// The caller supplies a validated axis (or a contiguous slice of it), one
+/// error per tick and a positive threshold.
+fn events_for_period(
+  times : Array[Int64],
+  errors : Array[Double?],
+  id : String,
+  threshold_m : Double,
+  period : Int64,
+) -> Array[Json] raise {
+  for error in errors {
+    if error is Some(x) && (!x.is_finite() || x < 0) {
       fail("invalid position error")
     }
   }
-  steps.sort()
-  let limit = if steps.is_empty() {
-    0L
-  } else {
-    cadence_limit(steps[(steps.length() - 1) / 2])
-  }
+  let limit = cadence_limit(period)
   let gap = fn(i : Int32) { i > 0 && times[i] - times[i - 1] > limit }
   let state = fn(i : Int32) {
     match errors[i] {

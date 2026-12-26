@@ -24,6 +24,7 @@ function stop(){
   if(snap&&data&&(panel==='formation'||panel==='path'))scene()
 }
 function cancel(){
+  resetSlice()
   if(tourState)endTour(false)
   workspaceTab('')
   for(const b of document.querySelectorAll('[data-work]'))b.disabled=true
@@ -399,7 +400,10 @@ function draw(){
   set('time',fmt(seconds[frame])+' s · '+(frame+1)+' / '+seconds.length)
   set('source',data.time[frame]+' ns · '+(item?.reason||'')+' '+(item?.lines||'无对应样本'))
   set('current',value==null?'不可用':panel==='matrix'?fmt(value,2)+(pairType.value==='angle'?'°':' cm'):fmt(value,4)+' '+unit(metric.value))
-  const [g,w,h]=canvas('curve'),max=Math.max(.0001,peak<0?0:series[peak].value)
+  plotCurve('curve',sliceRange,frame)
+}
+function plotCurve(name,range,cursor){
+  const [g,w,h]=canvas(name),max=Math.max(.0001,peak<0?0:series[peak].value)
   const x=i=>65+(w-85)*seconds[i]/(seconds.at(-1)||1),y=v=>h-23-v/max*(h-35)
   g.fillStyle=dim
   for(const f of [0,.5,1]){
@@ -427,8 +431,19 @@ function draw(){
     g.lineTo(points[i-1][0],h-23);g.closePath();g.fill()
   }
   line(g,points,mint,2)
-  line(g,[[x(frame),6],[x(frame),h-18]],'white',1)
-  if(value!=null)dot(g,x(frame),y(value),4,'white')
+  if(range){
+    const a=x(range.lo),b=x(range.hi)
+    g.fillStyle='#56dbff21';g.fillRect(a,5,Math.max(2,b-a),h-26)
+    for(const pos of [a,b]){
+      line(g,[[pos,6],[pos,h-21]],gold,1.5)
+      g.fillStyle=gold;g.fillRect(pos-3,4,6,6)
+    }
+  }
+  if(cursor!=null){
+    line(g,[[x(cursor),6],[x(cursor),h-18]],'white',1)
+    const value=series[cursor]?.value
+    if(value!=null)dot(g,x(cursor),y(value),4,'white')
+  }
   g.fillStyle=dim;g.fillText('0 s',65,h-5);g.textAlign='right';g.fillText(fmt(seconds.at(-1))+' s',w-20,h-5)
 }
 function seek(i){stop();frame=i;draw()}
@@ -438,8 +453,7 @@ function curveIndex(e){
   return seconds.reduce((j,v,i)=>Math.abs(v-t)<Math.abs(seconds[j]-t)?i:j,0)
 }
 const tip=el('curveTip')
-el('curve').onclick=e=>seek(curveIndex(e))
-el('curve').onpointermove=e=>{
+function curveHover(e){
   if(e.pointerType==='touch'||!data)return
   const i=curveIndex(e),v=series[i]?.value
   const suffix=panel==='matrix'?(pairType.value==='angle'?'°':' cm'):unit(metric.value)
@@ -448,13 +462,15 @@ el('curve').onpointermove=e=>{
   tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-5,e.clientX-tip.offsetWidth/2))+'px'
   tip.style.top=Math.max(4,e.clientY-46)+'px'
 }
-el('curve').onpointerleave=()=>{tip.hidden=true}
 window.addEventListener('scroll',()=>{tip.hidden=true})
 el('play').onclick=()=>{
   if(playing)return stop()
   if(frame===seconds.length-1)seek(0)
   // Pause on crossing the peak, including after a manual pause or rewind.
   const pauseAt=tourState?.step===1&&frame<tourState.peak?tourState.peak:null
+  playUntil(pauseAt??seconds.length-1)
+}
+function playUntil(endFrame){
   // Integrate each interval once so a rate change preserves the playhead.
   let time=seconds[frame],previous=performance.now()
   function tick(now){
@@ -463,9 +479,9 @@ el('play').onclick=()=>{
       time+=(now-previous)*Number(el('rate').value)/1000
       previous=now
     }
-    while(frame+1<seconds.length&&seconds[frame+1]<=time)frame++
-    if(pauseAt!==null&&frame>=pauseAt){
-      seek(pauseAt)
+    while(frame<endFrame&&seconds[frame+1]<=time)frame++
+    if(frame>=endFrame){
+      seek(endFrame)
       return
     }
     const span=seconds[frame+1]-seconds[frame]
@@ -473,7 +489,7 @@ el('play').onclick=()=>{
     blend=(panel==='formation'||(panel==='path'&&following&&!slamView?.split))&&span>0&&span<=.100000001?Math.max(0,(time-seconds[frame])/span):0
     if(frame!==last)draw()
     else if(blend)scene()
-    if(frame===seconds.length-1)stop();else playing=requestAnimationFrame(tick)
+    playing=requestAnimationFrame(tick)
   }
   set('play','暂停');playing=requestAnimationFrame(tick)
 }

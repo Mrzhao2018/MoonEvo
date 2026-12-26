@@ -1,0 +1,40 @@
+<dialog id="sliceDialog" aria-labelledby="sliceTitle">
+<div class="row between wrap sliceHead">
+  <div><small class="kicker" id="sliceExperiment"></small><h1 id="sliceTitle">片段分析</h1></div>
+  <div class="row wrap"><button id="slicePlay" disabled>▶ 回放片段</button><button id="sliceSave" disabled>导出片段 JSON</button><button data-close>返回实验</button></div>
+</div>
+<div class="sliceWindow">
+  <div class="row between wrap"><strong id="sliceSpan"></strong><small id="sliceSeries"></small></div>
+  <canvas id="sliceChart" aria-label="全程曲线，横向拖选片段，也可在下方输入帧号"></canvas>
+  <div class="row between wrap sliceControls">
+    <div class="row wrap">
+      <label>起始帧 <input id="sliceFirst" type="number" min="1" step="1" required></label>
+      <label>结束帧 <input id="sliceLast" type="number" min="1" step="1" required></label>
+    </div>
+    <div class="row wrap"><button id="sliceAll">全程</button><button id="sliceGo">重算片段</button></div>
+  </div>
+</div>
+<p id="sliceStatus" role="status"></p>
+<div id="sliceResult" hidden>
+  <div id="sliceCards"></div>
+  <div id="sliceShape" hidden>
+    <div class="row between wrap"><b>领机队形</b><small id="sliceRanks"></small></div>
+    <div id="sliceStrip" aria-hidden="true"></div>
+  </div>
+  <div class="sliceColumns">
+    <section>
+      <div class="row between wrap"><h2>误差对照</h2><select id="sliceMetric" aria-label="片段对照指标"></select></div>
+      <div id="sliceTable"><table>
+        <thead><tr><th id="sliceObject">成员</th><th>有效样本</th><th>片段 RMSE</th><th>全程 RMSE</th><th>P95</th><th>峰值 ↗</th></tr></thead>
+        <tbody id="sliceRows"></tbody>
+      </table></div>
+      <small id="sliceTableNote"></small>
+    </section>
+    <section>
+      <div class="row between wrap"><h2 id="sliceIncidentTitle">片段异常</h2><small id="sliceThreshold"></small></div>
+      <div id="sliceEvents"></div>
+    </section>
+  </div>
+  <small id="sliceNote"></small>
+</div>
+</dialog>

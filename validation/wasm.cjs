@@ -54,8 +54,55 @@ async function checkOffsetScan(){
     assert.ok((await evaluate(wasm,{...input,...opts})).error,JSON.stringify(opts))
   }
 }
+async function checkSegment(){
+  async function segment(request,first_ns,last_ns){
+    const result=await evaluate(wasm,{...request,inspect:'segment',first_ns,last_ns})
+    assert.equal(result.error,undefined)
+    const s=result.segment
+    assert.deepEqual(s.segment_ns,[first_ns,last_ns])
+    assert.deepEqual([s.evaluation_start_ns,s.evaluation_last_ns],s.segment_ns)
+    return s
+  }
+  // Two nanoseconds apart, with the last frame at Int64.MAX_VALUE.
+  const t=i=>String(9223372036854775807n-2n*BigInt(8-i))
+  const errors=[1,1,1,8,2,3,4,0,0]
+  const csv=estimate=>'t_ns,robot_id,x,y,z,qx,qy,qz,qw\n'+errors.map((dx,i)=>
+    [t(i),'A',i+(estimate?dx:0),i%2,0,0,0,0,1].join(',')).join('\n')
+  const config=JSON.parse(read('examples/pair.json'))
+  config.fit_ns=[t(0),t(3)]
+  config.eval_ns=[t(3),t(8)]
+  const files={reference:csv(false),estimate:csv(true)}
+  const request={...files,config:JSON.stringify(config)}
+  const full=await evaluate(wasm,request)
+  assert.equal(full.error,undefined)
+  const s=await segment(request,t(4),t(5))
+  assert.equal(s.frames,2)
+  assert.deepEqual(s.config.eval_ns,config.eval_ns)
+  assert.deepEqual(s.alignment,full.summary.alignment)
+  compare(s.metrics['individual:A'].rmse,Math.sqrt(2.5),'fit retained outside segment')
+  const rpe=s.metrics['rpe:A']
+  assert.deepEqual([rpe.total,rpe.valid,rpe.rmse],[1,1,1],'exclude the incoming step')
+  const [e]=s.events
+  assert.deepEqual([e.first,e.peak,e.last,e.peak_ns,e.peak_m,e.end,e.return_ns],
+    [0,1,1,t(5),3,'open',null],'clip the peak and recovery to the segment')
+  for(const [first_ns,last_ns] of [[t(2),t(4)],[t(4),t(8)],[t(5),t(4)],
+    [String(BigInt(t(4))+1n),t(6)],[t(4),String(BigInt(t(6))-1n)]]){
+    assert.ok((await evaluate(wasm,{...request,inspect:'segment',first_ns,last_ns})).error,
+      'invalid or invisible endpoints '+first_ns+'…'+last_ns)
+  }
+  const one=await segment(files,t(8),t(8))
+  assert.equal(one.frames,1)
+  assert.equal(one.metrics['rpe:A'].reason,'insufficient_frames')
+  const gap=await segment({demo:'timing'},'9000000000','9450000000')
+  assert.deepEqual([gap.frames,gap.metrics['raw:A'].valid,gap.metrics['raw:A'].rmse],[10,0,null])
+  assert.deepEqual(gap.events.map(e=>[e.kind,e.first,e.last,e.end]),[['missing',0,9,'open']])
+  const team=await segment({demo:'tetra'},'15950000000','17100000000')
+  assert.ok(team.events.some(e=>e.first===0&&e.evidence.pattern==='rank_loss'))
+  assert.ok(team.events.some(e=>e.first===21&&e.last===23&&e.evidence.pattern==='leader_missing'))
+}
 async function main(){
   await checkOffsetScan()
+  await checkSegment()
   {
   const tum=name=>read('examples/tracks/'+name+'.tum')
   const pose=await evaluate(wasm,{format:'tum',reference:tum('truth'),estimate:tum('partial'),alignment:'none'})

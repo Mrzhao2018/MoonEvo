@@ -12,7 +12,9 @@ function activeInput(){
       view:{index:race.i,metric:raceMetric.value,origin:race.origin}}
   }
   if(!data||demoName||!singleInput)return null
-  return {...singleInput,view:{index:frame,metric:metric.value,member:selected,limit:el('limit').value}}
+  const view={index:frame,metric:metric.value,member:selected,limit:el('limit').value}
+  if(sliceRange)view.segment_ns=[data.time[sliceRange.lo],data.time[sliceRange.hi]]
+  return {...singleInput,view}
 }
 function projectMessage(s){set('projectStatus',s)}
 function checkProject(ok,message='项目结构或参数无效'){
@@ -55,6 +57,12 @@ function readRun(run){
       request.config=q.config;safeNames.config=names.config
     }
     view.member=v.member;view.limit=v.limit
+    if(v.segment_ns!==undefined){
+      const bounds=v.segment_ns
+      checkProject(Array.isArray(bounds)&&bounds.length===2&&bounds.every(time)&&
+        BigInt(bounds[0])<=BigInt(bounds[1]),'片段时间范围无效')
+      view.segment_ns=bounds
+    }
   }
   return {type,name:name.trim(),note,request,names:safeNames,view}
 }
@@ -194,6 +202,10 @@ function restorePlayhead(view){
   if(data.series.has(view.metric))metric.value=view.metric
   el('limit').value=view.limit
   frame=Math.min(view.index,seconds.length-1)
+  if(view.segment_ns){
+    const [lo,hi]=view.segment_ns.map(t=>data.time.indexOf(t))
+    if(lo>=0&&hi>=lo)markSlice({lo,hi})
+  }
   selectSeries()
 }
 function recompute(run,validateOnly=false){
@@ -227,7 +239,7 @@ el('batchFiles').onchange=e=>{
       checkProject(bytes<=128*MiB,'估计文件总计超过 128 MiB。')
       const estimate=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
       const item=readRun({...base,name:file.name.slice(0,64),note:el('projectNote').value.trim(),
-        request:{...base.request,estimate},names:{...base.names,estimate:file.name},view:{...base.view,index:0}})
+        request:{...base.request,estimate},names:{...base.names,estimate:file.name},view:{...base.view,index:0,segment_ns:undefined}})
       await recompute(item,true)
       runs.push(item)
     }

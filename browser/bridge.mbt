@@ -287,6 +287,24 @@ fn run(text : String) -> Json raise {
   if n > 64 || anchor.length() > 500000 / (8 * n + 4 * pairs + 20) {
     fail("browser sample budget exceeded; use a shorter segment or the CLI")
   }
+  let threshold_m = @e.event_threshold(get("threshold_m"))
+  let evo_sync = get("sync_mode") == "evo"
+  let rotation = get("rotation") == "yes"
+  if get("inspect") == "segment" {
+    let segment_ns = (@e.ns(get("first_ns")), @e.ns(get("last_ns")))
+    let report = @e.evaluate_stream(
+      cfg,
+      refs,
+      est,
+      @e.trace("", ""),
+      segment_ns~,
+      evo_sync~,
+      rotation~,
+      threshold_m~,
+      interpolate_ns?=bound,
+    )
+    return { "segment": report.summary }
+  }
   let times : Array[String] = []
   let orientations : Map[String, Array[Json]] = Map([])
   let tracks : Map[String, Array[Json]] = Map([])
@@ -307,9 +325,9 @@ fn run(text : String) -> Json raise {
     est,
     @e.trace("", ""),
     fn(row) { csv.write_string(row) },
-    evo_sync=get("sync_mode") == "evo",
-    rotation=get("rotation") == "yes",
-    threshold_m=@e.event_threshold(get("threshold_m")),
+    evo_sync~,
+    rotation~,
+    threshold_m~,
     interpolate_ns?=bound,
     on_pair=fn(a, b, r, s, x, y) {
       for

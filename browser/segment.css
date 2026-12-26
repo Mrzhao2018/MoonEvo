@@ -1,0 +1,65 @@
+#sliceBar{padding:5px 15px 10px;color:#a8c0d7;font-size:14px}
+#sliceBar button{font-size:12px;padding:5px 9px}
+#sliceOpen,#eventList .sliceIncident{color:var(--teal);border-color:#347379}
+#sliceDialog{width:1060px;max-width:96vw;max-height:94vh;margin-top:max(3vh,calc(50vh - 420px));padding:0 22px 18px;background:#0d192a;overflow:auto}
+.sliceHead{position:sticky;top:0;z-index:3;padding:17px 0 14px;background:#0d192a}
+#sliceDialog .kicker{color:var(--teal);overflow-wrap:anywhere;font-size:12px}
+#sliceDialog h1{font-size:21px;margin:3px 0 0}
+#sliceDialog h2{font-size:16px;margin:0;color:#deecfb}
+#sliceDialog small{display:block;font-size:12px;line-height:1.55;color:#a5bdd4;overflow-wrap:anywhere}
+.sliceWindow{background:linear-gradient(145deg,#13283e,#0c1a2e);padding:13px 16px;border:1px solid #2a465f;border-radius:13px}
+#sliceSpan{color:var(--gold);font:600 15px var(--mono)}
+#sliceChart{width:100%;height:clamp(94px,13vh,132px);cursor:crosshair;touch-action:pan-y;margin:6px 0}
+.sliceControls{color:#b6c7df;font-size:13px}
+.sliceControls input{width:92px;cursor:text;background:#0a1627;color:#ecf6ff;font:14px var(--mono)}
+#sliceGo{color:var(--teal);background:#133b42;border-color:#2a827a}
+#sliceStatus{color:var(--gold);min-height:60px;padding:14px;text-align:center}
+#sliceStatus:empty{display:none}
+#sliceCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+#sliceCards>div{background:#142337;border:1px solid #233951;padding:12px 13px;border-radius:10px}
+#sliceCards b{display:block;font:600 clamp(16px,2vw,23px) var(--mono);color:#e8f5ff;margin:5px 0;overflow-wrap:anywhere}
+#sliceCards>div:first-child b{color:var(--teal)}
+#sliceCards>div:last-child b{color:#ffadb5}
+#sliceShape{padding:8px 0 15px;font-size:13px}
+#sliceStrip{height:7px;position:relative;overflow:hidden;border-radius:5px;margin-top:7px}
+#sliceStrip i{position:absolute;inset:0;background:var(--teal)}
+#sliceRanks span{white-space:nowrap;margin-right:8px}
+#sliceRanks span:before{content:"";background:var(--teal);width:7px;height:7px;border-radius:2px;margin-right:4px;display:inline-block}
+#sliceStrip .loss,#sliceRanks .loss:before{background:var(--gold)}
+#sliceStrip .missing,#sliceRanks .missing:before{background:#ba9dfd}
+#slicePlay{color:var(--teal);border-color:#347379}
+.sliceColumns{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:12px}
+.sliceColumns section{padding:14px;background:#0a1626;border:1px solid #273c54;border-radius:12px}
+.sliceColumns section>.row{min-height:33px;margin-bottom:8px}
+#sliceTable,#sliceEvents{overflow:auto;max-height:212px;scrollbar-color:#35526b transparent}
+#sliceTable :is(td,th){font-size:12px;padding:7px 8px}
+#sliceTable :is(th,td):first-child{position:sticky;left:0;max-width:130px;white-space:normal;overflow-wrap:anywhere}
+#sliceTable td:first-child{background:#0a1626}
+#sliceTable th{z-index:1}
+#sliceTable th:first-child{z-index:2}
+#sliceTable td:nth-child(3){color:var(--teal)}
+#sliceTable button{font:12px var(--mono);padding:3px 7px;color:var(--gold)}
+#sliceEvents{display:grid;gap:7px}
+#sliceEvents button{text-align:left;white-space:normal;padding:10px 12px;background:#19263b;border:0;border-left:3px solid #fc90a1}
+#sliceEvents button:hover{background:#223653}
+#sliceEvents .missing{border-left-color:#ba9dfd}
+#sliceEvents b{overflow-wrap:anywhere}
+#sliceEvents span{color:var(--gold);font-size:12px}
+#sliceEvents small{margin-top:4px}
+#sliceTableNote,#sliceNote{margin-top:10px}
+@media(max-width:920px){
+ .sliceColumns{grid-template-columns:minmax(0,1fr)}
+ #sliceCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:580px){
+ #sliceDialog{padding-inline:11px}
+ .sliceHead{padding:10px 0;gap:6px}
+ #sliceDialog h1{font-size:18px}
+ #sliceCards{gap:6px}
+ #sliceCards>div,.sliceWindow,.sliceColumns section{padding:10px}
+ .sliceControls input{display:block;width:108px;margin-top:4px}
+ #sliceChart{height:96px}
+ #sliceBar{padding-inline:9px}
+ #sliceSpan{font-size:13px}
+ #sliceDialog button{font-size:12px;padding-inline:7px}
+}

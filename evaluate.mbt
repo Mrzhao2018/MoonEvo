@@ -355,12 +355,16 @@ pub fn evaluate(
 ///|
 /// Evaluate with an optional fallible CSV sink. Omitting it avoids serializing
 /// sample rows. A sink error stops the evaluation and propagates to the caller.
+/// Optional segment_ns selects two inclusive ticks inside the original eval
+/// window. Pairing, fitting and the original evaluation cadence are preserved.
+/// All-missing segments report coverage and missing events instead of failing.
 pub fn evaluate_stream(
   cfg : Config,
   reference : Map[String, Array[Pose]],
   estimate : Map[String, Array[Pose]],
   tr : Trace,
   emit? : (String) -> Unit raise,
+  segment_ns? : (Int64, Int64),
   threshold_m~ : Double = 0.1,
   rotation~ : Bool = false,
   evo_sync~ : Bool = false,
@@ -469,7 +473,18 @@ pub fn evaluate_stream(
     x: { columns: measured, index, },
     y: { columns: planned, index, },
   })
-  let evals = if ew is None {
+  let evals = if segment_ns is Some((first, last)) {
+    guard first <= last && inside(first, ew) && inside(last, ew) else {
+      fail("segment outside evaluation window")
+    }
+    let selected = frames.filter(f => f.t >= first && f.t <= last)
+    guard !selected.is_empty() &&
+      selected[0].t == first &&
+      selected[selected.length() - 1].t == last else {
+      fail("segment endpoints must be evaluation ticks")
+    }
+    selected
+  } else if ew is None {
     frames
   } else {
     frames.filter(f => inside(f.t, ew))
@@ -883,7 +898,7 @@ pub fn evaluate_stream(
     if ids.length() == 1 {
       let single = metrics[mode + ":" + ids[0]]
       if single.valid == 0 {
-        if mode == "raw" || mode == cfg.alignment {
+        if segment_ns is None && (mode == "raw" || mode == cfg.alignment) {
           fail("no valid samples: \{mode}")
         }
         metrics[mode + ":team"] = stats([], evals.length())
@@ -915,11 +930,13 @@ pub fn evaluate_stream(
         )
       }
     }
-    if all.is_empty() && (mode == "raw" || mode == cfg.alignment) {
+    if segment_ns is None &&
+      all.is_empty() &&
+      (mode == "raw" || mode == cfg.alignment) {
       fail("no valid samples: \{mode}")
     }
   }
-  if tetra && metrics["actual_rank:team"].valid == 0 {
+  if segment_ns is None && tetra && metrics["actual_rank:team"].valid == 0 {
     fail("no complete leader frame")
   }
   let fits : Map[String, Json] = Map([])
@@ -965,15 +982,27 @@ pub fn evaluate_stream(
   let events = []
   let control : Map[String, Json] = Map([])
   let ticks = evals.map(f => f.t)
+  // Zooming in on a gap must not turn its duration into the nominal period.
+  // Share the original evaluation cadence across all robots and diagnostics.
+  let period_ns = evaluation_period(
+    if segment_ns is None {
+      ticks
+    } else if ew is None {
+      axis
+    } else {
+      axis.filter(t => inside(t, ew))
+    },
+  )
   for id in ids {
     let errors = c.plots["raw:" + id].map(p => p.map(q => q.1))
-    events.append(detect_events(ticks, errors, id, threshold_m~))
+    events.append(events_for_period(ticks, errors, id, threshold_m, period_ns))
     control[id] = dynamics(
       evals,
       id,
       span,
       ticks,
       cfg.reference[0].frame == cfg.estimate[0].frame,
+      period_ns~,
     )
   }
   let stability = team_review(
@@ -991,7 +1020,11 @@ pub fn evaluate_stream(
     "frames": evals.length(),
     "evaluation_start_ns": evals[0].t.to_string(),
     "evaluation_last_ns": evals[evals.length() - 1].t.to_string(),
-    "fallback_events": tr.fallback.length(),
+    "fallback_events": if segment_ns is Some(_) && !tr.fallback.is_empty() {
+      ticks.filter(t => tr.fallback.contains(t)).length()
+    } else {
+      tr.fallback.length()
+    },
     "complete": full,
     "alignment": alignment,
     "sync": @json.to_json(sync),
@@ -1002,6 +1035,9 @@ pub fn evaluate_stream(
     "warnings": @json.to_json(warnings),
     "leader_gaps": @json.to_json(gaps),
     "shapes": @json.to_json(shapes),
+  }
+  if segment_ns is Some((first, last)) && summary is Object(fields) {
+    fields["segment_ns"] = @json.to_json([first.to_string(), last.to_string()])
   }
   { summary, alignment, metrics, transforms, plots: c.plots, }
 }
