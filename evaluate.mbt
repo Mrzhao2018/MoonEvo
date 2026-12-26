@@ -1,5 +1,5 @@
 ///|
-pub const VERSION = "1.0.0"
+pub const VERSION = "1.1.0-dev.1"
 
 ///|
 pub(all) struct Trace {
@@ -995,6 +995,7 @@ pub fn evaluate_stream(
     "complete": full,
     "alignment": alignment,
     "sync": @json.to_json(sync),
+    "quality": trajectory_quality(cfg, reference, estimate),
     "metrics": @json.to_json(results),
     "peaks": @json.to_json(peaks),
     "repeats": @json.to_json(repeats),

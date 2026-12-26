@@ -214,6 +214,15 @@ fn run(text : String) -> Json raise {
     cfg = { ..cfg, anchor: ids[0], }
   }
   let est = @e.load_sources(cfg.estimate, fn(_) { est_text })
+  if get("inspect") == "quality" {
+    if refs.length() > 64 || est.length() > 64 {
+      fail("browser robot budget exceeded")
+    }
+    return {
+      "quality": @e.trajectory_quality(cfg, refs, est),
+      "config": @json.to_json(cfg),
+    }
+  }
   guard refs.get(cfg.anchor) is Some(anchor) else { fail("missing anchor") }
   let n = ids.length()
   let pairs = if cfg.pairs.is_empty() {

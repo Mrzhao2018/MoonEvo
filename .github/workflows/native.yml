@@ -30,6 +30,7 @@ jobs:
       - run: node validation/slam.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/race.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/projects.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
+      - run: node validation/diagnostics.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/benchmark.cjs
       - uses: actions/upload-artifact@v4
         with:

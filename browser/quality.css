@@ -1,0 +1,48 @@
+.inputActions{display:grid;grid-template-columns:1fr 2fr;gap:10px;align-items:center}
+#qualityDraft{height:100%;max-height:46px;color:var(--teal);border-color:#327b82}
+#tabs #qualityOpen{color:#79decd}
+:is(.racing,.raceReport) #qualityOpen{display:none}
+#quality{width:1050px;max-width:96vw;max-height:93vh;padding:0 24px 22px;color:#e1efff;overflow:auto}
+#quality .qHead{position:sticky;z-index:2;top:0;background:var(--panel);padding:18px 0 12px;border-bottom:1px solid var(--edge)}
+#quality h1{font-size:21px;margin-top:4px}
+#quality :is(p,small){color:#a7bed3;line-height:1.6;font-size:13px}
+#quality .kicker{color:var(--teal);font-size:11px}
+#quality :is(h2,p,button){overflow-wrap:anywhere}
+#qualityStatus{margin:10px 0}
+#qualityStatus.error,#qMembers .warn{color:var(--gold)}
+.qLayout{display:grid;grid-template-columns:182px minmax(0,1fr);gap:24px}
+.qLayout aside{background:#0b182a;border:1px solid var(--edge);padding:13px;border-radius:12px}
+#qMembers{display:grid;gap:6px;margin-top:12px;max-height:405px;overflow:auto}
+#qMembers button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;white-space:normal;text-align:left;padding:10px}
+#qMembers [aria-pressed=true]{border-color:var(--teal);color:var(--teal);background:#11323d}
+#qMembers span,#qCount{color:var(--dim);font:12px var(--mono);white-space:nowrap}
+#quality h2{margin:0;font-size:18px}
+#qSummary{color:#d3e4f3;font-size:14px;padding:8px 0}
+#qExtent{display:grid;gap:10px;border-radius:10px;background:#081321;padding:14px 12px;margin:5px 0 12px}
+.qRange{display:grid;grid-template-columns:40px 1fr;align-items:center;font-size:12px}
+.qRange>div{border-radius:5px;background:#172739}
+.qRange i{display:block;height:8px;border-radius:5px;min-width:2px}
+.qRange:first-child i{background:var(--blue)}
+.qRange:last-child i{background:var(--teal)}
+#qMetrics{display:grid;grid-template-columns:1.35fr 1fr 1fr;font:14px var(--mono);text-align:right}
+#qMetrics>*{padding:6px 0;border-bottom:1px solid #2a3b51}
+#qMetrics :nth-child(3n+1){text-align:left;color:#9eb4c9;font:13px system-ui}
+#qMetrics :nth-child(2){color:var(--blue)}
+#qMetrics :nth-child(3){color:var(--teal)}
+#qMetrics .timestamp{font-size:12px;overflow-wrap:anywhere;min-width:0}
+#quality #qHints:not(:empty){padding:8px 12px;background:#3c3023;color:#ffcf88;border-radius:8px}
+#qPaired{margin-top:14px;padding:12px 15px;border:1px solid var(--edge);border-radius:10px;background:#0b1b2c}
+#qStrip{display:flex;position:relative;height:12px;border-radius:4px;overflow:hidden;margin:10px 0;background:var(--teal)}
+#qStrip i{position:absolute;min-width:2px;height:100%;background:#b594ff}
+@media(max-width:760px){
+  #quality{padding-inline:14px}
+  .qLayout{grid-template-columns:minmax(0,1fr);gap:16px}
+  .qLayout aside{padding:9px}
+  #qMembers{display:flex;overflow:auto}
+  #qMembers button{flex-shrink:0;max-width:100%}
+  #qMetrics{font-size:12px;grid-template-columns:1.1fr 1fr 1fr;column-gap:4px}
+  #qMetrics .timestamp{font-size:11px}
+  #quality .qHead{gap:6px;padding-top:10px}
+  #quality h1{font-size:17px}
+  #quality .qHead button{font-size:12px;padding:6px 9px}
+}

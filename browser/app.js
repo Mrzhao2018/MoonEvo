@@ -31,6 +31,7 @@ function cancel(){
   el("curveTip").hidden=true;clearEvents();cancelComparison();version++;worker?.terminate();worker=null;stop()
   el('experiment').value=''
   for(const b of document.querySelectorAll('[data-panel]'))b.disabled=true
+  el('qualityOpen').disabled=true
   singleInput=null;data=null;slamView=null;camera=null;hits=[];paths=[];series=[];seconds=[]
   el('table').querySelector('tbody').replaceChildren()
   robot.replaceChildren();metric.replaceChildren();group.replaceChildren()
@@ -112,6 +113,16 @@ function computeRun(request,done,fail){
   current.onmessage=e=>finish(e.data)
   current.postMessage(request)
 }
+async function readLocalInput(request,names){
+  if(!files.has('reference')||!files.has('estimate'))throw Error('请选择参考和估计两份轨迹。')
+  for(const key of projectFields)request[key]=el(key).value.trim()
+  for(const [key,file] of [...files]){
+    names[key]=file.name
+    if(file.size>16*1024*1024)throw Error('文件超过 16 MiB，请截取片段或使用 CLI。')
+    request[key]=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+    if(key==='config'&&!request.config.trim())throw Error('配置 JSON 为空，请选择有效文件或清空输入。')
+  }
+}
 async function run(demo='',view=null,group=null){
   const names={}
   const fromStart=!el('startPage').hidden
@@ -133,19 +144,13 @@ async function run(demo='',view=null,group=null){
           :{reference:publicTracks.kitti,format:'kitti'})
     }
     if(!demo){
-      if(!files.has('reference')||!files.has('estimate'))throw Error('请选择参考和估计两份轨迹。')
-      for(const key of projectFields)request[key]=el(key).value.trim()
-      for(const [key,file] of [...files]){
-        names[key]=file.name
-        if(file.size>16*1024*1024)throw Error('文件超过 16 MiB，请截取片段或使用 CLI。')
-        request[key]=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
-        if(id!==version)return
-        if(key==='config'&&!request.config.trim())throw Error('配置 JSON 为空，请选择有效文件或清空输入。')
-      }
+      await readLocalInput(request,names)
+      if(id!==version)return
     }
     computeRun(request,report=>{
       demoName=demo;data=report;render()
       singleInput={type:report.ids.length>1?'fleet':'track',names,request}
+      el('qualityOpen').disabled=false
       if(view)restorePlayhead(view)
       if(group){
         const first=snapshotRun(group.first,data)

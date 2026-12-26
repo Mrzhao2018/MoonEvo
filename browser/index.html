@@ -198,6 +198,7 @@ dialog aside{padding:0}
 <div class="row wrap"><span class="tag">本地计算</span><button id="projectButton">实验项目</button><button id="newTask">＋ 新分析</button><button id="examples">案例库 ↗</button><button id="tour" hidden>▶ 演示导览</button>
 <select aria-label="实验" id="experiment"><option value="corridor">十机 · 穿越窄道</option><option value="slam">单机 · 回环漂移</option><option value="timing">单机 · 异步变道</option><option value="tetra">退化实验 · 压平</option><option value="direction">双机 · 等距转向</option><option value="pair">双机 · 间距偏差</option></select>
 <button id="import">＋ 导入轨迹</button><button id="export">导出 ↓</button></div></header>
+__QUALITY__
 __PROJECTS__
 __START__
 <dialog id="gallery" aria-labelledby="caseTitle"><div class="row between"><small class="kicker">MOONEVO　/　案例库</small><button data-close>关闭</button></div>
@@ -219,7 +220,7 @@ __START__
 <small>开启插值后替代近邻匹配，不外推。配置文件优先于格式、偏移与容差。</small>
 <label class="drop"><strong>配置 JSON（可选）</strong><small>每侧一个文件，忽略路径</small><input id="config" type="file" aria-label="配置 JSON" accept=".json"></label>
 </details>
-<button id="start">开始分析 →</button>
+<div class="inputActions"><button id="qualityDraft">检查数据</button><button id="start">开始分析 →</button></div>
 <details><summary>文件格式与限制</summary>
 <p class="muted">CSV 首行<br><code>t_ns,robot_id,x,y,z</code><br>可追加 <code>,qx,qy,qz,qw</code>。时间为整数纳秒，位置单位为米。每机时间严格递增。</p>
 <p class="muted">TUM 每行以空格分隔，时间单位为秒<br><code>time x y z qx qy qz qw</code></p>
@@ -231,7 +232,7 @@ __START__
 <div class="row wrap"><button id="md">↓ 报告 Markdown</button><button id="tex">↓ 指标 LaTeX</button><button id="svg">↓ 概览 SVG</button><button id="eventCsv">↓ 事件 CSV</button><button id="json" disabled>↓ 报告 JSON</button><button id="csv" disabled>↓ 明细 CSV</button></div></dialog>
 <div class="row between wrap" id="bar"><nav class="wrap" id="tabs">
 <button data-work="overview">实验总览</button><button data-panel="path">轨迹分析</button><button data-panel="formation">编队分析</button><button data-work="race">算法对比</button><button data-work="paper">科研报告</button>
-<button data-panel="matrix">机间矩阵</button><button data-panel="compare">实验对比</button>
+<button id="qualityOpen" disabled>数据诊断</button><button data-panel="matrix">机间矩阵</button><button data-panel="compare">实验对比</button>
 </nav><div role="status" id="status">正在加载 MoonBit 计算模块…</div></div>
 <section id="guide" hidden aria-label="十机窄道演示">
 <nav aria-label="演示步骤"><button data-step="1">01　看收拢</button><button data-step="2">02　查机对</button><button data-step="3">03　比实验</button></nav>

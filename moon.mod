@@ -1,6 +1,6 @@
 name = "mrzhao2018/moonevo"
 
-version = "1.0.0"
+version = "1.1.0-dev.1"
 
 preferred_target = "native"
 

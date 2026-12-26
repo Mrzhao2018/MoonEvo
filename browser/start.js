@@ -19,7 +19,7 @@ function formatGuide(){
   set('sampleType',kind.toUpperCase()+' · 参考文件')
   set('template',rows.slice(0,4).join('\n'))
   const tips={csv:'时间用整数纳秒，位置用米。每个成员的时间严格递增，可追加 qx,qy,qz,qw。',tum:'时间用秒，位置用米，四元数顺序为 qx qy qz qw。',kitti:'每行展开 3×4 位姿矩阵，两侧按行对齐，名义频率 10 Hz。',euroc:'17 列真值，时间用纳秒，四元数实部在前。'}
-  set('formatTips',tips[kind]+' 每份 ≤ 16 MiB。'+(kind==='kitti'?'':'默认精确匹配。若时钟有抖动，可调整时间容差，1 ms = 1000000 ns。'))
+  set('formatTips',tips[kind]+(task==='multi'?'':' 点「检查数据」预览时间轴。')+' 每份 ≤ 16 MiB。'+(kind==='kitti'?'':'默认精确匹配。若时钟有抖动，可调整时间容差，1 ms = 1000000 ns。'))
   el('getTemplate').onclick=()=>download('reference.'+({tum:'tum',kitti:'txt'}[kind]||'csv'),rows.join('\n')+'\n')
 }
 function hideStart(){

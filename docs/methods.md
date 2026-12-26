@@ -1,5 +1,13 @@
 # 输入、算法和报告
 
+## 输入数据质量
+
+`trajectory_quality(cfg, reference, estimate)` 接收已解析、已应用配置时间偏移的轨迹。报告 `summary.json` 的 `quality.robots` 按成员和输入侧记录统计，覆盖完整输入，不受插值、配对、拟合和评估窗口影响。Studio 的导入预检允许两侧编号不齐，仍要求文件本身能通过解析和时间顺序检查。
+
+- `first_ns`、`last_ns`、`period_ns`、`jitter_p95_ns`、`max_gap_ns` 和 `overlap_ns` 用十进制字符串保留纳秒精度。典型周期为相邻间隔的下中位数，`frequency_hz` 为其倒数换算到 Hz。
+- 抖动 P95 取间隔偏离典型周期的绝对值，按升序取第 ⌈0.95 × 间隔数⌉ 个。少于两个间隔时该值为 null。`long_gaps` 统计严格超过 3 个周期的间隔，变频采样也可能触发，不能直接换算为丢帧数。KITTI 的时间来自帧号，`nominal_time` 为 true。
+- `overlap_fraction` 为两侧起止时间的交集时长除以参考时长，参考时长为零或缺少一侧时为 null。实际有效覆盖率使用评估窗口内 `raw:<id>` 的 valid / total。evo 近邻模式的评估轴只保留成功配对，需同时检查 `sync` 中的覆盖和复用情况。
+
 ## 在内存中调用
 
 在另一个包的 moon.pkg 中导入 `"mrzhao2018/moonevo" @moonevo`。下例没有文件读写。真实程序也可以直接构造公开的 Pose 和 Config。根包只依赖 MoonBit core。

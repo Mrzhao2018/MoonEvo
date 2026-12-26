@@ -1,0 +1,25 @@
+<dialog id="quality" aria-labelledby="qualityTitle">
+<div class="qHead row between wrap">
+<div><small class="kicker" id="qualityStage"></small><h1 id="qualityTitle">实验数据诊断</h1></div>
+<div class="row wrap"><button id="saveQuality">导出诊断 JSON</button><button data-close>关闭</button></div>
+</div>
+<p id="qualityStatus" role="status"></p>
+<div id="qualityBody" hidden>
+<div class="qLayout">
+<aside><div class="row between"><b>成员</b><span id="qCount"></span></div><div id="qMembers"></div></aside>
+<section>
+<div class="row between wrap"><h2 id="qName"></h2><small id="qClock"></small></div>
+<div id="qSummary"></div>
+<div id="qExtent"></div>
+<div id="qMetrics"></div>
+<p id="qHints"></p>
+<small>完整输入已计入配置偏移。典型周期取相邻间隔的下中位数，抖动为间隔偏离典型周期的绝对值 P95。长间隔超过 3 个典型周期，不能据此认定丢包。</small>
+<div id="qPaired">
+<div class="row between wrap"><b id="qRate"></b><button id="qJump">定位缺口 ↗</button></div>
+<div id="qStrip" aria-label="逐帧可用性"></div>
+<small id="qPairNote"></small>
+</div>
+</section>
+</div>
+</div>
+</dialog>

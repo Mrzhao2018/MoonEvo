@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub const VERSION : String = "1.0.0"
+pub const VERSION : String = "1.1.0-dev.1"
 
 pub fn assert_demo(String, Report) -> Unit raise
 
@@ -97,6 +97,8 @@ pub fn tetra(Bool, count? : Int32, smooth? : Bool) -> String
 pub fn timing(Bool) -> String
 
 pub fn trace(String, String) -> Trace raise
+
+pub fn trajectory_quality(Config, Map[String, Array[Pose]], Map[String, Array[Pose]]) -> @json.Json
 
 pub fn travel_ratios(Array[Int64], Array[(V, V)?], Int32, min_distance_m? : Double) -> Array[Double?] raise
 

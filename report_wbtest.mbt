@@ -1,4 +1,64 @@
 ///|
+test "input quality table uses complete streams and supports legacy reports" {
+  let cfg = {
+    ..example("pair"),
+    alignment: "none",
+    eval_ns: ["100000000", "250000000"],
+  }
+  let reference = "t_ns,robot_id,x,y,z\n0,A,0,0,0\n100000000,A,1,0,0\n200000000,A,2,0,0\n300000000,A,3,0,0\n400000000,A,4,0,0"
+  let est = "t_ns,robot_id,x,y,z\n100000000,A,1,0,0\n200000000,A,2,0,0\n300000000,A,3,0,0\n700000000,A,7,0,0"
+  let r = evaluate_text(
+    reference,
+    est,
+    config_json=@json.to_json(cfg).stringify(),
+  )
+  let md = publications(r)["report.md"]
+  assert_true(md.contains("## 输入数据质量"))
+  assert_true(md.contains("帧 · 完整帧 2"))
+  assert_true(md.contains("|A|5 / 4|"))
+  assert_true(
+    md.contains(
+      "|100000000 / 100000000|0 / 300000000|100000000 / 400000000|0 / 1|300000000|75|",
+    ),
+  )
+  guard r.summary is Object(summary) else { fail("no summary") }
+  summary.remove("quality")
+  let old = publications(r)["report.md"]
+  assert_false(old.contains("## 输入数据质量"))
+  assert_true(old.contains("## 采样与时移窗口"))
+}
+
+///|
+test "quality report rounds rates without claiming complete time coverage" {
+  let prefix = "t_ns,robot_id,x,y,z\n0,A,0,0,0\n3,A,1,0,0\n"
+  let r = evaluate_text(prefix + "1000000,A,2,0,0", prefix + "999999,A,2,0,0")
+  let md = publications(r)["report.md"]
+  assert_true(md.contains("|333333333.333 / 333333333.333|"))
+  assert_true(md.contains("|999999|>99.999|"))
+}
+
+///|
+test "input quality table marks unavailable statistics and nominal time" {
+  let one = "t_ns,robot_id,x,y,z\n0,A_1,0,0,0"
+  let md = publications(evaluate_text(one, one))["report.md"]
+  assert_true(
+    md.contains(
+      "|A&#95;1|1 / 1|— / —|— / —|— / —|— / —|— / —|0|—|",
+    ),
+  )
+  let side = [{ ..input("poses.txt", "local"), format: "kitti", id: "A", }]
+  let cfg = {
+    ..example("pair"),
+    reference: side,
+    estimate: side,
+    alignment: "none",
+  }
+  let pose = "1 0 0 0 0 1 0 0 0 0 1 0"
+  let r = evaluate_text(pose, pose, config_json=@json.to_json(cfg).stringify())
+  assert_true(publications(r)["report.md"].contains("名义 10 Hz"))
+}
+
+///|
 test "paired chart uses actual reference tracks, stable null diagnostics" {
   let cfg = example("pair")
   let r = evaluate(

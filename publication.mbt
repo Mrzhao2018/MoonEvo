@@ -53,6 +53,71 @@ fn decimal(j : Json) -> String {
 }
 
 ///|
+fn write_quality(md : StringBuilder, quality : Json) -> Unit raise {
+  guard quality is Object(q) && q["robots"] is Object(robots) else {
+    fail("invalid input quality")
+  }
+  md.write_string(
+    "\n## 输入数据质量\n\n统计已应用时间偏移的完整输入，未配对、插值或裁剪到评估窗口。双值按参考 / 估计排列。\n\n",
+  )
+  if q["nominal_time"] is True {
+    md.write_string(
+      "> KITTI 使用帧号生成的名义 10 Hz 时间轴，无法据此判断真实采样抖动。\n\n",
+    )
+  }
+  md.write_string(
+    "|成员|样本数|频率 (Hz)|周期 (ns)|抖动 P95 (ns)|最大间隔 (ns)|长间隔数|重叠时长 (ns)|占参考时长 (%)|\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n",
+  )
+  let ids = robots.keys().to_array()
+  ids.sort()
+  let value = fn(j : Json) { if j is Null { "—" } else { field(j) } }
+  fn rate(j : Json, percent : Bool) -> String raise {
+    if j is Null {
+      return "—"
+    }
+    let v : Double = @json.from_json(j)
+    let x = if percent { 100.0 * v } else { v }
+    if x > 0.0 && x < 0.001 {
+      return "<0.001"
+    }
+    if percent && x < 100.0 && x > 99.999 {
+      return ">99.999"
+    }
+    ((x * 1000.0).round() / 1000.0).to_string()
+  }
+  for id in ids {
+    guard robots[id] is Object(row) &&
+      row["reference"] is Object(reference) &&
+      row["estimate"] is Object(est) else {
+      fail("invalid quality row")
+    }
+    let pair = fn(key : String) {
+      value(reference[key]) + " / " + value(est[key])
+    }
+    md.write_string(
+      "|" +
+      [
+        table_label(id),
+        pair("count"),
+        rate(reference["frequency_hz"], false) +
+        " / " +
+        rate(est["frequency_hz"], false),
+        pair("period_ns"),
+        pair("jitter_p95_ns"),
+        pair("max_gap_ns"),
+        pair("long_gaps"),
+        value(row["overlap_ns"]),
+        rate(row["overlap_fraction"], true),
+      ].join("|") +
+      "|\n",
+    )
+  }
+  md.write_string(
+    "\n周期取相邻间隔的下中位数。抖动 P95 取间隔与周期之差绝对值的第 95 百分位。长间隔超过 3 个周期。重叠时长按两侧首尾时间范围的交集计算，不代表有效配对数。\n",
+  )
+}
+
+///|
 /// Render the same portable artifacts for CLI and offline Studio.
 pub fn publications(r : Report) -> Map[String, String] raise {
   guard r.summary is Object(s) &&
@@ -182,6 +247,9 @@ pub fn publications(r : Report) -> Map[String, String] raise {
     }
   }
   tex.write_string("\\hline\n\\end{tabular}\n")
+  if s.get("quality") is Some(quality) {
+    write_quality(md, quality)
+  }
   md.write_string(sampling.to_string())
   if r.alignment is Object(info) &&
     info["transforms"] is Object(transforms) &&
