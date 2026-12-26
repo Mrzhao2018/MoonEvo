@@ -2,8 +2,11 @@
 // threshold recheck should be replaced by a diagnostic request.
 const qualityDialog=el('quality')
 let diagnostic=null,diagnosticWorker=null
+function stopDiagnosticJob(){
+  diagnosticWorker?.terminate();diagnosticWorker=null
+}
 function diagnosticJob(request,done,fail){
-  diagnosticWorker?.terminate()
+  stopDiagnosticJob()
   const w=diagnosticWorker=new Worker(workerUrl)
   function finish(answer){
     if(w!==diagnosticWorker||!qualityDialog.open)return
@@ -16,10 +19,12 @@ function diagnosticJob(request,done,fail){
   w.postMessage(request)
 }
 qualityDialog.onclose=()=>{
-  diagnosticWorker?.terminate();diagnosticWorker=null;diagnostic=null
+  // A queued close event can run after the dialog has already reopened.
+  if(qualityDialog.open)return
+  stopDiagnosticJob();diagnostic=null
 }
 function openQuality(draft){
-  stop();raceStop()
+  stop();raceStop();stopDiagnosticJob()
   const ctx=diagnostic={draft}
   el('qualityBody').hidden=true;el('saveQuality').disabled=true
   set('qualityStage',draft?'INPUT   /   导入预检':'ANALYSIS   /   当前实验')
@@ -55,9 +60,10 @@ function showQuality(summary,request,names){
   const {quality,config}=summary
   const ids=Object.keys(quality.robots).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
   Object.assign(diagnostic,{summary,quality,config,request})
+  qualityPage(false)
   const members=el('qMembers')
   members.replaceChildren()
-  set('qualityStatus',names.reference?names.reference+' → '+names.estimate:demos[demoName])
+  set('qualityStatus',names.reference?names.reference+' → '+names.estimate:datasets[demoName]||demos[demoName])
   set('qCount',ids.length+' 台')
   set('qClock',quality.nominal_time?'KITTI · 名义 10 Hz':'时间戳 · 纳秒')
   el('saveQuality').disabled=false;el('qualityBody').hidden=false
@@ -81,7 +87,9 @@ el('saveQuality').onclick=()=>{
 }
 function inspectMember(id){
   const {quality,summary,config,draft}=diagnostic
+  if(diagnostic.id===id)return
   diagnostic.id=id
+  prepareOffsets()
   for(const button of el('qMembers').children)button.setAttribute('aria-pressed',button.dataset.member===id)
   set('qName','成员 '+id)
   const {reference:r,estimate:e,overlap_fraction:f,overlap_ns:duration}=quality.robots[id]
@@ -136,10 +144,11 @@ function inspectMember(id){
       segment.style.left='min(calc(100% - 2px), '+100*gap.first/m.total+'%)'
       segment.style.width=100*(gap.last-gap.first+1)/m.total+'%'
     }
-    const sync=summary.sync['est:'+id]
+    const sync=summary.sync['est:'+id],refSync=summary.sync['reference:'+id]
     set('qRate','评估窗口 · 有效 '+m.valid+' / '+m.total+' 帧　'+qPercent(m.valid/m.total))
     set('qPairNote','按评估帧排列，紫色为不可用 · '+gaps.length+' 段缺口'+
-      (sync.method==='evo_nearest'?' · evo 近邻仅保留配对帧，完整轴复用 '+sync.reused+' 帧':'')+
+      (sync.method==='evo_nearest'?' · evo 近邻仅保留配对帧，查询匹配率 '+qPercent(sync.match_rate)+
+        '，参考复用 '+refSync.reused+' 次，估计复用 '+sync.reused+' 次':'')+
       (m.valid?' · 有效帧最大配对时差 '+qMillis(summary.control[id].sampling.max_skew_ns)+' ms':''))
     el('qJump').hidden=!gaps.length
     el('qJump').onclick=()=>{

@@ -12,7 +12,50 @@ function compare(a,b,label) {
     for (const k of Object.keys(a)) compare(a[k],b[k],label+'.'+k)
   } else assert.equal(a,b,label)
 }
+async function checkOffsetScan(){
+  const epoch=1700000000000000001n
+  const csv=(x,shift=0n)=>'t_ns,robot_id,x,y,z\n'+x.map((v,i)=>
+    [epoch+BigInt(i)*10000000n+shift,'A',v,0,0].join(',')).join('\n')
+  const input={inspect:'offsets',member:'A',alignment:'none',reference:csv([10,0,1]),
+    estimate:csv([1,0,1]),offsets_ns:['0','10000000']}
+  async function scan(options={}){
+    const result=await evaluate(wasm,{...input,...options})
+    assert.equal(result.error,undefined)
+    return result.scan
+  }
+  // +10 ms drops the difficult first point. On equal support, zero wins.
+  const base=await scan()
+  assert.deepEqual([base.total,base.common],[3,2])
+  assert.deepEqual(base.common_times_ns,['1700000000010000001','1700000000020000001'])
+  compare(base.rows,[
+    {offset_ns:'0',valid:3,coverage:1,rmse_m:Math.sqrt(27),common_rmse_m:0},
+    {offset_ns:'10000000',valid:2,coverage:2/3,rmse_m:1,common_rmse_m:1}
+  ],'scan support')
+  const config=JSON.parse(read('examples/pair.json'))
+  config.estimate[0].offset_ns='1'
+  const shifted=await scan({config:JSON.stringify(config),estimate:csv([1,0,1],-1n)})
+  assert.deepEqual(shifted,base,'candidate offsets add to the configured nanosecond shift')
+
+  const interp=await scan({offsets_ns:['0','5000000'],interpolate_ns:'10000000'})
+  assert.equal(interp.interpolate_ns,'10000000')
+  assert.deepEqual(interp.common_times_ns,base.common_times_ns)
+  compare(interp.rows[1].common_rmse_m,.5,'interpolated midpoint')
+  const disjoint=await scan({offsets_ns:['-20000000','0','20000000']})
+  assert.deepEqual(disjoint.rows.map(r=>r.valid),[1,3,1])
+  assert.deepEqual(disjoint.common_times_ns,[])
+  assert.ok(disjoint.rows.every(r=>r.common_rmse_m===null))
+
+  const kitti=[0,1,2].map(x=>[1,0,0,x,0,1,0,0,0,0,1,0].join(' ')).join('\n')
+  const mixed={...input,inspect:'quality',estimate_format:'kitti',estimate:kitti}
+  assert.match((await evaluate(wasm,mixed)).error,/KITTI/)
+  for(const opts of [{format:'kitti',reference:kitti,estimate:kitti},{sync_mode:'evo'},{member:'B'},
+    {offsets_ns:['0']},{offsets_ns:['1','2']},{offsets_ns:['0','0']},{offsets_ns:['1','0']},
+    {offsets_ns:Array.from({length:102},(_,i)=>String(i))}]){
+    assert.ok((await evaluate(wasm,{...input,...opts})).error,JSON.stringify(opts))
+  }
+}
 async function main(){
+  await checkOffsetScan()
   {
   const tum=name=>read('examples/tracks/'+name+'.tum')
   const pose=await evaluate(wasm,{format:'tum',reference:tum('truth'),estimate:tum('partial'),alignment:'none'})

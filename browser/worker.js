@@ -4,7 +4,7 @@ self.onmessage=async ({data})=>{
     if(!WebAssembly.validate(wasm))throw Error('浏览器不支持 WasmGC，请使用较新版 Edge 或 Chrome。')
     const result=await evaluateLocal(wasm,data)
     if(result.error)throw Error(result.error)
-    if(result.comparison||result.race||result.quality){self.postMessage(result);return}
+    if(result.comparison||result.race||result.quality||result.scan){self.postMessage(result);return}
     // Index source rows off the UI thread. Preserve nanoseconds as strings.
     const times=new Map(result.time.map((t,i)=>[t,i]))
     const series=new Map()

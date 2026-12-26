@@ -207,6 +207,9 @@ fn run(text : String) -> Json raise {
       max_span_ns: tol,
     }
   }
+  if (cfg.reference[0].format == "kitti") != (cfg.estimate[0].format == "kitti") {
+    fail("KITTI requires frame indices on both sides")
+  }
   let refs = @e.load_sources(cfg.reference, fn(_) { ref_text })
   let ids = refs.keys().to_array()
   ids.sort()
@@ -223,6 +226,57 @@ fn run(text : String) -> Json raise {
       "config": @json.to_json(cfg),
     }
   }
+  let bound = if get("interpolate_ns") == "" {
+    None
+  } else {
+    Some(@e.ns(get("interpolate_ns")))
+  }
+  if get("inspect") == "offsets" {
+    let id = get("member")
+    guard refs.get(id) is Some(r) && est.get(id) is Some(x) else {
+      fail("select a member with both tracks")
+    }
+    if cfg.reference[0].frame != cfg.estimate[0].frame ||
+      cfg.reference[0].format == "kitti" ||
+      get("sync_mode") == "evo" {
+      fail(
+        "scan requires a shared frame and timestamped one-to-one or interpolated data",
+      )
+    }
+    guard o.get("offsets_ns") is Some(Array(values)) &&
+      values.length() >= 2 &&
+      values.length() <= 101 else {
+      fail("expected 2–101 offset candidates")
+    }
+    // scan_offsets retains one error row per candidate for common support.
+    if r.length() + x.length() > 2000000 / values.length() {
+      fail(
+        "扫描样本过多，请减少候选数、截取片段或使用 CLI",
+      )
+    }
+    let offsets : Array[Int64] = []
+    let base = @e.ns(cfg.estimate[0].offset_ns)
+    for i, value in values {
+      guard value is String(s) else { fail("expected nanosecond string") }
+      let dt = @e.ns(s)
+      ignore(@e.shift(base, dt))
+      if i > 0 && dt <= offsets[i - 1] {
+        fail("expected increasing offsets")
+      }
+      offsets.push(dt)
+    }
+    guard offsets.contains(0L) else { fail("include zero as baseline") }
+    let scan = @e.scan_offsets(
+      r,
+      x,
+      offsets,
+      @e.ns(cfg.tolerance_ns),
+      @e.ns(cfg.max_span_ns),
+      eval_ns=cfg.eval_ns,
+      interpolate_ns?=bound,
+    )
+    return { "scan": scan }
+  }
   guard refs.get(cfg.anchor) is Some(anchor) else { fail("missing anchor") }
   let n = ids.length()
   let pairs = if cfg.pairs.is_empty() {
@@ -232,11 +286,6 @@ fn run(text : String) -> Json raise {
   }
   if n > 64 || anchor.length() > 500000 / (8 * n + 4 * pairs + 20) {
     fail("browser sample budget exceeded; use a shorter segment or the CLI")
-  }
-  let bound = if get("interpolate_ns") == "" {
-    None
-  } else {
-    Some(@e.ns(get("interpolate_ns")))
   }
   let times : Array[String] = []
   let orientations : Map[String, Array[Json]] = Map([])

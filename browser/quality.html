@@ -9,6 +9,11 @@
 <aside><div class="row between"><b>成员</b><span id="qCount"></span></div><div id="qMembers"></div></aside>
 <section>
 <div class="row between wrap"><h2 id="qName"></h2><small id="qClock"></small></div>
+<div class="row qTabs" role="group" aria-label="诊断方式">
+<button id="qualityTab" aria-controls="qualityStats">采样质量</button>
+<button id="offsetTab" aria-controls="offsetPanel">时间偏移</button>
+</div>
+<div id="qualityStats">
 <div id="qSummary"></div>
 <div id="qExtent"></div>
 <div id="qMetrics"></div>
@@ -18,6 +23,35 @@
 <div class="row between wrap"><b id="qRate"></b><button id="qJump">定位缺口 ↗</button></div>
 <div id="qStrip" aria-label="逐帧可用性"></div>
 <small id="qPairNote"></small>
+</div>
+</div>
+<div id="offsetPanel" hidden>
+<small id="offsetPolicy"></small>
+<div id="offsetControls">
+<label>起点 ms<input id="offsetMin" autocomplete="off"></label>
+<label>终点 ms<input id="offsetMax" autocomplete="off"></label>
+<label>步长 ms<input id="offsetStep" inputmode="decimal" autocomplete="off"></label>
+<label>插值上限 ms<input id="offsetGap" placeholder="留空关闭" inputmode="decimal" autocomplete="off"></label>
+<button id="offsetRun">扫描偏移</button>
+</div>
+<p id="offsetStatus" role="status"></p>
+<div id="offsetResult" hidden>
+<div class="row wrap between"><strong id="offsetHeadline"></strong><span id="offsetSupport"></span></div>
+<div id="offsetPlot">
+<div class="row between wrap"><b id="offsetPoint"></b><span id="offsetValue"></span></div>
+<div class="offsetKeys"><span id="offsetScale"></span><span>各自覆盖率 · 0–100%</span></div>
+<div id="offsetChart" role="group" aria-label="按时间增量选择候选"></div>
+<div class="row between" id="offsetAxis"></div>
+</div>
+<div class="row between wrap"><span id="offsetTotal"></span>
+<div class="row wrap"><button id="saveScan">导出扫描 JSON</button><button id="offsetApply">填入估计偏移</button></div></div>
+<p id="offsetHint"></p>
+<details id="offsetDetails"><summary>逐项对照 · 位置 RMSE（m）</summary>
+<div class="offsetTable"><table>
+<thead><tr><th>增量 ms</th><th>有效帧</th><th>覆盖率</th><th>各自 RMSE</th><th>共同 RMSE</th></tr></thead>
+<tbody id="offsetRows"></tbody></table></div></details>
+</div>
+<small id="offsetNote">增量叠加到估计时间戳，负值提前，正值推后。按此成员自己的参考轴和评估窗口比较原始位置，不做空间配准。运动滞后也会影响结果，仅凭最低误差无法确定时钟偏差。</small>
 </div>
 </section>
 </div>
