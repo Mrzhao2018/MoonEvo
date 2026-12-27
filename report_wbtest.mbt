@@ -22,6 +22,15 @@ test "input quality table uses complete streams and supports legacy reports" {
     ),
   )
   guard r.summary is Object(summary) else { fail("no summary") }
+  assert_true(md.contains("### 诊断建议"))
+  assert_true(md.contains("估计轨迹有 1 处长间隔"))
+  guard summary["quality"] is { "robots": { "A": Object(row), .. }, .. } else {
+    fail("missing quality")
+  }
+  row.remove("advice")
+  let legacy = publications(r)["report.md"]
+  assert_true(legacy.contains("## 输入数据质量"))
+  assert_false(legacy.contains("### 诊断建议"))
   summary.remove("quality")
   let old = publications(r)["report.md"]
   assert_false(old.contains("## 输入数据质量"))
@@ -56,6 +65,13 @@ test "input quality table marks unavailable statistics and nominal time" {
   let pose = "1 0 0 0 0 1 0 0 0 0 1 0"
   let r = evaluate_text(pose, pose, config_json=@json.to_json(cfg).stringify())
   assert_true(publications(r)["report.md"].contains("名义 10 Hz"))
+  assert_true(
+    member_advice(r, "A")
+    .iter()
+    .any(note => {
+      note is { "code": "nominal_time", "level": "info", "scope": "input", .. }
+    }),
+  )
 }
 
 ///|

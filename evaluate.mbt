@@ -996,6 +996,7 @@ pub fn evaluate_stream(
   ]
   let events = []
   let control : Map[String, Json] = Map([])
+  let evaluated : Map[String, Array[Json]] = Map([])
   let ticks = evals.map(f => f.t)
   // Zooming in on a gap must not turn its duration into the nominal period.
   // Share the original evaluation cadence across all robots and diagnostics.
@@ -1009,6 +1010,11 @@ pub fn evaluate_stream(
     },
   )
   for id in ids {
+    let notes = []
+    sync_advice(notes, "参考", sync["reference:" + id], tol)
+    sync_advice(notes, "估计", sync["est:" + id], tol)
+    evaluation_advice(notes, id, evals, metrics["raw:" + id].valid, span)
+    evaluated[id] = notes
     let errors = c.plots["raw:" + id].map(p => p.map(q => q.1))
     events.append(events_for_period(ticks, errors, id, threshold_m, period_ns))
     control[id] = dynamics(
@@ -1043,7 +1049,7 @@ pub fn evaluate_stream(
     "complete": full,
     "alignment": alignment,
     "sync": @json.to_json(sync),
-    "quality": trajectory_quality(cfg, reference, estimate),
+    "quality": quality_report(cfg, reference, estimate, evaluated),
     "metrics": @json.to_json(results),
     "peaks": @json.to_json(peaks),
     "repeats": @json.to_json(repeats),

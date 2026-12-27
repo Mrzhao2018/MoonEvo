@@ -68,6 +68,7 @@ fn write_quality(md : StringBuilder, quality : Json) -> Unit raise {
   md.write_string(
     "|成员|样本数|频率 (Hz)|周期 (ns)|抖动 P95 (ns)|最大间隔 (ns)|长间隔数|重叠时长 (ns)|占参考时长 (%)|\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n",
   )
+  let findings = StringBuilder()
   let ids = robots.keys().to_array()
   ids.sort()
   let value = fn(j : Json) { if j is Null { "—" } else { field(j) } }
@@ -90,6 +91,39 @@ fn write_quality(md : StringBuilder, quality : Json) -> Unit raise {
       row["reference"] is Object(reference) &&
       row["estimate"] is Object(est) else {
       fail("invalid quality row")
+    }
+    if row.get("advice") is Some(Array(notes)) {
+      for note in notes {
+        guard note
+          is {
+            "level": String(level),
+            "scope": String(scope),
+            "evidence": String(evidence),
+            "suggestion": String(suggestion),
+            ..
+          } else {
+          fail("invalid quality advice")
+        }
+        let stage = match scope {
+          "input" => "完整输入"
+          "sync" => "全程配对"
+          "evaluation" => "评估窗口"
+          _ => fail("invalid quality scope")
+        }
+        let label = if level == "warning" { "关注" } else { "提示" }
+        findings.write_string(
+          "- **" +
+          table_label(id) +
+          " · " +
+          stage +
+          " · " +
+          label +
+          "** " +
+          table_label(evidence) +
+          table_label(suggestion) +
+          "\n",
+        )
+      }
     }
     let pair = fn(key : String) {
       value(reference[key]) + " / " + value(est[key])
@@ -115,6 +149,10 @@ fn write_quality(md : StringBuilder, quality : Json) -> Unit raise {
   md.write_string(
     "\n周期取相邻间隔的下中位数。抖动 P95 取间隔与周期之差绝对值的第 95 百分位。长间隔超过 3 个周期。重叠时长按两侧首尾时间范围的交集计算，不代表有效配对数。\n",
   )
+  let details = findings.to_string()
+  if !details.is_empty() {
+    md.write_string("\n### 诊断建议\n\n" + details)
+  }
 }
 
 ///|

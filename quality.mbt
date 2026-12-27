@@ -82,6 +82,17 @@ pub fn trajectory_quality(
   refs : Map[String, Array[Pose]],
   est : Map[String, Array[Pose]],
 ) -> Json {
+  quality_report(cfg, refs, est, Map([]))
+}
+
+///|
+fn quality_report(
+  cfg : Config,
+  refs : Map[String, Array[Pose]],
+  est : Map[String, Array[Pose]],
+  evaluated : Map[String, Array[Json]],
+) -> Json {
+  let nominal = cfg.reference.iter().any(g => g.format == "kitti")
   let ids = refs.keys().to_array()
   for id in est.keys() {
     if !refs.contains(id) {
@@ -93,26 +104,76 @@ pub fn trajectory_quality(
   for id in ids {
     let (reference, r) = quality_axis(refs.get(id).unwrap_or_default())
     let (estimate, e) = quality_axis(est.get(id).unwrap_or_default())
+    let advice = []
+    axis_advice(advice, "参考", reference)
+    axis_advice(advice, "估计", estimate)
     let mut overlap = None
     let mut fraction = None
     if (r, e) is (Some((r0, r1)), Some((e0, e1))) {
       let first = r0.max(e0)
       let last = r1.min(e1)
       let duration = if first < last { quality_span(first, last) } else { 0UL }
+      if first > last {
+        advice.push(
+          quality_note(
+            "input", "no_overlap", "两侧时间范围没有交集。", "核对时间单位、采集起点与已配置的时钟偏移。",
+          ),
+        )
+      } else if first == last {
+        advice.push(
+          quality_note(
+            "input", "point_overlap", "两侧时间范围仅在一个时刻相交。",
+            "检查采集起止时间和样本数量，再判断可比较的区间。",
+          ),
+        )
+      } else if r0 != e0 || r1 != e1 {
+        advice.push(
+          quality_note(
+            "input",
+            "partial_overlap",
+            "两侧起止时间不同，共同覆盖 \{advice_duration(duration.to_string())}。",
+            "比较误差时核对评估窗口及实际配对覆盖率。",
+            level="info",
+          ),
+        )
+      }
       overlap = Some(duration.to_string())
       if r1 > r0 {
         fraction = Some(duration.to_double() / quality_span(r0, r1).to_double())
       }
     }
+    if nominal {
+      advice.push(
+        quality_note(
+          "input",
+          "nominal_time",
+          "KITTI 使用帧号生成的名义 10 Hz 时间轴。",
+          "判断实际采样抖动时请查阅原始时间戳。",
+          level="info",
+        ),
+      )
+    }
+    if cfg.reference.get(0) is Some(a) &&
+      cfg.estimate.get(0) is Some(b) &&
+      a.frame != b.frame {
+      advice.push(
+        quality_note(
+          "input", "frame_mismatch", "两侧坐标系不同。", "先核对坐标系变换，再解释原始位置误差。",
+        ),
+      )
+    }
+    if evaluated.get(id) is Some(notes) {
+      advice.append(notes)
+    }
+    let warnings = advice.filter(n => n is { "level": "warning", .. })
+    let info = advice.filter(n => n is { "level": "info", .. })
     robots[id] = {
+      "advice": @json.to_json(warnings + info),
       "reference": reference,
       "estimate": estimate,
       "overlap_ns": nullable(overlap),
       "overlap_fraction": nullable(fraction),
     }
   }
-  {
-    "nominal_time": cfg.reference.iter().any(g => g.format == "kitti"),
-    "robots": @json.to_json(robots),
-  }
+  { "nominal_time": nominal, "robots": @json.to_json(robots) }
 }

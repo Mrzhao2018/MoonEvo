@@ -65,51 +65,60 @@ const qNumber=x=>x==null?'—':Number(x.toPrecision(5)).toString()
 const qMillis=t=>t==null?'—':qNumber(Number(t)/1e6)
 function showQuality(summary,request,names){
   const {quality,config}=summary
-  const ids=Object.keys(quality.robots).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
+  const ids=Object.keys(quality.robots)
+  const warnings=new Set(ids.filter(id=>quality.robots[id].advice.some(a=>a.level==='warning')))
+  ids.sort((a,b)=>Number(warnings.has(b))-Number(warnings.has(a))||a.localeCompare(b,'en',{numeric:true}))
   Object.assign(diagnostic,{summary,quality,config,request})
   qualityPage(false)
   const members=el('qMembers')
   members.replaceChildren()
   set('qualityStatus',names.reference?names.reference+' → '+names.estimate:datasets[demoName]||demos[demoName])
-  set('qCount',ids.length+' 台')
+  set('qCount','共 '+ids.length+' 台')
+  set('qAttention',warnings.size+' 台需关注')
+  el('qAttention').classList.toggle('warn',warnings.size>0)
   set('qClock',quality.nominal_time?'KITTI · 名义 10 Hz':'时间戳 · 纳秒')
   el('saveQuality').disabled=false;el('qualityBody').hidden=false
-  let firstWarning
   for(const id of ids){
-    const {reference:r,estimate:e,overlap_fraction:f}=quality.robots[id]
     const button=part(members,'button',id)
     const m=summary.metrics?.['raw:'+id]
-    const flag=!r.count||!e.count||r.long_gaps||e.long_gaps||f===0||m?.valid<m?.total
-    if(flag)firstWarning??=id
-    const note=part(button,'span',!r.count||!e.count?'单侧':m?qPercent(m.valid/m.total):flag?'检查':'')
-    if(flag)note.className='warn'
+    const warn=warnings.has(id)
+    let note=warn?'需关注':quality.robots[id].advice.length?'提示':''
+    if(m)note=(warn?'! ':'')+qPercent(m.valid/m.total)
+    if(note)part(button,'span',note).className=warn?'warn':''
     button.dataset.member=id
     button.onclick=()=>inspectMember(id)
   }
-  inspectMember(firstWarning??(!diagnostic.draft&&ids.includes(selected)?selected:ids[0]))
+  inspectMember(!warnings.size&&!diagnostic.draft&&ids.includes(selected)?selected:ids[0])
 }
 el('saveQuality').onclick=()=>{
   const {summary,quality,config}=diagnostic
   download('quality.json',JSON.stringify({config,quality,frames:summary.frames,sync:summary.sync},null,2))
 }
+function showAdvice(advice,draft){
+  const hints=el('qHints')
+  hints.replaceChildren()
+  if(!advice.length){
+    part(hints,'li',draft?'当前成员暂无输入预检建议。':'当前成员暂无数据质量建议。')
+    return
+  }
+  const labels={input:'完整输入',sync:'全程配对',evaluation:'评估窗口'}
+  for(const {code,level,scope,evidence,suggestion} of advice){
+    const item=part(hints,'li','')
+    Object.assign(item.dataset,{code,level,scope})
+    part(item,'b',labels[scope]+(level==='warning'?' · 关注':' · 提示'))
+    const detail=part(item,'div',evidence)
+    part(detail,'small',suggestion)
+  }
+}
 function inspectMember(id){
-  const {quality,summary,config,draft}=diagnostic
+  const {quality,summary,draft}=diagnostic
   if(diagnostic.id===id)return
   diagnostic.id=id
   prepareOffsets()
   for(const button of el('qMembers').children)button.setAttribute('aria-pressed',button.dataset.member===id)
   set('qName','成员 '+id)
-  const {reference:r,estimate:e,overlap_fraction:f,overlap_ns:duration}=quality.robots[id]
-  const tips=[]
-  if(!r.count||!e.count)tips.push('缺少'+(!r.count?'参考':'估计')+'轨迹，请核对两侧成员编号。')
-  if(duration!=null){
-    if(BigInt(r.last_ns)<BigInt(e.first_ns)||BigInt(e.last_ns)<BigInt(r.first_ns))
-      tips.push('时间范围没有交集，请核对时间单位、起点与时钟偏移。')
-    else if(duration==='0')tips.push('仅在一个时刻相交，请检查时间范围。')
-  }
-  if(r.long_gaps||e.long_gaps)tips.push('检测到长间隔，请核对日志是否断流或采样频率发生变化。')
-  if(quality.nominal_time)tips.push('KITTI 时间由帧号生成，无法反映实际采样抖动。')
-  if(config.reference[0].frame!==config.estimate[0].frame)tips.push('两侧坐标系不同，请先核对原始位置误差。')
+  const {reference:r,estimate:e,overlap_fraction:f,overlap_ns:duration,advice}=quality.robots[id]
+  showAdvice(advice,draft)
   set('qSummary',duration==null?'时间范围不可比':'时间范围重叠 '+qNumber(Number(duration)/1e9)+' s　·　占参考时长 '+qPercent(f))
   const extent=el('qExtent')
   extent.replaceChildren()
@@ -141,6 +150,9 @@ function inspectMember(id){
     for(const s of [r,e])part(table,'span',read(s)??'—').className=label.endsWith(' ns')?'timestamp':''
   }
   el('qPaired').hidden=draft
+  const jump=el('qJump')
+  jump.hidden=true
+  jump.onclick=null
   if(!draft){
     const m=summary.metrics['raw:'+id]
     const gaps=summary.events.filter(t=>t.kind==='missing'&&t.id===id)
@@ -157,13 +169,13 @@ function inspectMember(id){
       (sync.method==='evo_nearest'?' · evo 近邻仅保留配对帧，查询匹配率 '+qPercent(sync.match_rate)+
         '，参考复用 '+refSync.reused+' 次，估计复用 '+sync.reused+' 次':'')+
       (m.valid?' · 有效帧最大配对时差 '+qMillis(summary.control[id].sampling.max_skew_ns)+' ms':''))
-    el('qJump').hidden=!gaps.length
-    el('qJump').onclick=()=>{
+    if(!gaps.length)return
+    jump.hidden=false
+    jump.onclick=()=>{
       const next=gaps.find(g=>g.first>frame)||gaps[0]
       qualityDialog.close()
       changePanel('path','raw:'+id)
       jumpEvent(next,next.first)
     }
   }
-  set('qHints',tips.join(' '))
 }

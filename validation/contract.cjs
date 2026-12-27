@@ -33,6 +33,25 @@ for(const name of ['pair','custom','compact','timing','direction','tetra']){
     if(name==='compact'&&file==='samples.csv')assert.ok(!fs.existsSync(dir+file))
     else assert.equal(read(dir+file).split(/\r?\n/,1)[0],header)
   }
+  for(const [id,{advice}] of Object.entries(s.quality.robots)){
+    assert.ok(Array.isArray(advice),id)
+    for(const {code,level,scope,evidence,suggestion} of advice){
+      assert.match(code,/^[a-z_]+$/)
+      assert.ok(['warning','info'].includes(level))
+      assert.ok(['input','sync','evaluation'].includes(scope))
+      assert.ok(evidence.trim()&&suggestion.trim(),code)
+    }
+  }
+  if(name==='timing'){
+    const notes=s.quality.robots.A.advice
+    const md=read(dir+'report.md')
+    assert.match(notes.find(n=>n.code==='long_gaps').evidence,/548 ms/)
+    assert.match(notes.find(n=>n.code==='missing_observations').evidence,/仅缺估计 10 帧/)
+    for(const code of ['long_gaps','unmatched_axis','missing_observations']){
+      const note=notes.find(n=>n.code===code)
+      assert.ok(note&&md.includes(note.evidence)&&md.includes(note.suggestion),code)
+    }
+  }
   if(name==='custom'){
     assert.deepEqual(s.config,JSON.parse(read('examples/pair.json')))
     assert.ok(Math.abs(s.metrics['distance_abs:A|B'].rmse-.2)<1e-12)

@@ -6,7 +6,10 @@
 <p id="qualityStatus" role="status"></p>
 <div id="qualityBody" hidden>
 <div class="qLayout">
-<aside><div class="row between"><b>成员</b><span id="qCount"></span></div><div id="qMembers"></div></aside>
+<aside>
+<div class="row between wrap"><b>成员</b><span id="qCount"></span><span id="qAttention"></span></div>
+<div id="qMembers"></div>
+</aside>
 <section>
 <div class="row between wrap"><h2 id="qName"></h2><small id="qClock"></small></div>
 <div class="row qTabs" role="group" aria-label="诊断方式">
@@ -14,16 +17,16 @@
 <button id="offsetTab" aria-controls="offsetPanel">时间偏移</button>
 </div>
 <div id="qualityStats">
-<div id="qSummary"></div>
-<div id="qExtent"></div>
-<div id="qMetrics"></div>
-<p id="qHints"></p>
-<small>完整输入已计入配置偏移。典型周期取相邻间隔的下中位数，抖动为间隔偏离典型周期的绝对值 P95。长间隔超过 3 个典型周期，不能据此认定丢包。</small>
+<ul id="qHints" aria-label="诊断建议" aria-live="polite"></ul>
 <div id="qPaired">
 <div class="row between wrap"><b id="qRate"></b><button id="qJump">定位缺口 ↗</button></div>
 <div id="qStrip" aria-label="逐帧可用性"></div>
 <small id="qPairNote"></small>
 </div>
+<div id="qSummary"></div>
+<div id="qExtent"></div>
+<div id="qMetrics"></div>
+<small>完整输入已计入配置偏移。典型周期取相邻间隔的下中位数，抖动为间隔偏离典型周期的绝对值 P95。长间隔超过 3 个典型周期，不能据此认定丢包。</small>
 </div>
 <div id="offsetPanel" hidden>
 <small id="offsetPolicy"></small>
