@@ -1,13 +1,17 @@
-# MoonEvo v1.0.0 · MoonBit 开发指南 / Developer guide
+# MoonEvo v1.1.0-rc.1 · MoonBit 开发指南 / Developer guide
 
 ## 从源码接入 / Local workspace
+
+以下命令使用候选分支和本地工作区。使用正式版时，改为克隆 `v1.0.0`，并在 `client/moon.mod` 中指定 `mrzhao2018/moonevo@1.0.0`。
+
+The example uses the local release candidate. For the stable version, clone `v1.0.0` and use `mrzhao2018/moonevo@1.0.0` in the client manifest.
 
 在空目录克隆仓库，创建同级的 client 文件夹，将下面三个文件放入 client。这个例子使用本地源码，无需从包注册表安装 MoonEvo。
 
 Clone the repository into a clean directory and create a sibling client folder. Save the three files below in client. The workspace resolves MoonEvo from source.
 
 ~~~powershell
-git clone --branch v1.0.0 https://github.com/Mrzhao2018/MoonEvo.git MoonEvo
+git clone --branch feature/v1.1-diagnostics https://github.com/Mrzhao2018/MoonEvo.git MoonEvo
 mkdir client
 ~~~
 
@@ -16,7 +20,7 @@ mkdir client
 ~~~moonbit
 name = "local/client"
 import {
-  "mrzhao2018/moonevo@1.0.0",
+  "mrzhao2018/moonevo@1.1.0-rc.1",
 }
 ~~~
 
@@ -60,6 +64,7 @@ Expect approximately 0.20 metres. Each robot moves outwards by 0.10 m. Individua
 - `evaluate_text(ref, est)` 默认按参考侧编号排序，取首个编号作锚，精确匹配时间，不配准。CSV 首行为 `t_ns,robot_id,x,y,z,qx,qy,qz,qw`。TUM 两侧使用同一个 `tum_id="U"`，时间单位为秒。
 - `config_json` 可传[配置文件](../examples/pair.json)的文本。每侧限一个输入，路径仅作来源标签。不能同时用 tum_id 或额外追溯文件。
 - 多文件用 `decode` 校验配置，再对每一侧调用 `load_sources`，由调用者提供读取函数。用 `evaluate_stream` 计算，按需传入 `emit`，回调报错会中止计算。指标无有效样本时 RMSE 可能为空，处理外部数据时应先检查。
+- `trajectory_quality(cfg, reference, estimate)` 返回完整输入的采样统计和预检建议。用 `evaluate_stream(..., segment_ns=(first, last))` 计算含首尾的评估片段，沿用原配准。详见[时间边界与诊断字段](methods.md)。
 - [公共接口](../pkg.generated.mbti) · [可执行测试](../api_test.mbt) · [算法约定](methods.md)
 
 By default, `evaluate_text` matches exact timestamps using the first sorted reference ID as anchor, without alignment. CSV uses nanoseconds, metres and xyzw quaternions. For TUM pass a shared `tum_id` and timestamps in seconds. Alternatively supply the contents of a configuration as `config_json`. Paths are labels only. Each side must contain one document and external trace files are unsupported.

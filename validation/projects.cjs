@@ -25,6 +25,10 @@ async function main(){
       await p.setInputFiles('#loadArchive',input)
       await p.waitForFunction(()=>!projectBusy)
     }
+    async function save(){
+      const [download]=await Promise.all([p.waitForEvent('download'),p.click('#saveArchive')])
+      return JSON.parse(fs.readFileSync(await download.path(),'utf8'))
+    }
     const json=(name,content)=>({name,mimeType:'application/json',buffer:Buffer.from(JSON.stringify(content))})
     const marks=[
       {name:'偏离',kind:'issue',note:'逐帧核对',segment_ns:['500000000','1500000000']},
@@ -122,8 +126,7 @@ async function main(){
     const scores=await p.innerText('#raceScores')
     await add('对比')
     await p.fill('#archiveTitle','同路段实验')
-    const [download]=await Promise.all([p.waitForEvent('download'),p.click('#saveArchive')])
-    const doc=JSON.parse(fs.readFileSync(await download.path(),'utf8'))
+    const doc=await save()
     assert.equal(doc.runs.length,3)
     assert.ok(doc.runs[0].request.config)
     assert.equal(doc.runs[0].request.threshold_m,'0.05')
@@ -226,6 +229,39 @@ async function main(){
     await p.locator('.restore').first().click();await ready()
     assert.equal(await p.getAttribute('[data-panel=formation]','aria-pressed'),'true')
     assert.equal(await p.inputValue('#slider'),'1')
+
+    // Reproduce a v1.0.0 Studio export (d2e2e88) with the bundled TUM files.
+    // Its view predates panel, segment and annotation fields.
+    const tum=name=>fs.readFileSync('examples/tracks/'+name,'utf8')
+    const legacy={
+      schema:'moonevo.project/1',studio:'MoonEvo Studio · v1.0.0',title:'旧版离线复算',
+      runs:[{
+        type:'track',name:'单轨迹',note:'旧版档案 单轨迹',
+        names:{reference:'truth.tum',estimate:'partial.tum'},
+        request:{reference:tum('truth.tum'),estimate:tum('partial.tum'),format:'tum',
+          estimate_format:'tum',alignment:'sim3',offset_ns:'0',tolerance_ns:'0',
+          rotation:'',sync_mode:'',interpolate_ns:'',threshold_m:'0.1'},
+        view:{index:2,metric:'sim3:A',member:'A',limit:''}
+      }]
+    }
+    async function restoreTrack(archive){
+      await p.reload();await open()
+      await load(json('track.moonevo.json',archive))
+      assert.equal(await p.inputValue('#archiveTitle'),legacy.title)
+      await p.locator('.restore').click();await ready()
+      assert.equal(await p.inputValue('#slider'),'2')
+      assert.equal(await p.inputValue('#series'),'sim3:A')
+      assert.deepEqual(await p.evaluate(()=>exportMarks()),[])
+      await p.click('#qualityOpen')
+      assert.match(await p.innerText('#qRate'),/6 \/ 7/)
+      await p.click('#qJump')
+      assert.equal(await p.inputValue('#slider'),'3')
+    }
+    await restoreTrack(legacy)
+    await open()
+    const saved=await save()
+    assert.deepEqual(saved,{...legacy,studio:doc.studio})
+    await restoreTrack(saved)
     assert.deepEqual(errors,[])
     console.log('Offline projects passed')
   }catch(e){

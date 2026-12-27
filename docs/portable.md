@@ -1,4 +1,8 @@
-# MoonEvo · Windows x64
+# MoonEvo 1.1.0-rc.1 · Windows x64
+
+本包为候选构建。请保留旧项目原件，避免在 1.0 中另存含标注与选段的新版项目。使用 1.0 另存会丢失这些字段。可在新版中单独导出标注 JSON。
+
+This is a release candidate. Keep the original project. Saving a 1.1 project in Studio 1.0 drops annotations and the selected segment.
 
 在 Studio 页脚点击“第三方许可与声明”，可离线查看 moonbitlang/core 的完整 Apache-2.0 许可和 NOTICE。便携包内另附 NOTICE 以及 third_party/moonbitlang-core 下的 LICENSE、NOTICE 和 VERSION。
 
@@ -7,6 +11,8 @@
 Extract the entire archive. Open PowerShell beside moonevo.exe and choose a new output directory for each run. No MoonBit installation is required.
 
 双击 MoonEvo-Studio.html，在首页导入参考和估计文件。也可以点击“浏览案例”，选十机窄道，再点击顶部“演示导览”。动画在 4.60 秒暂停。依次查看机间矩阵、同步对照和结论，导出 Markdown 摘要。
+
+试用数据诊断时，打开“浏览案例 → 采样时差还是动作滞后？”，点击“数据诊断 → 定位缺口”。估计侧的最长间隔为 548 ms，240 帧中有 230 帧有效。导入本地数据时可先用“检查数据”核对成员、采样和时间范围。
 
 在首页选择“算法对比”，确认格式为 TUM 格式，使用 examples/tracks/truth.tum 作为参考，同时选择 full.tum 和 partial.tum 作为估计。在逐帧误差图中横向拖选可单独评价该路段，保留全程配准参数。“科研报告”提供对比表与三种 SVG 图表。
 
