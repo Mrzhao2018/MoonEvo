@@ -39,6 +39,8 @@ jobs:
         run: python validation/pose_suite.py _build/native/release/build/bench/bench.exe out/suite-cache out/pose
       - name: Check timestamp association and conflicting matches
         run: python validation/sync_suite.py _build/native/release/build/cmd/cmd.exe out/suite-cache out/sync
+      - name: Check full-input diagnostics and unmatched query ranges
+        run: python validation/public_diagnostics.py _build/native/release/build/cmd/cmd.exe out/suite-cache out/diagnostics
       - name: Check KITTI residuals and travel windows against SciPy and NumPy
         run: python validation/slam_kitti.py out/suite-cache
       - run: python validation/studio_public.py

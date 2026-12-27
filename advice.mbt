@@ -73,7 +73,7 @@ fn axis_advice(notes : Array[Json], side : String, axis : Json) -> Unit {
           "input",
           "long_gaps",
           "\{side}轨迹有 \{n.to_int()} 处长间隔，最长 \{advice_duration(dt)}。",
-          "对照原始日志检查断流和采样频率变化，避免把变频采样当作丢帧。",
+          "先核对关键帧选择和采样频率。若预期等间隔采样，请检查原始日志是否断流。",
         ),
       )
     _ => ()
@@ -95,16 +95,42 @@ fn sync_advice(
       "query": true,
       "unmatched_axis": Number(n, ..),
       "input": Number(total, ..),
+      "unmatched_by_range": {
+        "before": Number(before, ..),
+        "inside": Number(inside, ..),
+        "after": Number(after, ..),
+        ..
+      },
       ..
-    } if n > 0.0 =>
+    } if n > 0.0 => {
+      let other = if side == "估计" { "参考" } else { "估计" }
+      let parts = []
+      if before > 0.0 {
+        parts.push("早于\{other}起点 \{before.to_int()} 个")
+      }
+      if inside > 0.0 {
+        parts.push("在\{other}时间范围内 \{inside.to_int()} 个")
+      }
+      if after > 0.0 {
+        parts.push("晚于\{other}终点 \{after.to_int()} 个")
+      }
+      let detail = parts.join("，")
+      let action = if inside == 0.0 {
+        "核对两侧采集起止时间和时钟偏移。"
+      } else if before + after == 0.0 {
+        "核对未匹配时刻附近的\{other}采样间隔与配对容差。"
+      } else {
+        "核对两侧采集起止时间，再检查范围内的\{other}采样间隔与配对容差。"
+      }
       notes.push(
         quality_note(
           "sync",
           "evo_unmatched",
-          "evo 近邻在 \{total.to_int()} 个\{side}查询中有 \{n.to_int()} 个未匹配。",
-          "评估轴只保留匹配成功的查询。请同时核对查询匹配率和时间容差。",
+          "evo 近邻在 \{total.to_int()} 个\{side}查询中有 \{n.to_int()} 个未匹配。\{detail}。",
+          "评估轴只保留匹配成功的查询。\{action}",
         ),
       )
+    }
     { "method": "evo_nearest", "reused": Number(n, ..), .. } if n > 0.0 =>
       notes.push(
         quality_note(
@@ -163,19 +189,29 @@ fn sync_advice(
       }
     }
     { "method": _, .. } => ()
-    { "unmatched_axis": Number(n, ..), .. } if n > 0.0 =>
+    {
+      "unmatched_axis": Number(n, ..),
+      "matched": Number(matched, ..),
+      "input": Number(count, ..),
+      ..
+    } if n > 0.0 => {
+      let total = matched.to_int() + n.to_int()
+      let shortage = total - count.to_int()
       notes.push(
         quality_note(
           "sync",
           "unmatched_axis",
           "一对一配对时，\{side}轨迹有 \{n.to_int()} 个锚机时刻未匹配。",
-          if tolerance == 0L {
+          if shortage > 0 {
+            "\{total} 个锚机时刻对应 \{count.to_int()} 个\{side}样本，即使放宽容差也至少有 \{shortage} 个时刻无法配对。请核对采样频率和关键帧选择。"
+          } else if tolerance == 0L {
             "当前要求时间戳完全一致。核对两侧的时钟基准和时间精度。"
           } else {
             "对照采样周期核对 \{advice_duration(tolerance.to_string())} 的配对容差和已配置的时钟偏移。"
           },
         ),
       )
+    }
     _ => ()
   }
 }
@@ -206,21 +242,25 @@ fn evaluation_advice(
   }
   let missing = ref_missing + est_missing + both
   if missing > 0 {
-    let parts = []
-    if ref_missing > 0 {
-      parts.push("仅缺参考 \{ref_missing} 帧")
-    }
-    if est_missing > 0 {
-      parts.push("仅缺估计 \{est_missing} 帧")
-    }
-    if both > 0 {
-      parts.push("双侧均缺 \{both} 帧")
-    }
-    let detail = if parts.length() == 1 {
-      "评估窗口内\{parts[0]}。"
+    let detail = if est_missing == missing {
+      "评估窗口内有 \{missing} 个时刻未配到估计样本。"
+    } else if ref_missing == missing {
+      "评估窗口内有 \{missing} 个时刻未配到参考样本。"
+    } else if both == missing {
+      "评估窗口内有 \{missing} 个时刻两侧均未配到样本。"
     } else {
+      let parts = []
+      if ref_missing > 0 {
+        parts.push("仅参考侧 \{ref_missing} 个")
+      }
+      if est_missing > 0 {
+        parts.push("仅估计侧 \{est_missing} 个")
+      }
+      if both > 0 {
+        parts.push("两侧均未配到 \{both} 个")
+      }
       let breakdown = parts.join("，")
-      "评估窗口有 \{missing} 帧缺测，\{breakdown}。"
+      "评估窗口有 \{missing} 个时刻未配齐样本，其中\{breakdown}。"
     }
     notes.push(
       quality_note(

@@ -111,7 +111,7 @@ test "one-to-one diagnostics separate full association from window and count bot
       {
         "scope": "evaluation",
         "code": "missing_observations",
-        "evidence": "评估窗口有 3 帧缺测，仅缺参考 1 帧，仅缺估计 1 帧，双侧均缺 1 帧。",
+        "evidence": "评估窗口有 3 个时刻未配齐样本，其中仅参考侧 1 个，仅估计侧 1 个，两侧均未配到 1 个。",
         ..
       },
       {
@@ -140,7 +140,7 @@ test "one-to-one diagnostics separate full association from window and count bot
   let md = publications(segment)["report.md"]
   assert_true(md.contains("B · 全程配对 · 关注"))
   assert_true(md.contains("B · 评估窗口 · 关注"))
-  assert_false(md.contains("帧缺测"))
+  assert_false(md.contains("未配齐样本"))
 }
 
 ///|
@@ -209,7 +209,7 @@ test "evo advice reports unmatched queries once, even with full evaluation cover
       {
         "code": "evo_unmatched",
         "scope": "sync",
-        "evidence": "evo 近邻在 3 个参考查询中有 1 个未匹配。",
+        "evidence": "evo 近邻在 3 个参考查询中有 1 个未匹配。在估计时间范围内 1 个。",
         ..
       },
       { "code": "partial_overlap", .. },
@@ -230,7 +230,7 @@ test "evo advice reports unmatched queries once, even with full evaluation cover
       {
         "code": "evo_unmatched",
         "scope": "sync",
-        "evidence": "evo 近邻在 3 个估计查询中有 1 个未匹配。",
+        "evidence": "evo 近邻在 3 个估计查询中有 1 个未匹配。在参考时间范围内 1 个。",
         ..
       },
       { "code": "partial_overlap", .. },
@@ -245,4 +245,65 @@ test "diagnostic durations stay exact and readable" {
   assert_eq(advice_duration("548000000"), "548 ms")
   assert_eq(advice_duration("11944000000"), "11.944 s")
   assert_eq(advice_duration("18446744073709551615"), "18446744073.709551615 s")
+}
+
+///|
+test "only failed evo queries count towards the candidate range breakdown" {
+  // Both queries just outside the range by exactly 2 ns match an endpoint.
+  let candidates = quality_poses([10L, 11L, 12L, 18L, 19L, 20L])
+  let queries = quality_poses([7L, 8L, 15L, 22L, 23L])
+  for query_ref in [true, false] {
+    let (ticks, r, x) = if query_ref {
+      evo_pairs(queries, candidates, 2L)
+    } else {
+      evo_pairs(candidates, queries, 2L)
+    }
+    assert_true(ticks is [8L, 22L])
+    for stream in [r, x] {
+      assert_true(
+        stream.diagnostics
+        is {
+          "unmatched_axis": 3,
+          "unmatched_by_range": { "before": 1, "inside": 1, "after": 1, .. },
+          ..
+        },
+      )
+    }
+    let notes = []
+    sync_advice(notes, "参考", r.diagnostics, 2L)
+    sync_advice(notes, "估计", x.diagnostics, 2L)
+    guard notes is [{ "code": "evo_unmatched", "evidence": String(e), .. }] else {
+      fail("expected exactly one query diagnostic")
+    }
+    let side = if query_ref { "估计" } else { "参考" }
+    assert_true(
+      e.contains(
+        "早于\{side}起点 1 个，在\{side}时间范围内 1 个，晚于\{side}终点 1 个",
+      ),
+    )
+  }
+}
+
+///|
+test "one-to-one advice explains the sample limit when every keyframe matched" {
+  let cfg = { ..example("pair"), alignment: "none", }
+  let report = evaluate_stream(
+    cfg,
+    { "A": quality_poses([0L, 10L, 20L, 30L, 40L]) },
+    { "A": quality_poses([0L, 20L, 40L]) },
+    trace("", ""),
+  )
+  assert_eq(report.metrics["raw:A"].valid, 3)
+  guard member_advice(report, "A")
+    is [
+      { "code": "unmatched_axis", "suggestion": String(action), .. },
+      {
+        "code": "missing_observations",
+        "evidence": "评估窗口内有 2 个时刻未配到估计样本。",
+        ..
+      },
+    ] else {
+    fail("unexpected sparse track advice")
+  }
+  assert_true(action.contains("至少有 2 个时刻无法配对"))
 }

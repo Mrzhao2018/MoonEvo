@@ -28,6 +28,8 @@ fn evo_pairs(
   let kept = Array::make(query.length(), false)
   let mut j = 0
   let mut reused = 0
+  let mut before = 0
+  let mut after = 0
   for i, p in query {
     while j + 1 < candidates.length() && candidates[j + 1].t <= p.t {
       j += 1
@@ -53,9 +55,16 @@ fn evo_pairs(
       query_rows.push(Some(p))
       other_rows.push(Some(candidates[closest]))
       errors.push(dt.to_double())
+    } else if p.t < candidates[0].t {
+      // An out-of-range query can still match an endpoint within tolerance.
+      // Classify only failed queries, before filtering the evaluation axis.
+      before += 1
+    } else if p.t > candidates[candidates.length() - 1].t {
+      after += 1
     }
   }
   let count = ticks.length()
+  let unmatched = query.length() - count
   let side = fn(is_query : Bool) -> Sync {
     let stream = if is_query { query } else { candidates }
     let keep = if is_query { kept } else { used }
@@ -79,7 +88,12 @@ fn evo_pairs(
       "input": stream.length(),
       "matched": count,
       "match_rate": count.to_double() / query.length().to_double(),
-      "unmatched_axis": query.length() - count,
+      "unmatched_axis": unmatched,
+      "unmatched_by_range": {
+        "before": before,
+        "inside": unmatched - before - after,
+        "after": after,
+      },
       "reused": if is_query {
         0
       } else {

@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 import numpy as np
-from miluv import poses, resample, write_csv
+from miluv import check_advice, poses, resample, write_csv
 from miluv_fetch import fetch
 
 
@@ -21,6 +21,8 @@ def main(exe, cache, out):
     ref = (ticks + np.resize([0, 2, 2, 0, 0], len(ticks))) * 1_000_000
     obs = ref + np.resize([6, 7, 8, 9, 8], len(ref)) * 1_000_000
     keep = (ticks < 39500) | (ticks >= 40000)
+    missing = np.count_nonzero(~keep)
+    assert missing == 10
 
     def stream(t, delay=0):
         result = {}
@@ -43,6 +45,16 @@ def main(exe, cache, out):
         gaps = [e for e in summary["events"] if e["kind"] == "missing"]
         assert len(gaps) == 3 and all((e["first"], e["last"]) == (470, 479) for e in gaps)
         for robot, control in summary["control"].items():
+            assert summary["sync"]["reference:"+robot]["unmatched_axis"] == 0
+            assert summary["sync"]["est:"+robot]["unmatched_axis"] == missing
+            quality = summary["quality"]["robots"][robot]
+            assert int(quality["estimate"]["max_gap_ns"]) == np.diff(obs[keep]).max()
+            check_advice(quality["advice"], [
+                ("long_gaps", "input", "warning", "估计轨迹有 1 处"),
+                ("unmatched_axis", "sync", "warning", f"估计轨迹有 {missing} 个"),
+                ("missing_observations", "evaluation", "warning", f"有 {missing} 个时刻未配到估计样本"),
+                ("partial_overlap", "input", "info", "共同覆盖"),
+            ])
             s = control["sampling"]
             assert s["segments"] == 2 and s["first"] == 0 and s["last"] == 469
             assert s["paired"] == 550 and s["period_ns"] == "50000000"

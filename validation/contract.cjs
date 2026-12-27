@@ -46,7 +46,7 @@ for(const name of ['pair','custom','compact','timing','direction','tetra']){
     const notes=s.quality.robots.A.advice
     const md=read(dir+'report.md')
     assert.match(notes.find(n=>n.code==='long_gaps').evidence,/548 ms/)
-    assert.match(notes.find(n=>n.code==='missing_observations').evidence,/仅缺估计 10 帧/)
+    assert.match(notes.find(n=>n.code==='missing_observations').evidence,/10 个时刻未配到估计样本/)
     for(const code of ['long_gaps','unmatched_axis','missing_observations']){
       const note=notes.find(n=>n.code===code)
       assert.ok(note&&md.includes(note.evidence)&&md.includes(note.suggestion),code)

@@ -3,6 +3,7 @@ import csv
 from decimal import Decimal
 import json
 from pathlib import Path
+from statistics import median_low
 import subprocess
 import sys
 
@@ -41,6 +42,37 @@ def resample(track, ticks):
     assert np.diff(t).max() <= 300_000_000
     p = np.column_stack([np.interp(ticks, t, v) for v in track[:, 1:4].T])
     return p, Slerp(t, Rotation.from_quat(track[:, 4:]))(ticks)
+
+
+def check_advice(notes, expected):
+    # Both sides can have the same code. Check multiplicity and side-specific evidence.
+    actual = sorted((n["code"], n["scope"], n["level"]) for n in notes)
+    assert actual == sorted(item[:3] for item in expected), (actual, expected)
+    for code, _, _, text in expected:
+        assert any(n["code"] == code and text in n["evidence"] for n in notes), (text, notes)
+
+
+def check_interpolation(folder, reference, reduced, ticks):
+    summary = json.loads((folder/"summary.json").read_text(encoding="utf8"))
+    assert summary["frames"] == summary["complete"] == len(ticks)
+    assert not any(e["kind"] == "missing" for e in summary["events"])
+    for robot in reference:
+        quality = summary["quality"]["robots"][robot]
+        expected = []
+        if not np.array_equal(reference[robot][[0, -1], 0], reduced[robot][[0, -1], 0]):
+            expected.append(("partial_overlap", "input", "info", "共同覆盖"))
+        for side, label, track in [("reference", "参考", reference[robot]),
+                                   ("estimate", "估计", reduced[robot])]:
+            axis = track[:, 0].astype(np.int64)
+            dt = np.diff(axis)
+            gaps = np.count_nonzero(dt > 3 * median_low(dt))
+            assert quality[side]["long_gaps"] == gaps
+            if gaps:
+                expected.append(("long_gaps", "input", "warning", f"{label}轨迹有 {gaps} 处"))
+            count = np.count_nonzero(~np.isin(ticks, axis))
+            if count:
+                expected.append(("interpolated", "sync", "info", f"{label}轨迹有 {count} 个"))
+        check_advice(quality["advice"], expected)
 
 
 def check(folder, full, reduced, ticks):
@@ -97,6 +129,7 @@ def main(exe, cache, out):
         config.write_text(json.dumps(cfg, indent=2))
         subprocess.run([exe, "eval", "--config", config, "--out", out/label,
                         "--interpolate-ns", "300000000"], check=True)
+        check_interpolation(out/label, reference, reduced, ticks)
         results[label] = check(out/label, tracks, reduced, ticks)
     subprocess.run([exe, "compare", "--out", out/"compare", out/"stride-10", out/"stride-20"], check=True)
     comparison = json.loads((out / "compare/comparison.json").read_text())

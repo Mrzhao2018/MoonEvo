@@ -22,7 +22,7 @@
 
 ## 公开数据回归
 
-[公开轨迹工作流](../.github/workflows/public.yml) 可从 Actions 手动运行，推送 v 开头的标签或在 main 更新对应验证脚本时也会运行。它下载并校验固定版本的公开样本，检查七组轨迹与 evo 的数值一致性、时间配对、KITTI 分轴残差与尺度窗口，再断网回放 KITTI 和 EuRoC。工作流不上传数据文件或内嵌数据的 HTML。MILUV 和个人实飞数据不属于该工作流。
+[公开轨迹工作流](../.github/workflows/public.yml) 可从 Actions 手动运行，推送 v 开头的标签或在 main 更新对应验证脚本时也会运行。它下载并校验固定版本的公开样本，检查七组轨迹与 evo 的数值一致性、时间配对、[完整输入的诊断建议](diagnostics-validation.md)、KITTI 分轴残差与尺度窗口，再断网回放 KITTI 和 EuRoC。工作流不上传数据文件或内嵌数据的 HTML。MILUV 和个人实飞数据不属于该工作流。
 
 ## 从仓库根目录复现
 

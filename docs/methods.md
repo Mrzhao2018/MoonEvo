@@ -18,9 +18,13 @@
 |完整输入 `input`|`no_overlap`、`point_overlap`、`partial_overlap`、`long_gaps`、`nominal_time`|区分时间范围分离、单点相交、首尾不齐。长间隔应结合采集日志判读。KITTI 名义时间轴无法验证真实抖动。|
 |全程配对 `sync`|`unmatched_axis`、`evo_unmatched`、`evo_reuse`|一对一按锚机时刻统计未匹配数。evo 近邻按查询侧统计未匹配数，按另一侧统计额外复用次数。|
 |全程配对 `sync`|`outside_stream`、`gap_too_large`、`interpolated`|区分超出输入时间范围、端点间隔超过插值上限和实际插值。三者均按锚机时刻计数。|
-|评估窗口 `evaluation`|`missing_observations`、`span_exceeded`|缺测分为仅缺参考、仅缺估计和两侧均缺，每帧只计一次。两侧均有样本但时差超过 `max_span_ns` 时单独计数。|
+|评估窗口 `evaluation`|`missing_observations`、`span_exceeded`|未配齐样本的时刻分为仅参考侧、仅估计侧和两侧均未配到，每帧只计一次。两侧均有样本但时差超过 `max_span_ns` 时单独计数。|
 
 导入预检与 `trajectory_quality` 只生成输入建议。评估后增加配对和窗口建议。片段重算只更新窗口范围的建议，因此选段内有效率为 100% 时仍可能看到选段之外的全程配对问题。同一缺口可以同时出现在多个统计范围中，不能将各范围的计数相加。
+
+一对一配对中，每个样本至多使用一次。若某侧样本数小于锚机时刻数，二者之差给出这一侧的未匹配数下限。未匹配可能源于不同采样频率或关键帧选择，不能直接视为采集丢帧。
+
+evo 近邻的 `sync` 两侧都记录同一份 `unmatched_by_range`，读取任一侧即可。`before`、`inside` 和 `after` 分别表示未配查询中早于候选起点、在候选时间范围内、晚于候选终点的数量，三者之和等于 `unmatched_axis`。`query: true` 指明查询侧。越过端点但在容差内成功匹配的查询不计入。参见[公开轨迹诊断验收](diagnostics-validation.md)。
 
 ## 时间偏移分析
 
