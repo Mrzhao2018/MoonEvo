@@ -121,12 +121,12 @@ async function readLocalInput(request,names){
   for(const [key,file] of [...files]){
     names[key]=file.name
     if(file.size>16*1024*1024)throw Error('文件超过 16 MiB，请截取片段或使用 CLI。')
-    request[key]=await readTrajectoryFile(file)
+    request[key]=await readUtf8File(file)
     if(key==='config'&&!request.config.trim())throw Error('配置 JSON 为空，请选择有效文件或清空输入。')
   }
 }
 function run(demo='',item=null,group=null){
-  const retained=demo&&demo===demoName&&annotations.length?{items:exportMarks(),modified:markModified}:null
+  const retained=demo&&demo===demoName&&annotations.length?{items:exportMarks(),revision:markRevision}:null
   if((demo||item)&&!retained&&!canReplaceMarks()){el('experiment').value=demoName;return}
   const names=item?.names||{},view=item?.view
   const request=item?.request||{threshold_m:String(appliedThreshold),demo:demo==='tetra'?'flight':demo}
@@ -156,7 +156,7 @@ function run(demo='',item=null,group=null){
     demoName=demo;data=report;render()
     singleInput={type:report.ids.length>1?'fleet':'track',names,request}
     el('qualityOpen').disabled=false
-    if(retained)restoreMarks(retained.items,retained.modified)
+    if(retained)restoreMarks(retained.items,retained.revision)
     if(view)restorePlayhead(view)
     if(group){
       const first=snapshotRun(group.first,data)

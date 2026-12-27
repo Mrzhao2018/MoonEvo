@@ -171,7 +171,7 @@ el('addRun').onclick=()=>{
     checkProject(name,'请填写实验名称。')
     const run=readRun({...input,name,note:el('projectNote').value.trim()})
     appendRuns([run]);el('capture').hidden=true
-    if(run.view.annotations)markModified=false
+    if(run.view.annotations)projectMarkRevisions.set(run.view,markRevision)
     projectMessage('已加入「'+run.name+'」。请下载项目以便下次打开。')
   }catch(e){projectMessage(e.message)}
 }
@@ -182,6 +182,10 @@ el('emptyProject').onclick=()=>{
 el('saveArchive').onclick=()=>{
   const name=(el('archiveTitle').value.trim()||library[0].name).replace(/[^\p{L}\p{N}_-]/gu,'_')
   download(name+'.moonevo.json',projectFile(library))
+  for(const run of library){
+    const revision=projectMarkRevisions.get(run.view)
+    if(revision)revision.saved=true
+  }
   projectMessage('已请求下载 '+library.length+' 次实验，请确认文件已保存。')
 }
 el('openArchive').onclick=()=>el('loadArchive').click()
@@ -204,7 +208,8 @@ el('loadArchive').onchange=e=>{
     let title=''
     for(const f of inputs){
       let file
-      try{file=JSON.parse(await f.text())}catch{throw Error(f.name+' 无法读取，请选择完整的项目 JSON。')}
+      const text=await readUtf8File(f)
+      try{file=JSON.parse(text)}catch{throw Error(f.name+' 无法读取，请选择完整的项目 JSON。')}
       checkProject(file?.schema===projectSchema&&Array.isArray(file.runs)&&file.runs.length&&file.runs.length<=24,'不支持的项目格式或版本。')
       if(!library.length&&inputs.length===1&&typeof file.title==='string')title=file.title.slice(0,64)
       for(const run of file.runs)runs.push(readRun(run))
@@ -242,7 +247,7 @@ function restorePlayhead(view){
   if(data.series.has(view.metric))metric.value=view.metric
   el('limit').value=view.limit
   frame=Math.min(view.index,seconds.length-1)
-  restoreMarks(view.annotations||[])
+  restoreMarks(view.annotations||[],projectMarkRevisions.get(view))
   if(view.segment_ns){
     const [lo,hi]=view.segment_ns.map(t=>data.time.indexOf(t))
     if(lo>=0&&hi>=lo)markSlice({lo,hi})
@@ -286,7 +291,7 @@ el('batchFiles').onchange=e=>{
       checkProject(file.size<=16*MiB,file.name+' 超过 16 MiB。')
       bytes+=file.size
       checkProject(bytes<=128*MiB,'估计文件总计超过 128 MiB。')
-      const estimate=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+      const estimate=await readUtf8File(file)
       const item=readRun({...base,name:file.name.slice(0,64),note:el('projectNote').value.trim(),
         request:{...base.request,estimate},names:{...base.names,estimate:file.name},
         view:{...base.view,index:0,segment_ns:undefined,annotations:undefined}})

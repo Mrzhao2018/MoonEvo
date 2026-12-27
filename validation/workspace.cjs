@@ -84,12 +84,12 @@ async function main(){
     await p.focus('#eventLimit');await press('Home')
     assert.equal(await p.inputValue('#slider'),'200')
     await p.evaluate(()=>{
-      restoreMarks([{name:'保留',kind:'issue',note:'',segment_ns:[data.time[1],data.time[5]]}],true)
+      restoreMarks([{name:'保留',kind:'issue',note:'',segment_ns:[data.time[1],data.time[5]]}],{saved:false})
       window.saved={original:data,yaw,pitch,zoom}
     })
     const preserved=async()=>assert.ok(await p.evaluate(()=>
       data===saved.original&&yaw===saved.yaw&&pitch===saved.pitch&&zoom===saved.zoom&&
-      frame===200&&appliedThreshold===.1&&markModified&&annotations[0]?.name==='保留'))
+      frame===200&&appliedThreshold===.1&&marksAtRisk()&&annotations[0]?.name==='保留'))
     await click('import')
     await p.setInputFiles('#estimate',file('bad.csv','invalid'))
     await click('start');await message('inputMessage',/bad\.csv.*第 1 行.*t_ns/)

@@ -43,8 +43,8 @@ function loadRace(item){
     if([ref,...files].some(f=>f.size>16*1024*1024))throw Error('每份文件不得超过 16 MiB。')
     request={format:el('raceRefType').value,estimate_format:el('raceEstType').value,
       tolerance_ns:el('raceTol').value.trim(),alignment:draftFit.value,eval_ns:[],
-      reference:await readTrajectoryFile(ref),
-      algorithms:await Promise.all(files.map(async f=>({label:f.name,text:await readTrajectoryFile(f)})))}
+      reference:await readUtf8File(ref),
+      algorithms:await Promise.all(files.map(async f=>({label:f.name,text:await readUtf8File(f)})))}
     return request
   },result=>{
     hideStart()

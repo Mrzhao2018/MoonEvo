@@ -53,7 +53,7 @@ async function stageImport(title,prepare,apply,reject){
     if(job===pendingImport)importJob.run(request,answer=>finish(answer),error=>finish(null,error))
   }catch(e){finish(null,e.message)}
 }
-async function readTrajectoryFile(file){
+async function readUtf8File(file){
   const bytes=await file.arrayBuffer()
   try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
   catch{throw Error(file.name+' 无法按 UTF-8 读取，请转换编码后重新选择。')}

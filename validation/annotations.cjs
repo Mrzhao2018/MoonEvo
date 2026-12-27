@@ -108,6 +108,99 @@ async function main(){
     await load(saved)
     await p.waitForFunction(()=>el('bookMessage').textContent.includes('不一致'))
     assert.deepEqual(await marks(),[])
+    // Keep the reference axis fixed while changing the actual association.
+    await p.reload()
+    const csv='t_ns,robot_id,x,y,z\n0,A,0,0,0\n1000000000,A,1,0,0\n2000000000,A,2,0,0\n3000000000,A,3,0,0\n'
+    for(const id of ['reference','estimate']){
+      await p.setInputFiles('#'+id,{name:id+'.csv',mimeType:'text/csv',buffer:Buffer.from(csv)})
+    }
+    await p.selectOption('#alignment','none')
+    await p.click('#start')
+    await p.click('#markOpen')
+    await p.click('#markFrame')
+    await fill('original','issue',1,1)
+    const local=await download('#markExport')
+    assert.equal(local.schema,'moonevo.annotations/2')
+    assert.deepEqual(local.axis.pairing,{offset_ns:'0',tolerance_ns:'0',sync_mode:'one_to_one',interpolate_ns:null})
+    await close('#markBook')
+    await p.click('#newTask')
+    await p.evaluate(()=>{el('offset_ns').value='1000000000';changed()})
+    await p.click('#start')
+    await p.click('#markOpen')
+    assert.equal(await p.evaluate(()=>data.summary.metrics['raw:A'].valid),3)
+    const corrupt=Buffer.from(JSON.stringify(local))
+    corrupt[corrupt.indexOf('original')]=0xff
+    await p.setInputFiles('#markFile',{name:'bad.json',mimeType:'application/json',buffer:corrupt})
+    await p.waitForFunction(()=>el('bookMessage').textContent.includes('UTF-8'))
+    assert.deepEqual(await marks(),[])
+    const shifted=await p.evaluate(()=>markAxis())
+    assert.equal(shifted.pairing.offset_ns,'1000000000')
+    async function confirmImport(file,pattern,accept=false){
+      const [dialog]=await Promise.all([p.waitForEvent('dialog'),load(file)])
+      const message=dialog.message()
+      if(accept)await dialog.accept()
+      else await dialog.dismiss()
+      assert.match(message,pattern)
+      await p.waitForFunction(ok=>el('bookMessage').textContent.includes(ok?'已导入':'已取消'),accept)
+    }
+    await confirmImport(local,/偏移/)
+    const legacy=structuredClone(local)
+    legacy.schema='moonevo.annotations/1';delete legacy.axis.pairing
+    await confirmImport(legacy,/旧版/)
+    for(const [key,value,label] of [['tolerance_ns','5',/容差/],['sync_mode','evo_nearest',/模式/],
+      ['interpolate_ns','50000000',/插值/]]){
+      const other=structuredClone(shifted)
+      other.pairing[key]=value
+      await confirmImport({...local,axis:other},label)
+    }
+    assert.deepEqual(await marks(),[])
+    await confirmImport(local,/偏移/,true)
+    assert.deepEqual(await marks(),local.annotations)
+    await close('#markBook')
+
+    // Two snapshots protect the same edit until the last one is removed.
+    await p.click('#markOpen')
+    await p.click('#markFrame')
+    await fill('unsaved','normal',2,2)
+    await close('#markBook')
+    const edited=await marks()
+    const capture=async()=>{
+      await p.click('#projectButton')
+      await p.click('#addRun')
+      await p.locator('#projectStatus').filter({hasText:'已加入'}).waitFor()
+    }
+    const remove=async()=>{
+      p.once('dialog',d=>d.accept())
+      await p.locator('#runList button').filter({hasText:'移除'}).first().click()
+    }
+    const cancelSwitch=async()=>{
+      await p.click('#examples')
+      let warning=''
+      p.once('dialog',d=>{warning=d.message();return d.dismiss()})
+      await p.click('[data-case=timing]')
+      assert.match(warning,/标注/)
+      assert.deepEqual(await marks(),edited)
+    }
+    await capture();await close('#projects')
+    await capture()
+    await remove()
+    assert.equal(await p.evaluate(()=>marksAtRisk()),false)
+    await remove()
+    await close('#projects')
+    await cancelSwitch()
+    await capture()
+    await p.locator('.restore').first().click()
+    await p.waitForSelector('#projects',{state:'hidden'})
+    await p.click('#projectButton')
+    p.once('dialog',d=>d.accept())
+    await p.click('#emptyProject')
+    await close('#projects')
+    await cancelSwitch()
+    await capture()
+    await download('#saveArchive')
+    await remove()
+    await close('#projects')
+    assert.equal(await p.evaluate(()=>marksAtRisk()),false)
     assert.deepEqual(errors,[])
     console.log('Offline annotations passed')
   }finally{await browser.close()}

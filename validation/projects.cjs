@@ -144,6 +144,11 @@ async function main(){
     await load([json('ok.json',doc),json('bad.json',{schema:'unknown'})])
     assert.match(await p.innerText('#projectStatus'),/版本/)
     assert.equal(await p.locator('#runList article').count(),0)
+    const corrupt=json('bad-encoding.json',doc)
+    corrupt.buffer[corrupt.buffer.indexOf('偏离')]=0xff
+    await load([json('ok.json',doc),corrupt])
+    assert.match(await p.innerText('#projectStatus'),/UTF-8/)
+    assert.equal(await p.locator('#runList article').count(),0)
     const [a,b]=marks
     for(const annotations of [null,[{...a,name:' '}],[{...a,name:'x'.repeat(41)}],
       [{...a,kind:'unexpected'}],[{...a,note:'x'.repeat(241)}],[a,{...b,name:' 偏离 '}],
