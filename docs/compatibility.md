@@ -1,6 +1,8 @@
-# MoonEvo 1.1.0-rc.1 兼容性与验收
+# MoonEvo 1.1.0 兼容性与验收
 
-命令行、Studio 页脚和 summary.json 中的 version 使用 [评估引擎版本](../version.mbt) `1.1.0-rc.1`。Mooncakes 的库版本由 [moon.mod](../moon.mod) 指定为 `0.1.0`。报告格式版本 schema_version 独立编号，当前为整数 1。
+[v1.1.0 发布说明](1.1.0.md) · [在线 Studio](https://mrzhao2018.github.io/MoonEvo/) · [正式版下载](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0)
+
+命令行、Studio 页脚和 summary.json 中的 version 使用[评估引擎版本](../version.mbt) `1.1.0`。报告格式版本 schema_version 独立编号，当前为整数 1。Mooncakes 核心库单独发布，已发布的 `0.1.0` 对应评估引擎 `1.1.0-rc.1`。
 
 ## 已验证范围
 
@@ -14,14 +16,14 @@
 
 2026-12-28 在 Windows x64 上验证了 [Mrzhao2018/moonevo 0.1.0](https://mooncakes.io/docs/Mrzhao2018/moonevo)。使用 `moonc 1.0.0-rc3+59b6157b9`，在仓库外的新项目运行 `moon add Mrzhao2018/moonevo@0.1.0`，从下载的包读取示例。Native 和 WasmGC 的双机间距 RMSE 均为 `0.20000000000000007 m`，与预期的 0.20 m 相差小于 10⁻¹² m。
 
-Linux x86-64 云端另跑了 Native、WasmGC、Chromium 离线回归及[同机性能对照](1.1.0-rc.1.md)。便携包仅面向 Windows x64。浏览器单个输入文件上限为 16 MiB，另有机器人数量和样本预算限制。大文件建议使用命令行。
+候选版 `1.1.0-rc.1` 在 Linux x86-64 云端另跑了 Native、WasmGC、Chromium 离线回归及[同机性能对照](1.1.0-rc.1.md)。便携包仅面向 Windows x64。浏览器单个输入文件上限为 16 MiB，另有机器人数量和样本预算限制。大文件建议使用命令行。
 
 ## 从 v1.0.0 升级
 
-以正式标签 `v1.0.0` 的源码和文件为基线，候选版通过以下兼容检查。
+以下兼容检查以正式标签 `v1.0.0` 的源码和文件为基线，在 `1.1.0-rc.1` 阶段通过。
 
 - 旧版 Studio 导出的单轨迹、编队和算法对比项目可逐项复算，另存并重新载入。两版都使用 `moonevo.project/1`。旧版不会保留新加的视图字段，请保留原件，避免用旧版覆盖含标注与选段的项目。
-- [9 组混合版本的完整运行目录](../validation/release_compat.py)分别交给新旧 CLI 对比，生成的 `comparison.json` 一致。旧摘要可以省略评估起止时间。若提供这两个字段，候选版会逐项核对样本端点。
+- [9 组混合版本的完整运行目录](../validation/release_compat.py)分别交给新旧 CLI 对比，生成的 `comparison.json` 一致。旧摘要可以省略评估起止时间。若提供这两个字段，新版会逐项核对样本端点。
 - `trajectory_quality` 是新增的公共函数。`evaluate_stream` 新增可选命名参数 `segment_ns`，旧调用方式保持有效。旧版的 56 个核心测试在 Native 和 WasmGC 上均通过。输入校验变化见[升级说明](1.1.0-rc.1.md#升级与回退)。
 
 ## 数据接口
@@ -52,14 +54,18 @@ node validation/contract.cjs out/accept
 node validation/wasm.cjs out/accept
 node validation/labels.cjs out/accept/tetra/studio.html
 node browser/build.cjs
-./scripts/package.ps1 -Out out/portable-rc -Stage out/release-files
+./scripts/package.ps1 -Out out/portable -Stage out/release-files
 npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
-node validation/studio.cjs out/portable-rc/MoonEvo-Studio.html
-node validation/projects.cjs out/portable-rc/MoonEvo-Studio.html
-node validation/diagnostics.cjs out/portable-rc/MoonEvo-Studio.html
-node validation/annotations.cjs out/portable-rc/MoonEvo-Studio.html
-node validation/segment.cjs out/portable-rc/MoonEvo-Studio.html
-node validation/compare-segments.cjs out/portable-rc/MoonEvo-Studio.html
+node validation/studio.cjs out/portable/MoonEvo-Studio.html
+node validation/workspace.cjs out/portable/MoonEvo-Studio.html
+node validation/slam.cjs out/portable/MoonEvo-Studio.html
+node validation/race.cjs out/portable/MoonEvo-Studio.html
+node validation/projects.cjs out/portable/MoonEvo-Studio.html
+node validation/diagnostics.cjs out/portable/MoonEvo-Studio.html
+node validation/segment.cjs out/portable/MoonEvo-Studio.html
+node validation/annotations.cjs out/portable/MoonEvo-Studio.html
+node validation/compare-segments.cjs out/portable/MoonEvo-Studio.html
+node validation/benchmark.cjs
 ~~~
 
 双机示例逐机配准后位置 RMSE 接近零，间距误差仍为 0.20 m。十机窄道示例在 4.60 s 出现 9 号机最大横向偏差。离线测试覆盖倍速切换、4,000 个共同样本、配置锁定、空配置报错和重新导入。

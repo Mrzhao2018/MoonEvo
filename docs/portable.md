@@ -1,8 +1,10 @@
-# MoonEvo 1.1.0-rc.1 · Windows x64
+# MoonEvo 1.1.0 · Windows x64
 
-本包为候选构建。请保留旧项目原件，避免在 1.0 中另存含标注与选段的新版项目。使用 1.0 另存会丢失这些字段。可在新版中单独导出标注 JSON。
+[v1.1.0 下载](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0) · [SHA-256 校验值](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/SHA256SUMS.txt) · [在线 Studio](https://mrzhao2018.github.io/MoonEvo/)
 
-This is a release candidate. Keep the original project. Saving a 1.1 project in Studio 1.0 drops annotations and the selected segment.
+请保留旧项目原件。在 Studio 1.0 中另存 1.1 项目会丢失标注与选段。可在新版中单独导出标注 JSON。
+
+Keep the original project. Saving a 1.1 project in Studio 1.0 drops annotations and the selected segment.
 
 在 Studio 页脚点击“第三方许可与声明”，可离线查看 moonbitlang/core 的完整 Apache-2.0 许可和 NOTICE。便携包内另附 NOTICE 以及 third_party/moonbitlang-core 下的 LICENSE、NOTICE 和 VERSION。
 
@@ -29,7 +31,7 @@ Open MoonEvo-Studio.html and import your files, or open the corridor in 浏览�
 
 打开 `tracks/scores.csv` 比较各算法的覆盖率、有效帧 RMSE 和共同帧 RMSE。逐帧结果在 `tracks/tracks.json` 中。
 
-打开 run/report.md，核对双机间距误差是否为 0.20 m。双击 MoonEvo-Studio.html，在支持 WasmGC 的浏览器中导入 examples 下的两份 CSV，reference 为参考轨迹，estimate 为估计轨迹。
+核对 `--version` 输出为 `1.1.0`。打开 `run/report.md`，核对双机间距误差是否为 0.20 m。双击 MoonEvo-Studio.html，在支持 WasmGC 的浏览器中导入 examples 下的两份 CSV，reference 为参考轨迹，estimate 为估计轨迹。
 
 Open run/report.md and look for a 0.20 m separation error. Open MoonEvo-Studio.html in a WasmGC browser and load examples/reference.csv and examples/estimate.csv for interactive analysis.
 
@@ -37,4 +39,4 @@ Open run/report.md and look for a 0.20 m separation error. Open MoonEvo-Studio.h
 
 Append --no-samples to eval to skip the large sample table. Keep it for compare.
 
-[Source and documentation](https://github.com/Mrzhao2018/MoonEvo)
+[Release notes](https://github.com/Mrzhao2018/MoonEvo/blob/v1.1.0/docs/1.1.0.md) · [Source and documentation](https://github.com/Mrzhao2018/MoonEvo/tree/v1.1.0)

@@ -4,9 +4,11 @@
 
 **用 MoonBit 评估机器人轨迹和多机协同。** 同一套算法可以在浏览器本地、命令行和其他 MoonBit 项目中运行。
 
-**[在线体验 MoonEvo Studio](https://mrzhao2018.github.io/MoonEvo/)** · **[Mooncakes 核心库](https://mooncakes.io/docs/Mrzhao2018/moonevo)** · [下载 v1.0.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.0.0) · [Windows x64 便携包](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-1.0.0-Windows-x64.zip) · [离线 Studio](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-Studio.html)
+**[在线体验 MoonEvo Studio](https://mrzhao2018.github.io/MoonEvo/)** · **[Mooncakes 核心库](https://mooncakes.io/docs/Mrzhao2018/moonevo)** · [v1.1.0 发布说明](docs/1.1.0.md)
 
-在 MoonBit 项目中运行 `moon add Mrzhao2018/moonevo@0.1.0`，按[双机示例](README.mbt.md)复现 **0.20 m** 的间距误差。核心库 0.1.0 对应评估引擎 1.1.0-rc.1。在线 Studio 与正式下载仍为 1.0 系列。
+[下载 v1.1.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0) · [Windows x64 便携包](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/MoonEvo-1.1.0-Windows-x64.zip) · [离线 Studio](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/MoonEvo-Studio.html) · [SHA-256 校验值](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/SHA256SUMS.txt)
+
+在 MoonBit 项目中运行 `moon add Mrzhao2018/moonevo@0.1.0`，按[双机示例](README.mbt.md)复现 **0.20 m** 的间距误差。CLI 和 Studio 使用评估引擎 1.1.0。Mooncakes 核心库独立发版，已发布的 0.1.0 使用引擎 1.1.0-rc.1。
 
 [Studio 第三方许可与声明](https://mrzhao2018.github.io/MoonEvo/#licenses) · [moonbitlang/core 许可副本](third_party/moonbitlang-core/LICENSE) · [上游 NOTICE](third_party/moonbitlang-core/NOTICE)
 
@@ -30,7 +32,7 @@
 
 ## 浏览器快速开始
 
-1. 用支持 WasmGC 的浏览器[打开在线 Studio](https://mrzhao2018.github.io/MoonEvo/)。无需安装，轨迹文件在浏览器本地处理。离线使用可下载 [MoonEvo-Studio.html](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-Studio.html)，直接打开。也可以按下方命令从源码生成。
+1. 用支持 WasmGC 的浏览器[打开在线 Studio](https://mrzhao2018.github.io/MoonEvo/)。无需安装，轨迹文件在浏览器本地处理。离线使用可下载 [MoonEvo-Studio.html](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/MoonEvo-Studio.html)，直接打开。也可以按下方命令从源码生成。
 2. 选择 **轨迹评估**，把参考和估计分别拖入左侧。可用 [truth.tum](examples/tracks/truth.tum) 和 [full.tum](examples/tracks/full.tum) 练习。确认识别出的格式，点击 **开始分析**，点击误差曲线核对原始行，再导出结果。
 3. 点击 **新分析 → 算法对比**，用同一份真值，同时选择 full.tum 和 [partial.tum](examples/tracks/partial.tum)。检查共同帧数与缺测，框选路段重新比较。
 4. 选择 **编队分析**，导入 [reference.csv](examples/reference.csv) 和 [estimate.csv](examples/estimate.csv)。每侧一个文件，按 robot_id 区分成员。查看最近机间距、逐机误差和机间矩阵，无需四领机模板。
@@ -43,11 +45,11 @@
 
 工作台在 Web Worker 内运行 HTML 内嵌的 MoonBit WasmGC 模块。无需服务器，页面不上传轨迹。导出的报告可能包含原始行号和数据来源。
 
-### v1.1.0-rc.1 · 实验诊断、标注与片段对比
+### v1.1.0 · 实验诊断、标注与片段对比
 
-本分支已进入候选版验证。页面顶部的正式下载链接仍指向 v1.0.0。请先备份项目原件，避免使用旧版另存新版标注与选段。[获取候选构建、升级说明与性能回归](docs/1.1.0-rc.1.md)
+从 v1.0.0 升级时请保留项目原件。旧版 Studio 另存项目时会丢失新版标注和选段。[升级与兼容性说明](docs/compatibility.md#从-v100-升级)
 
-以下功能使用本分支构建的 Studio。导入时可直接取消。解析或复算失败时，原实验、播放帧和标注都会保留。首页点 **返回当前结果** 继续复盘，导入弹窗内点 **重置输入** 只清空待分析的文件和设置。
+导入时可直接取消。解析或复算失败时，原实验、播放帧和标注都会保留。首页点 **返回当前结果** 继续复盘，导入弹窗内点 **重置输入** 只清空待分析的文件和设置。
 
 **键盘回放**　聚焦时间轴，按空格播放或暂停，← / → 逐帧检查，Shift + ← / → 每次跳 10 帧，Home / End 跳到首尾。按 **?** 查看快捷键。算法对比使用同一套操作。
 
@@ -81,7 +83,7 @@
 
 1. 填写项目名称、实验名称和备注，点 **加入项目**。同一份参考和配置下有多次试验时，点 **批量加入估计文件**，一次选择多份同格式日志。每份单独验证，整批通过后才加入。
 2. 点 **下载项目** 保存 `.moonevo.json`。加入项目只保存在当前页面内存里。文件用明文保存原始轨迹、文件名、配置及备注，分享前请检查敏感信息。单份输入最多 16 MiB，一个项目最多 24 次实验、128 MiB。
-3. 下次打开 Studio，点 **实验项目 → 打开项目文件**。可同时选择多个项目合并到本页，重名实验自动编号。点 **复算** 使用当前版本的 MoonBit 重新计算，恢复指标和播放帧。开发版还会记住轨迹、编队或矩阵面板，以及矩阵中选中的机对方向和指标。算法对比会恢复配准方式和时间选区。
+3. 下次打开 Studio，点 **实验项目 → 打开项目文件**。可同时选择多个项目合并到本页，重名实验自动编号。点 **复算** 重新计算，恢复指标和播放帧。Studio 还会记住轨迹、编队或矩阵面板，以及矩阵中选中的机对方向和指标。算法对比会恢复配准方式和时间选区。
 4. 勾选 2–4 次轨迹或编队实验，点 **对比所选**。系统复算后检查实验兼容性，在共同有效时间戳上比较。一次算法对比已经包含多份估计，单独复算即可。
 
 项目记录已成功计算的输入。浏览器不自动保存文件，内置案例、相机角度和临时对比组不写入项目。
@@ -151,7 +153,7 @@ Studio 可以分别选择参考与估计格式。CLI 在 JSON 的 reference 和 
 
 在峰值帧，矩阵有 18 个亮格，正反两个方向合并后是 9 个机对。切到对照页，查看单机和整组的区别。9 号机全程留出 RMSE 为 18.45 cm，六架跟随机按序列等权汇总后为 7.53 cm。
 
-### v1.0.0 · 正式版
+### v1.0.0 · 实验项目与兼容性检查
 
 [兼容性与验收步骤](docs/compatibility.md) · [MoonBit 示例](docs/developers.md)
 
@@ -364,7 +366,7 @@ node validation/wasm.cjs out/check
 
 Install [MoonEvo on Mooncakes](https://mooncakes.io/docs/Mrzhao2018/moonevo) with `moon add Mrzhao2018/moonevo@0.1.0`. The [two-robot example](README.mbt.md) runs without any input files and returns a separation RMSE of 0.20 m.
 
-**[Open MoonEvo Studio online](https://mrzhao2018.github.io/MoonEvo/)** in a WasmGC-capable browser. Trajectory files stay on your device.
+**[Open MoonEvo Studio online](https://mrzhao2018.github.io/MoonEvo/)** in a WasmGC-capable browser. Trajectory files stay on your device. [Download v1.1.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0) for the standalone HTML or Windows x64 bundle. The separately published Mooncakes library 0.1.0 uses engine 1.1.0-rc.1.
 
 **One million pre-paired poses in 4.02 s.** MoonEvo Native ran **19.29×** as fast as the evo 1.38.0 Python API with **62.8% less peak working set** on our Windows host. This [three-run benchmark](docs/benchmark.md) includes startup, TUM input and three translation metrics. [Raw timings](docs/suite-runs.csv)
 

@@ -1,4 +1,4 @@
-# MoonEvo v1.1.0-rc.1 · MoonBit 开发指南 / Developer guide
+# MoonEvo v1.1.0 · MoonBit 开发指南 / Developer guide
 
 ## 从 Mooncakes 安装 / Install from Mooncakes
 
@@ -8,14 +8,18 @@ Install the [library](https://mooncakes.io/docs/Mrzhao2018/moonevo) with `moon a
 
 ## 从源码接入 / Local workspace
 
-本分支使用大写 M 开头的注册表用户名。若使用历史标签 `v1.0.0` 的本地源码，请在依赖和导入两处沿用该标签的 `mrzhao2018/moonevo`，依赖版本为 `1.0.0`。
+从 Mooncakes 安装的库 0.1.0 对应引擎 1.1.0-rc.1。要复现正式版的 `VERSION = "1.1.0"` 和报告版本，请使用下面的 v1.1.0 源码工作区。两者的模块版本均为 0.1.0，工作区优先使用本地源码。
+
+Mooncakes library 0.1.0 reports engine 1.1.0-rc.1. Use the tagged source below to reproduce the 1.1.0 release. The workspace resolves the module to the local checkout.
+
+若使用历史标签 `v1.0.0` 的本地源码，请在依赖和导入两处沿用该标签的 `mrzhao2018/moonevo`，依赖版本为 `1.0.0`。
 
 在空目录克隆仓库，创建同级的 client 文件夹，将下面三个文件放入 client。这个例子使用本地源码，无需从包注册表安装 MoonEvo。
 
 Clone the repository into a clean directory and create a sibling client folder. Save the three files below in client. The workspace resolves MoonEvo from source.
 
 ~~~powershell
-git clone --branch feature/v1.1-diagnostics https://github.com/Mrzhao2018/MoonEvo.git MoonEvo
+git clone --branch v1.1.0 --depth 1 https://github.com/Mrzhao2018/MoonEvo.git MoonEvo
 mkdir client
 ~~~
 
