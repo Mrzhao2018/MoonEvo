@@ -1,7 +1,4 @@
 ///|
-pub const VERSION = "1.1.0-rc.1"
-
-///|
 pub(all) struct Trace {
   lines : Map[Int64, Int32]
   fallback : Map[Int64, String]

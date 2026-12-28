@@ -1,10 +1,14 @@
 # MoonEvo v1.1.0-rc.1 · MoonBit 开发指南 / Developer guide
 
+## 从 Mooncakes 安装 / Install from Mooncakes
+
+在已有 MoonBit 项目中运行 `moon add Mrzhao2018/moonevo@0.1.0`。从零开始可直接复制[空项目示例](../README.mbt.md)，在 Native 或 WasmGC 上运行。注册表提供根包和单元测试，CLI、Studio 和基准工具在 GitHub 仓库中构建。
+
+Install the [library](https://mooncakes.io/docs/Mrzhao2018/moonevo) with `moon add Mrzhao2018/moonevo@0.1.0` in a MoonBit project. The [standalone example](../README.mbt.md) runs on Native and WasmGC. Build the CLI, Studio and benchmarks from the GitHub repository.
+
 ## 从源码接入 / Local workspace
 
-以下命令使用候选分支和本地工作区。使用正式版时，改为克隆 `v1.0.0`，并在 `client/moon.mod` 中指定 `mrzhao2018/moonevo@1.0.0`。
-
-The example uses the local release candidate. For the stable version, clone `v1.0.0` and use `mrzhao2018/moonevo@1.0.0` in the client manifest.
+本分支使用大写 M 开头的注册表用户名。若使用历史标签 `v1.0.0` 的本地源码，请在依赖和导入两处沿用该标签的 `mrzhao2018/moonevo`，依赖版本为 `1.0.0`。
 
 在空目录克隆仓库，创建同级的 client 文件夹，将下面三个文件放入 client。这个例子使用本地源码，无需从包注册表安装 MoonEvo。
 
@@ -20,7 +24,7 @@ mkdir client
 ~~~moonbit
 name = "local/client"
 import {
-  "mrzhao2018/moonevo@1.1.0-rc.1",
+  "Mrzhao2018/moonevo@0.1.0",
 }
 ~~~
 
@@ -28,7 +32,7 @@ import {
 
 ~~~moonbit
 import {
-  "mrzhao2018/moonevo" @e,
+  "Mrzhao2018/moonevo" @e,
 }
 pkgtype(kind: "executable")
 ~~~

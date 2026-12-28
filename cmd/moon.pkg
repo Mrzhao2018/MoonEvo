@@ -1,5 +1,5 @@
 import {
-  "mrzhao2018/moonevo" @e,
+  "Mrzhao2018/moonevo" @e,
   "moonbitlang/core/env",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/json",

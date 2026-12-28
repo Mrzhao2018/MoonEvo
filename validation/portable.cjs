@@ -18,7 +18,7 @@ async function check(dir,version){
   const html=fs.readFileSync(path.join(dir,'MoonEvo-Studio.html'),'utf8')
   assert.ok(html.includes('<script>const publicTracks=null\n'),'Studio must not include a dataset')
   assert.ok(html.includes('MoonEvo Studio · v'+version+'</span>'),'Studio footer version mismatch')
-  // The footer comes from moon.mod, even if a previous Wasm build was bundled.
+  // The footer comes from version.mbt, even if a previous Wasm build was bundled.
   const encoded=html.match(/Uint8Array\.from\(atob\('([A-Za-z0-9+/=]+)'\)/)
   assert.ok(encoded,'Missing Studio worker')
   const bytes=Buffer.from(encoded[1],'base64')

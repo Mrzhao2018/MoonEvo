@@ -1,6 +1,6 @@
 # MoonEvo 1.1.0-rc.1 兼容性与验收
 
-命令行、Studio 页脚和 summary.json 中的 version 应一致。报告格式版本 schema_version 独立编号，当前为整数 1。
+命令行、Studio 页脚和 summary.json 中的 version 使用 [评估引擎版本](../version.mbt) `1.1.0-rc.1`。Mooncakes 的库版本由 [moon.mod](../moon.mod) 指定为 `0.1.0`。报告格式版本 schema_version 独立编号，当前为整数 1。
 
 ## 已验证范围
 
@@ -8,7 +8,11 @@
 |---|---|---|
 | 命令行 | Windows x64 | [便携包](portable.md)或使用 MSVC 构建 |
 | Studio | Windows x64、支持 WasmGC 的 Edge | 单个 HTML 离线打开，使用 Web Worker |
-| 核心库 | Native 和 WasmGC | [本地 MoonBit 工作区](developers.md) |
+| 核心库 | Native 和 WasmGC，moonc 1.0.0-rc3 | [Mooncakes 安装示例](../README.mbt.md)或[本地工作区](developers.md) |
+
+在仓库根目录运行 `python validation/mooncakes.py` 可核对归档清单并验证包内示例。发布后运行 `python validation/mooncakes.py --registry`，在独立临时项目通过 `moon add` 安装并检查双机间距 RMSE。Windows 原生编译前可在 PowerShell 中执行 `. ./scripts/env.ps1`。
+
+2026-12-28 在 Windows x64 上验证了 [Mrzhao2018/moonevo 0.1.0](https://mooncakes.io/docs/Mrzhao2018/moonevo)。使用 `moonc 1.0.0-rc3+59b6157b9`，在仓库外的新项目运行 `moon add Mrzhao2018/moonevo@0.1.0`，从下载的包读取示例。Native 和 WasmGC 的双机间距 RMSE 均为 `0.20000000000000007 m`，与预期的 0.20 m 相差小于 10⁻¹² m。
 
 Linux x86-64 云端另跑了 Native、WasmGC、Chromium 离线回归及[同机性能对照](1.1.0-rc.1.md)。便携包仅面向 Windows x64。浏览器单个输入文件上限为 16 MiB，另有机器人数量和样本预算限制。大文件建议使用命令行。
 

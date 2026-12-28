@@ -11,7 +11,7 @@ function fragment(name){
 }
 const wasm=fs.readFileSync('_build/wasm-gc/release/build/browser/browser.wasm')
 const worker=read('browser/engine.js')+'\n'+read('browser/worker.js').replace('__WASM__',wasm.toString('base64'))
-const version=read('moon.mod').match(/^version = "([^"]+)"/m)[1]
+const version=read('version.mbt').match(/^pub const VERSION = "([^"]+)"/m)[1]
 const inputs=process.argv[3]?JSON.parse(read(process.argv[3])):null
 const presets='const publicTracks='+JSON.stringify(inputs).replace(/</g,'\\u003c')+'\n'
 const html=read('browser/index.html').replace('__VERSION__',version)

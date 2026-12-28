@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const root = process.argv[2]
 const read = file=>fs.readFileSync(file,'utf8')
-const version = read('moon.mod').match(/^version = "([^"]+)"/m)[1]
+const version = read('version.mbt').match(/^pub const VERSION = "([^"]+)"/m)[1]
 const headers = {
   'samples.csv':'t_ns,id,metric,value,valid,reason,source_lines,jsonl_line,fallback_id',
   'events.csv':'id,kind,first_ns,last_ns,peak_ns,peak_m,return_ns,end,duration_s,pattern,affected,mean_offset_m,centered_rmse_m,lag_x_s,lag_y_s,lag_z_s'

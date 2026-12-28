@@ -1,5 +1,5 @@
-// Generated using `moon info`, DON'T EDIT IT
-package "mrzhao2018/moonevo/browser"
+// Generated file, DON'T EDIT IT
+package "Mrzhao2018/moonevo/browser"
 
 // Values
 pub fn append(Int32) -> Unit

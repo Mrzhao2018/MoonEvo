@@ -19,7 +19,7 @@ try {
   node browser/licenses.cjs $dir
   if ($LASTEXITCODE) { throw 'Missing or inconsistent third-party notices' }
   $version = & "$dir/moonevo.exe" --version
-  if ($LASTEXITCODE -or !$version -or !(Select-String -SimpleMatch "version = ""$version""" moon.mod)) { throw 'Version mismatch' }
+  if ($LASTEXITCODE -or !$version -or !(Select-String -SimpleMatch "pub const VERSION = ""$version""" version.mbt)) { throw 'Version mismatch' }
   $usage = & "$dir/moonevo.exe" --help
   if ($LASTEXITCODE -or !($usage -match '--no-samples')) { throw 'Missing help' }
   Compress-Archive -Path "$dir/*" -DestinationPath "$dir.zip"

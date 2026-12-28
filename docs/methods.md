@@ -64,7 +64,7 @@ Studio 在 **检查数据** 和 **数据诊断** 中提供 **时间偏移**。�
 
 ## 在内存中调用
 
-在另一个包的 moon.pkg 中导入 `"mrzhao2018/moonevo" @moonevo`。下例没有文件读写。真实程序也可以直接构造公开的 Pose 和 Config。根包只依赖 MoonBit core。
+在另一个包的 moon.pkg 中导入 `"Mrzhao2018/moonevo" @moonevo`。下例没有文件读写。真实程序也可以直接构造公开的 Pose 和 Config。根包只依赖 MoonBit core。
 
 ```moonbit
 fn pair_rmse() -> Double raise {

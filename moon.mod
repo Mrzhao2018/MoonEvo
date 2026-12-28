@@ -1,6 +1,8 @@
-name = "mrzhao2018/moonevo"
+name = "Mrzhao2018/moonevo"
 
-version = "1.1.0-rc.1"
+// Library version on Mooncakes. The app and reports use VERSION in version.mbt.
+
+version = "0.1.0"
 
 preferred_target = "native"
 
@@ -10,7 +12,7 @@ repository = "https://github.com/Mrzhao2018/MoonEvo"
 
 description = "Multi-robot trajectory evaluation and affine formation analysis"
 
-readme = "README.md"
+readme = "README.mbt.md"
 
 import {
   "moonbitlang/x@0.5.10",

@@ -1,5 +1,5 @@
 import {
-  "mrzhao2018/moonevo" @e,
+  "Mrzhao2018/moonevo" @e,
   "moonbitlang/core/json",
 }
 

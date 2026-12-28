@@ -4,7 +4,9 @@
 
 **用 MoonBit 评估机器人轨迹和多机协同。** 同一套算法可以在浏览器本地、命令行和其他 MoonBit 项目中运行。
 
-**[在线体验 MoonEvo Studio](https://mrzhao2018.github.io/MoonEvo/)** · [下载 v1.0.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.0.0) · [Windows x64 便携包](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-1.0.0-Windows-x64.zip) · [离线 Studio](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-Studio.html)
+**[在线体验 MoonEvo Studio](https://mrzhao2018.github.io/MoonEvo/)** · **[Mooncakes 核心库](https://mooncakes.io/docs/Mrzhao2018/moonevo)** · [下载 v1.0.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.0.0) · [Windows x64 便携包](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-1.0.0-Windows-x64.zip) · [离线 Studio](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.0.0/MoonEvo-Studio.html)
+
+在 MoonBit 项目中运行 `moon add Mrzhao2018/moonevo@0.1.0`，按[双机示例](README.mbt.md)复现 **0.20 m** 的间距误差。核心库 0.1.0 对应评估引擎 1.1.0-rc.1。在线 Studio 与正式下载仍为 1.0 系列。
 
 [Studio 第三方许可与声明](https://mrzhao2018.github.io/MoonEvo/#licenses) · [moonbitlang/core 许可副本](third_party/moonbitlang-core/LICENSE) · [上游 NOTICE](third_party/moonbitlang-core/NOTICE)
 
@@ -320,9 +322,18 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 ## 作为 MoonBit 库使用
 
+使用 `moonc 1.0.0-rc3` 验证。安装命令和导入路径区分大小写。
+
+```sh
+moon update
+moon add Mrzhao2018/moonevo@0.1.0
+```
+
+在 `moon.pkg` 的导入列表中加入 `"Mrzhao2018/moonevo" @e`。[空项目完整示例](README.mbt.md)自带 201 帧轨迹，无需下载数据集。
+
 两份 CSV 文本可直接调用 `@e.evaluate_text(ref, est)`，TUM 文本另传 `tum_id="U"`。默认精确匹配，不做空间配准。参见[独立项目示例](docs/developers.md)。
 
-核心包 `mrzhao2018/moonevo` 不依赖文件系统。可直接传入内存轨迹，通过 `evaluate` 获取统计和配准结果，用逐行回调处理明细，或通过 `on_pose` 读取关联后的参考与估计位置。参见[公共 API 示例](api_test.mbt)、[接口清单](pkg.generated.mbti)和[计算约定](docs/methods.md)。
+核心包 `Mrzhao2018/moonevo` 不依赖文件系统。可直接传入内存轨迹，通过 `evaluate` 获取统计和配准结果，用逐行回调处理明细，或通过 `on_pose` 读取关联后的参考与估计位置。参见[公共 API 示例](api_test.mbt)、[接口清单](pkg.generated.mbti)和[计算约定](docs/methods.md)。
 
 ## 验证
 
@@ -350,6 +361,8 @@ node validation/wasm.cjs out/check
 - [原生基线与独立数值验证](docs/validation.md)包含 NumPy、SciPy、evo 的复现命令及性能记录。
 
 ## English quick start
+
+Install [MoonEvo on Mooncakes](https://mooncakes.io/docs/Mrzhao2018/moonevo) with `moon add Mrzhao2018/moonevo@0.1.0`. The [two-robot example](README.mbt.md) runs without any input files and returns a separation RMSE of 0.20 m.
 
 **[Open MoonEvo Studio online](https://mrzhao2018.github.io/MoonEvo/)** in a WasmGC-capable browser. Trajectory files stay on your device.
 

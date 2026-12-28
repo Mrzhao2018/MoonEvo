@@ -1,0 +1,16 @@
+# Mooncakes distributes the root library, its tests and the public API.
+# Keep native tools, the Studio bundle, local experiments and outputs out.
+/*
+!/moon.mod
+!/moon.pkg
+!/*.mbt
+!/pkg.generated.mbti
+!/README.mbt.md
+!/LICENSE
+!/NOTICE
+!/third_party/
+/third_party/*
+!/third_party/moonbitlang-core/
+/third_party/moonbitlang-core/*
+!/third_party/moonbitlang-core/LICENSE
+!/third_party/moonbitlang-core/NOTICE
