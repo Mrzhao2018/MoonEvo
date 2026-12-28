@@ -2,7 +2,7 @@
 
 [v1.1.0 发布说明](1.1.0.md) · [在线 Studio](https://mrzhao2018.github.io/MoonEvo/) · [正式版下载](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0)
 
-命令行、Studio 页脚和 summary.json 中的 version 使用[评估引擎版本](../version.mbt) `1.1.0`。报告格式版本 schema_version 独立编号，当前为整数 1。Mooncakes 核心库单独发布，已发布的 `0.1.0` 对应评估引擎 `1.1.0-rc.1`。
+Mooncakes 核心库 `0.1.1`、命令行和 Studio 均使用[评估引擎版本](../version.mbt) `1.1.0`。该版本也显示在 Studio 页脚和 `summary.json` 的 `version` 字段中。报告格式版本 `schema_version` 独立编号，当前为整数 1。
 
 ## 已验证范围
 
@@ -12,9 +12,16 @@
 | Studio | Windows x64、支持 WasmGC 的 Edge | 单个 HTML 离线打开，使用 Web Worker |
 | 核心库 | Native 和 WasmGC，moonc 1.0.0-rc3 | [Mooncakes 安装示例](../README.mbt.md)或[本地工作区](developers.md) |
 
-在仓库根目录运行 `python validation/mooncakes.py` 可核对归档清单并验证包内示例。发布后运行 `python validation/mooncakes.py --registry`，在独立临时项目通过 `moon add` 安装并检查双机间距 RMSE。Windows 原生编译前可在 PowerShell 中执行 `. ./scripts/env.ps1`。
+在仓库根目录运行 `python validation/mooncakes.py` 可核对归档清单并验证包内示例。Windows 原生编译前可在 PowerShell 中执行 `. ./scripts/env.ps1`。
 
-2026-12-28 在 Windows x64 上验证了 [Mrzhao2018/moonevo 0.1.0](https://mooncakes.io/docs/Mrzhao2018/moonevo)。使用 `moonc 1.0.0-rc3+59b6157b9`，在仓库外的新项目运行 `moon add Mrzhao2018/moonevo@0.1.0`，从下载的包读取示例。Native 和 WasmGC 的双机间距 RMSE 均为 `0.20000000000000007 m`，与预期的 0.20 m 相差小于 10⁻¹² m。
+发布后可在两个独立临时项目中复核安装。以下命令均在 Native 和 WasmGC 上运行包内示例，检查引擎版本 `1.1.0` 和双机间距 RMSE 约 0.20 m。
+
+- `python validation/mooncakes.py --registry` 指定安装 `Mrzhao2018/moonevo@0.1.1`。
+- `python validation/mooncakes.py --latest` 省略版本号，检查默认安装的版本是否与当前仓库的 `moon.mod` 一致。
+
+2026-12-28 在 Windows x64 上使用 `moonc 1.0.0-rc3+59b6157b9` 验证了上述两种安装方式。两个项目均解析到 [Mrzhao2018/moonevo 0.1.1](https://mooncakes.io/docs/Mrzhao2018/moonevo)，从注册表下载的 57 个文件与发布包逐字节一致。四次运行均输出引擎版本 `1.1.0`，间距 RMSE 为 `0.20000000000000007 m`。
+
+另在独立项目中用 `evaluate_text` 读入单机 CSV。参考轨迹以 0.1 s 为间隔依次经过 (0,0,0)、(1,0,0)、(1,1,0)、(1,1,1)，估计轨迹各点平移 (0.3,0.4,0) m。两个后端的报告均为 `version = "1.1.0"`、`schema_version = 1`，4 帧全部有效，原始位置 RMSE 与预期的 0.50 m 相差小于 10⁻¹² m。
 
 候选版 `1.1.0-rc.1` 在 Linux x86-64 云端另跑了 Native、WasmGC、Chromium 离线回归及[同机性能对照](1.1.0-rc.1.md)。便携包仅面向 Windows x64。浏览器单个输入文件上限为 16 MiB，另有机器人数量和样本预算限制。大文件建议使用命令行。
 

@@ -1,4 +1,4 @@
-# MoonEvo · MoonBit library 0.1.0
+# MoonEvo · MoonBit library 0.1.1
 
 [GitHub](https://github.com/Mrzhao2018/MoonEvo) · [Studio](https://mrzhao2018.github.io/MoonEvo/) · [Apache-2.0](https://github.com/Mrzhao2018/MoonEvo/blob/main/LICENSE)
 
@@ -6,9 +6,9 @@ MoonEvo 是用 MoonBit 编写的机器人轨迹评估库。可以测量位置与
 
 MoonEvo evaluates robot trajectories in MoonBit. Measure position and orientation errors, diagnose sampling gaps, and use shared alignment and pairwise distances to check formation geometry.
 
-本包提供核心库 0.1.0，对应评估引擎 1.1.0-rc.1。命令行工具和 Studio 可从 GitHub 获取。
+核心库 0.1.1 与 [CLI 和 Studio 正式版](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0)使用相同的评估引擎 1.1.0。
 
-Library 0.1.0 uses evaluation engine 1.1.0-rc.1. The CLI and Studio are distributed separately on GitHub.
+Library 0.1.1 uses the same evaluation engine as the [1.1.0 release of the CLI and Studio](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0).
 
 ## 安装与验证 / Install and verify
 
@@ -41,6 +41,7 @@ fn main {
       return
     }
   }
+  println(@e.VERSION)
   println(result.metrics["distance_abs:A|B"].rmse.unwrap())
 }
 ```
@@ -49,15 +50,19 @@ fn main {
 
 ```sh
 moon update
-moon add Mrzhao2018/moonevo@0.1.0
+moon add Mrzhao2018/moonevo@0.1.1
 moon run . --target wasm-gc
 ```
 
+已配置原生编译环境时，可用 `moon run . --target native` 运行同一示例。
+
+With a native toolchain installed, run the same example with `moon run . --target native`.
+
 ## 验证结果 / Check the result
 
-预期输出约 **0.20**。在全部 201 帧中，A 与 B 的参考间距为 1.00 m，估计间距为 1.20 m。即使各自的恒定偏移可被逐机配准消除，间距误差仍能反映队形变宽了 20 cm。
+首行输出引擎版本 `1.1.0`，第二行是间距 RMSE，约为 **0.20 m**。在全部 201 帧中，A 与 B 的参考间距为 1.00 m，估计间距为 1.20 m。即使各自的恒定偏移可被逐机配准消除，间距误差仍能反映队形变宽了 20 cm。
 
-Expect approximately **0.20**. Across all 201 frames, robots A and B are 1.00 m apart in the reference and 1.20 m apart in the estimate. Individual alignment can remove each robot’s constant offset. The separation RMSE still captures the 20 cm increase.
+The first line prints engine version `1.1.0`. The second gives the separation RMSE in metres, approximately **0.20**. Across all 201 frames, robots A and B are 1.00 m apart in the reference and 1.20 m apart in the estimate. Individual alignment can remove each robot’s constant offset. The separation RMSE still captures the 20 cm increase.
 
 ## 使用自己的数据 / Use your own data
 
@@ -65,4 +70,4 @@ Expect approximately **0.20**. Across all 201 frames, robots A and B are 1.00 m 
 
 Replace the two `pair` calls with reference and estimate CSV strings. Use the header `t_ns,robot_id,x,y,z`, optionally followed by `,qx,qy,qz,qw`. Timestamps are integer nanoseconds and positions are in metres. Matching is exact by default. For arbitrary inputs, check that the pair metric exists and its RMSE is available before unwrapping.
 
-[算法与单位 / Methods and units](https://github.com/Mrzhao2018/MoonEvo/blob/376717da45bdbcf27f08dd56bd65dff45091160f/docs/methods.md) · [第三方声明 / Third-party notices](https://github.com/Mrzhao2018/MoonEvo/blob/main/NOTICE)
+[算法与单位 / Methods and units](https://github.com/Mrzhao2018/MoonEvo/blob/v1.1.0/docs/methods.md) · [第三方声明 / Third-party notices](https://github.com/Mrzhao2018/MoonEvo/blob/v1.1.0/NOTICE)

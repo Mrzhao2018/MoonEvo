@@ -2,15 +2,15 @@
 
 ## 从 Mooncakes 安装 / Install from Mooncakes
 
-在已有 MoonBit 项目中运行 `moon add Mrzhao2018/moonevo@0.1.0`。从零开始可直接复制[空项目示例](../README.mbt.md)，在 Native 或 WasmGC 上运行。注册表提供根包和单元测试，CLI、Studio 和基准工具在 GitHub 仓库中构建。
+在已有 MoonBit 项目中运行 `moon add Mrzhao2018/moonevo@0.1.1`。从零开始可直接复制[空项目示例](../README.mbt.md)，在 Native 或 WasmGC 上运行。注册表提供根包和单元测试，CLI、Studio 和基准工具在 GitHub 仓库中构建。
 
-Install the [library](https://mooncakes.io/docs/Mrzhao2018/moonevo) with `moon add Mrzhao2018/moonevo@0.1.0` in a MoonBit project. The [standalone example](../README.mbt.md) runs on Native and WasmGC. Build the CLI, Studio and benchmarks from the GitHub repository.
+Install the [library](https://mooncakes.io/docs/Mrzhao2018/moonevo) with `moon add Mrzhao2018/moonevo@0.1.1` in a MoonBit project. The [standalone example](../README.mbt.md) runs on Native and WasmGC. Build the CLI, Studio and benchmarks from the GitHub repository.
 
 ## 从源码接入 / Local workspace
 
-从 Mooncakes 安装的库 0.1.0 对应引擎 1.1.0-rc.1。要复现正式版的 `VERSION = "1.1.0"` 和报告版本，请使用下面的 v1.1.0 源码工作区。两者的模块版本均为 0.1.0，工作区优先使用本地源码。
+Mooncakes 核心库 `0.1.1` 和 GitHub 标签 `v1.1.0` 的引擎版本都是 `1.1.0`。该标签的 `moon.mod` 仍声明模块版本 `0.1.0`，所以下面的工作区示例沿用 `0.1.0`，由 `moon work` 解析到本地源码。
 
-Mooncakes library 0.1.0 reports engine 1.1.0-rc.1. Use the tagged source below to reproduce the 1.1.0 release. The workspace resolves the module to the local checkout.
+Mooncakes library `0.1.1` and the GitHub tag `v1.1.0` both report engine version `1.1.0`. The tagged `moon.mod` still declares module version `0.1.0`, so the example below uses that version. The workspace resolves it to the local checkout.
 
 若使用历史标签 `v1.0.0` 的本地源码，请在依赖和导入两处沿用该标签的 `mrzhao2018/moonevo`，依赖版本为 `1.0.0`。
 
@@ -51,6 +51,7 @@ fn main {
       return
     }
   }
+  println(@e.VERSION)
   println(result.metrics["distance_abs:A|B"].rmse.unwrap())
 }
 ~~~
@@ -63,9 +64,9 @@ moon update
 moon run client --target wasm-gc
 ~~~
 
-预期输出约 0.20，单位为米。两台机器人各向外偏了 0.10 米。分别配准会消除各自的平移，机间距离误差仍能反映队形变宽。
+首行输出引擎版本 `1.1.0`，第二行输出间距 RMSE，约为 0.20 米。两台机器人各向外偏了 0.10 米。分别配准会消除各自的平移，机间距离误差仍能反映队形变宽。
 
-Expect approximately 0.20 metres. Each robot moves outwards by 0.10 m. Individual alignment can remove both translations. Separation error preserves the change in formation width.
+Expect engine version `1.1.0` on the first line and a separation RMSE of approximately 0.20 metres on the second. Each robot moves outwards by 0.10 m. Individual alignment can remove both translations. Separation error preserves the change in formation width.
 
 ## 选择接口 / Choosing an API
 

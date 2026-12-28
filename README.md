@@ -8,7 +8,7 @@
 
 [下载 v1.1.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0) · [Windows x64 便携包](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/MoonEvo-1.1.0-Windows-x64.zip) · [离线 Studio](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/MoonEvo-Studio.html) · [SHA-256 校验值](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/SHA256SUMS.txt)
 
-在 MoonBit 项目中运行 `moon add Mrzhao2018/moonevo@0.1.0`，按[双机示例](README.mbt.md)复现 **0.20 m** 的间距误差。CLI 和 Studio 使用评估引擎 1.1.0。Mooncakes 核心库独立发版，已发布的 0.1.0 使用引擎 1.1.0-rc.1。
+在 MoonBit 项目中运行 `moon add Mrzhao2018/moonevo@0.1.1`，按[双机示例](README.mbt.md)复现 **0.20 m** 的间距误差。Mooncakes 核心库 0.1.1、CLI 和 Studio 均使用评估引擎 1.1.0。
 
 [Studio 第三方许可与声明](https://mrzhao2018.github.io/MoonEvo/#licenses) · [moonbitlang/core 许可副本](third_party/moonbitlang-core/LICENSE) · [上游 NOTICE](third_party/moonbitlang-core/NOTICE)
 
@@ -328,10 +328,10 @@ $exe = './_build/native/release/build/cmd/moonevo.exe'
 
 ```sh
 moon update
-moon add Mrzhao2018/moonevo@0.1.0
+moon add Mrzhao2018/moonevo@0.1.1
 ```
 
-在 `moon.pkg` 的导入列表中加入 `"Mrzhao2018/moonevo" @e`。[空项目完整示例](README.mbt.md)自带 201 帧轨迹，无需下载数据集。
+在 `moon.pkg` 的导入列表中加入 `"Mrzhao2018/moonevo" @e`。[空项目完整示例](README.mbt.md)自带 201 帧轨迹，无需下载数据集。运行后应看到引擎版本 `1.1.0` 和约 0.20 m 的间距 RMSE。
 
 两份 CSV 文本可直接调用 `@e.evaluate_text(ref, est)`，TUM 文本另传 `tum_id="U"`。默认精确匹配，不做空间配准。参见[独立项目示例](docs/developers.md)。
 
@@ -364,9 +364,9 @@ node validation/wasm.cjs out/check
 
 ## English quick start
 
-Install [MoonEvo on Mooncakes](https://mooncakes.io/docs/Mrzhao2018/moonevo) with `moon add Mrzhao2018/moonevo@0.1.0`. The [two-robot example](README.mbt.md) runs without any input files and returns a separation RMSE of 0.20 m.
+Install [MoonEvo on Mooncakes](https://mooncakes.io/docs/Mrzhao2018/moonevo) with `moon add Mrzhao2018/moonevo@0.1.1`. The [two-robot example](README.mbt.md) runs without any input files and prints engine version `1.1.0` and a separation RMSE of 0.20 m.
 
-**[Open MoonEvo Studio online](https://mrzhao2018.github.io/MoonEvo/)** in a WasmGC-capable browser. Trajectory files stay on your device. [Download v1.1.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0) for the standalone HTML or Windows x64 bundle. The separately published Mooncakes library 0.1.0 uses engine 1.1.0-rc.1.
+**[Open MoonEvo Studio online](https://mrzhao2018.github.io/MoonEvo/)** in a WasmGC-capable browser. Trajectory files stay on your device. [Download v1.1.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0) for the standalone HTML or Windows x64 bundle. The CLI, Studio and Mooncakes library 0.1.1 use the same evaluation engine.
 
 **One million pre-paired poses in 4.02 s.** MoonEvo Native ran **19.29×** as fast as the evo 1.38.0 Python API with **62.8% less peak working set** on our Windows host. This [three-run benchmark](docs/benchmark.md) includes startup, TUM input and three translation metrics. [Raw timings](docs/suite-runs.csv)
 

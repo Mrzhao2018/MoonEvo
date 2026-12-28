@@ -81,4 +81,8 @@ MoonBit 原生库、命令行和两组合成案例在首次公开前已完成本
 
 ## Mooncakes 核心库
 
-- [x] [Mrzhao2018/moonevo 0.1.0](https://mooncakes.io/docs/Mrzhao2018/moonevo) 基于评估引擎 1.1.0-rc.1，独立项目可在 Native 和 WasmGC 上运行[双机示例](README.mbt.md)。
+- [x] [Mrzhao2018/moonevo 0.1.1](https://mooncakes.io/docs/Mrzhao2018/moonevo) 与 CLI 和 Studio 共用正式版评估引擎 1.1.0。独立项目可在 Native 和 WasmGC 上运行[双机示例](README.mbt.md)，核对引擎版本和间距误差。
+
+## 验收冻结
+
+2026-12-28 冻结本轮验收版本。CLI 和 Studio 使用 [v1.1.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0)，Mooncakes 核心库使用 `Mrzhao2018/moonevo@0.1.1`。[安装与验证记录](docs/compatibility.md)

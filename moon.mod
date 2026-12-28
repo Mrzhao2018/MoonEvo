@@ -2,7 +2,7 @@ name = "Mrzhao2018/moonevo"
 
 // Library version on Mooncakes. The app and reports use VERSION in version.mbt.
 
-version = "0.1.0"
+version = "0.1.1"
 
 preferred_target = "native"
 
