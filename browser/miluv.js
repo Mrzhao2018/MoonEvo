@@ -4,6 +4,7 @@ const miluvAtlas=JSON.parse(el('miluvAtlas').textContent)
 ;(()=>{
   const lab=el('miluvLab'),board=el('miluvBoard'),seek=el('miluvSeek')
   const chart=el('miluvChart'),map=el('miluvMap'),play=el('miluvPlay'),catalog=el('miluvCatalog')
+  const notice=el('miluvGapNotice'),pauseGaps=el('miluvPauseGaps')
   const metrics=lab.querySelectorAll('[data-mi-metric]'),members=lab.querySelectorAll('[data-mi-id]')
   const flags=lab.querySelectorAll('[data-flag]'),flights=miluvAtlas.index
   const pairs=[[0,1],[0,2],[1,2]],cache=new Map()
@@ -20,14 +21,60 @@ const miluvAtlas=JSON.parse(el('miluvAtlas').textContent)
     .replace('movingTriangle','移动三角形').replace('zigzag','折线飞行').replace('random','随机运动 ').replace('_',' · 布局 ')
   let project,result,review,rows,state,series,max,limit,hit,frameAt,job,animation=0
   let cursor=0,flight,focus=false,windowStart=0,observation=false
+  let recent=null
   function selected(){return state.metric==='position'?[state.member]:pairs[state.member]}
   function stopPreview(){
     cancelAnimationFrame(animation);animation=0
     play.textContent='▶ 播放'
   }
+  function clearGap(){
+    recent=null
+    notice.hidden=true
+  }
+  // Inspect the whole interval traversed since the previous paint. At 2×
+  // a single missing sample lasts only 50 ms and may never be painted.
+  const noticeMs=4500
+  function remember(gap,now){
+    // Bundle closely spaced interruptions without sending a click back
+    // to a much earlier part of the flight during sustained dropouts.
+    if(!recent||now-recent.since>=noticeMs)recent={start:gap.start,since:now,count:0,flags:0}
+    recent.last=gap
+    recent.count++
+    recent.flags|=gap.flags
+    recent.holding=null
+  }
+  function gapNotice(now){
+    if(!recent)return
+    const {start,last,flags,count}=recent
+    const inGap=cursor<=last.end
+    if(inGap===recent.holding){
+      if(!inGap&&now>=recent.until&&!notice.matches(':hover,:focus-within'))clearGap()
+      return
+    }
+    recent.holding=inGap
+    if(!inGap)recent.until=now+noticeMs
+    const causes=[]
+    if(flags&1)causes.push('测距不足')
+    if(flags&16)causes.push('测高异常')
+    if(flags&32)causes.push('动捕缺失')
+    const label=count===1?(last.end-start+1)+' 帧未评分':count+' 段缺口'
+    set('miluvGapType',time(start).toFixed(1)+' s'+(count>1?' 起':'')+' · '+causes.join('、'))
+    set('miluvGapInfo',label+' · '+(inGap?'画面定格于 '+time(last.start-1).toFixed(1)+' s':'已恢复'))
+    notice.hidden=false
+  }
+  el('miluvGapReview').onclick=()=>{
+    if(recent){observation=false;jump(recent.start);play.focus({preventScroll:true})}
+  }
   function renderMap(fraction=0){
-    if(!result||state.index<0||observation)return
+    if(!result||observation)return
     const i=state.index
+    if(i<0){
+      // Only the picture holds. The actual cursor, error readouts, export
+      // and timeline retain the missing sample, with no synthetic position.
+      hit=null
+      if(recent)miluvPlot.map(result,{...state,index:review.axis[recent.last.start-1]},selected(),0,max)
+      return
+    }
     const next=review.axis[cursor+1]
     hit=miluvPlot.map(result,state,selected(),next===i+1?fraction:0,max)
   }
@@ -64,10 +111,10 @@ const miluvAtlas=JSON.parse(el('miluvAtlas').textContent)
     set('miluvCount',row[2]+' 条')
     set('miluvGeometry',g===null?'—':g>0&&g<.001?g.toExponential(2):g.toFixed(3))
     set('miluvHeight',row[6].toFixed(2)+' m')
-    const invalid=state.index<0,show=observation||invalid
+    const invalid=state.index<0,show=observation||(invalid&&!recent)
     el('miluvObservation').hidden=!show
     for(const c of lab.querySelectorAll('.miMapFoot,.miMapTools,.miZoom'))c.inert=show
-    el('miluvRisk').ariaDisabled=String(invalid)
+    el('miluvRisk').ariaDisabled=String(invalid&&show)
     el('miluvReturn').hidden=invalid
     el('miluvNearest').hidden=!invalid||!result
     if(!show)return
@@ -104,31 +151,53 @@ const miluvAtlas=JSON.parse(el('miluvAtlas').textContent)
     const gain=valid?series[0][i]-series[1][i]:0
     set('miluvDelta',!valid?'此帧未评分':Math.abs(gain)<.00005?'两组误差相近':'协同误差'+(gain>0?'减少 ':'增加 ')+cm(Math.abs(gain))+' cm')
     el('miluvDelta').classList.toggle('worse',gain<0)
+    el('miluvDelta').classList.toggle('unscored',!valid)
     readings(selected()[0]);renderMap(fraction);drawTimeline()
   }
   function jump(index){
-    stopPreview()
+    stopPreview();clearGap()
     cursor=clamp(index,0,review.axis.length-1)
     render()
   }
+  function pause(){
+    stopPreview()
+    if(review.axis[cursor]<0)clearGap()
+    render()
+  }
   function toggle(){
-    if(animation){jump(cursor);return}
+    if(animation){pause();return}
     if(cursor===review.axis.length-1)jump(0)
     play.textContent='Ⅱ 暂停'
     let last=performance.now(),position=cursor
+    // A manual seek, a deep link or an auto-pause may start inside a gap.
+    // Keep moving through that segment instead of stopping at it again.
+    const gaps=result?review.gaps:[]
+    let next=0
+    while(next<gaps.length&&gaps[next].start<=cursor){
+      const gap=gaps[next++]
+      if(!observation&&gap.start>0&&gap.end>=cursor){
+        remember(gap,last);gapNotice(last);render()
+      }
+    }
     function tick(now){
       position+=Math.max(0,now-last)*Number(el('miluvSpeed').value)/100
       last=now
-      if(position>=review.axis.length-1){jump(review.axis.length-1);return}
-      const frame=Math.floor(position)
+      const end=review.axis.length-1,frame=Math.min(end,Math.floor(position))
+      while(next<gaps.length&&gaps[next].start<=frame){
+        const gap=gaps[next++]
+        if(pauseGaps.checked){jump(gap.start);return}
+        if(!observation)remember(gap,now)
+      }
+      if(frame===end){cursor=end;pause();gapNotice(now);return}
       if(frame!==cursor){cursor=frame;render(position-frame)}
-      else renderMap(position-frame)
+      else if(state.index>=0)renderMap(position-frame)
+      gapNotice(now)
       animation=requestAnimationFrame(tick)
     }
     animation=requestAnimationFrame(tick)
   }
   function choose(metric,member){
-    stopPreview()
+    stopPreview();clearGap()
     state.metric=metric;state.member=member
     const position=metric==='position',stats=review[metric]
     set('miluvDetail',position?'偏差图':'实际距离')
@@ -177,6 +246,8 @@ const miluvAtlas=JSON.parse(el('miluvAtlas').textContent)
     cursor=params.has('time')&&Number.isFinite(raw)?clamp(Math.round((raw-time(0))*10),0,review.axis.length-1):fallback
     state={...camera(),index:review.axis[cursor],trails:true,detail:map.clientWidth>=650,anchors:false,layers:[true,true,true]}
     focus=observation=false
+    el('miluvGapControls').hidden=!result||!review.gaps.length
+    set('miluvGapSummary','本场有 '+review.gaps.length+' 段未评分')
     seek.max=review.axis.length-1
     for(const key of ['Position','Separation']){
       const stats=review[key.toLowerCase()]
@@ -307,7 +378,7 @@ const miluvAtlas=JSON.parse(el('miluvAtlas').textContent)
     focus=!focus;pressed(e.currentTarget,focus)
     centerRange();drawTimeline()
   }
-  el('miluvRisk').onclick=el('miluvReturn').onclick=()=>{stopPreview();observation=!observation&&state.index>=0;render()}
+  el('miluvRisk').onclick=el('miluvReturn').onclick=()=>{observation=!observation&&state.index>=0;jump(cursor)}
   el('miluvNearest').onclick=()=>{
     const k=review.axis.reduce((best,id,i)=>id>=0&&Math.abs(cursor-i)<Math.abs(cursor-best)?i:best,Infinity)
     observation=false;jump(k)
@@ -323,11 +394,11 @@ const miluvAtlas=JSON.parse(el('miluvAtlas').textContent)
   el('miluvPrev').onclick=()=>jump(cursor-1)
   el('miluvNext').onclick=()=>jump(cursor+1)
   seek.oninput=()=>jump(Number(seek.value))
-  seek.onpointerdown=stopPreview
+  seek.onpointerdown=pause
   play.onclick=toggle
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&animation)jump(cursor)})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&animation)pause()})
   lab.onkeydown=e=>{
-    if(catalog.open||board.hidden||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('select'))return
+    if(catalog.open||board.hidden||e.altKey||e.ctrlKey||e.metaKey||e.target===pauseGaps||e.target.closest('select'))return
     if(e.key===' '&&!e.target.closest('button,a,summary')){
       e.preventDefault();if(!e.repeat)toggle();return
     }

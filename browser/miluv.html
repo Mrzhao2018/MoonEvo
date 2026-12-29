@@ -90,6 +90,16 @@
     <button id="miluvNext" aria-label="下一帧">❯</button>
     <output id="miluvClock"></output>
     <select id="miluvSpeed" aria-label="播放速度"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    <div id="miluvGapControls" hidden>
+      <div id="miluvGapNotice" hidden>
+        <button id="miluvGapReview" title="暂停并回看这段缺口的第一帧">
+          <span><strong id="miluvGapType"></strong><small id="miluvGapInfo"></small></span>
+          <b>↶ 回看</b>
+        </button>
+      </div>
+      <small id="miluvGapSummary"></small>
+      <label id="miluvGapMode"><input type="checkbox" id="miluvPauseGaps">遇缺口暂停</label>
+    </div>
   </div>
 </section>
 <details id="miluvAudit"><summary>预警有多可靠？<span id="miluvFinding"></span></summary>

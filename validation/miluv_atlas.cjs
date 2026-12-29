@@ -8,6 +8,78 @@ const {gunzipSync}=require('node:zlib')
 const {chromium}=require('playwright-core')
 const flights=require('../examples/miluv/flights/index.json')
 
+// The first missing mocap tick is 12.3 s, between two valid frames.
+// Advance the browser clock once per paint so 2x playback can miss it entirely.
+async function checkShortGaps(page){
+  const pause=page.locator('#miluvPauseGaps'),seek=page.locator('#miluvSeek')
+  const notice=page.locator('#miluvGapNotice')
+  const play=()=>page.click('#miluvPlay')
+  async function atGap(){
+    assert.equal(await seek.inputValue(),'9')
+    assert.match(await page.innerText('#miluvPlay'),/播放/)
+    assert.ok(await page.isVisible('#miluvObservation'))
+    assert.match(await page.innerText('#miluvReason'),/动捕/)
+    for(const id of ['A','B'])assert.equal(await page.innerText('#miluv'+id),'—')
+  }
+  await page.clock.pauseAt(new Date(Date.now()+60000))
+  assert.equal(await pause.isChecked(),false)
+  await page.selectOption('#miluvSpeed','2')
+  await seek.fill('8')
+  await play()
+  await page.clock.fastForward(60)
+  assert.equal(await seek.inputValue(),'9')
+  assert.ok(await page.isHidden('#miluvObservation'))
+  assert.ok(await notice.isVisible())
+  assert.match(await notice.innerText(),/定格.*12\.2/)
+  assert.equal(await page.innerText('#miluvA'),'—')
+  assert.ok(await page.isDisabled('#miluvInspectA'))
+  await page.clock.fastForward(100)
+  await page.selectOption('#miluvSpeed','0.25')
+  await page.clock.fastForward(3700)
+  assert.ok(Number(await seek.inputValue())>9)
+  assert.ok(await notice.isVisible())
+  assert.match(await notice.innerText(),/12\.3/)
+  assert.match(await notice.innerText(),/动捕/)
+  await page.click('#miluvGapReview')
+  await atGap()
+
+  // A delayed animation callback jumps from 12.2 to 12.4 s. Pause must
+  // catch the crossed gap once, then let playback resume past it.
+  await seek.fill('8')
+  await pause.check()
+  await page.selectOption('#miluvSpeed','2')
+  await play()
+  await page.clock.fastForward(125)
+  await atGap()
+  await play()
+  await page.clock.fastForward(125)
+  assert.ok(Number(await seek.inputValue())>9)
+  await pause.uncheck()
+  // Cross all of the next single-frame gap in one paint.
+  await seek.fill('35') // 14.9 s
+  await play()
+  await page.clock.fastForward(125)
+  assert.equal(await seek.inputValue(),'37')
+  assert.ok(await notice.isVisible())
+  assert.match(await notice.innerText(),/15\.0/)
+  // A slow paint covers three short gaps. Return to the first, not the
+  // nearest scored sample or the last interruption in the burst.
+  await seek.fill('319') // 43.3 s
+  await play()
+  await page.clock.fastForward(775)
+  assert.match(await notice.innerText(),/3 段缺口/)
+  await page.click('#miluvGapReview')
+  assert.equal(await seek.inputValue(),'320')
+  // Don't lose the final interruption if the next paint ends playback.
+  await seek.fill('1885') // 199.9 s
+  await play()
+  await page.clock.fastForward(180)
+  assert.equal(await seek.inputValue(),'1888')
+  assert.match(await notice.innerText(),/200\.0/)
+  assert.ok(await notice.isVisible())
+  await page.clock.resume()
+}
+
 async function main(html){
   const base='/MoonEvo/',assets=new Map()
   assert.equal(flights.length,15)
@@ -33,6 +105,7 @@ async function main(html){
     const url='http://127.0.0.1:'+server.address().port+base+'index.html'
     browser=await chromium.launch({channel:'msedge',headless:true})
     const page=await browser.newPage({viewport:{width:1366,height:900}})
+    await page.clock.install()
     const errors=[],requests=[]
     page.on('pageerror',e=>errors.push(e.message))
     page.on('request',r=>{
@@ -56,6 +129,7 @@ async function main(html){
       const {flight,valid,air_ticks,file}=entry
       await page.evaluate(name=>{location.hash='#miluv/'+name},flight)
       await ready(flight)
+      assert.ok(await page.isHidden('#miluvGapNotice'),flight)
       assert.deepEqual(requests.splice(0),[base+'miluv/'+file],flight)
       assert.equal(await page.getAttribute('#miluvSeek','max'),String(air_ticks-1),flight)
       assert.equal(await page.isDisabled('#miluvDownload'),!valid,flight)
@@ -67,6 +141,7 @@ async function main(html){
         const gain=entry[metric.toLowerCase()].toFixed(2)+'%'
         assert.ok((await page.innerText('#miluvPooled'+metric)).includes(gain),flight+' '+metric)
       }
+      if(flight==='default_3_random3_2')await checkShortGaps(page)
     }
     // Fresh navigation must restore the requested instant and robot, not just the scene.
     const flight='noAprilTags_3_random3_2b'
@@ -82,7 +157,7 @@ async function main(html){
     const risk=await page.innerText('#miluvRisk')
     assert.ok(risk.includes('单侧')&&risk.includes('几何'),risk)
     assert.deepEqual(errors,[])
-    console.log('MILUV atlas verified: lazy loading, 11 scored flights, 4 observation-only flights, 185 s deep link')
+    console.log('MILUV atlas verified: lazy loading, 11 scored flights, 4 observation-only flights, single-frame gap playback and 185 s deep link')
   }finally{
     server.close()
     await browser?.close()

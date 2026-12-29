@@ -30,6 +30,9 @@ test "flight review keeps all warnings on the full grid but scores only paired t
     fail("missing flight review")
   }
   assert_eq(report["axis"], @json.to_json([0, -1, -1, -1, 1]))
+  // Consecutive mocap, height and anchor exclusions form a single gap.
+  // Per-member warning bits (4, 8 and 64) must not leak into the team mask.
+  assert_eq(report["gaps"], [{ "start": 1, "end": 3, "flags": 49 }])
   // The weak geometry during the mocap gap is visible but does not enter
   // the warning counts. The large height-contaminated errors never regress.
   let excluded = [1, 2, 3]
@@ -84,10 +87,51 @@ test "unsupported flight has diagnostics but no estimates, errors or reduction" 
     fail("missing coverage-only report")
   }
   assert_eq(report["axis"], @json.to_json([-1]))
+  assert_eq(report["gaps"], [{ "start": 0, "end": 0, "flags": 1 }])
   assert_eq(report["triggered"], @json.to_json([0, 0, 0]))
   for key in ["position", "separation", "cooperative", "fallback"] {
     assert_eq(report[key], @json.null)
   }
+}
+
+///|
+test "one valid tick separates single-frame gaps, including at the grid boundaries" {
+  let input = review_fixture()
+  let order = [1, 0, 2, 4, 3]
+  let rows = Array::makei(order.length() * 3, i => {
+    let row = input.rows[3 * order[i / 3] + i % 3].copy()
+    row[0] = Some((1849 + i / 3).to_double() / 10)
+    row
+  })
+  guard flight_review({ ..input, rows, }) is Object(report) else {
+    fail("missing separated gaps")
+  }
+  assert_eq(report["axis"], @json.to_json([-1, 0, -1, 1, -1]))
+  assert_eq(report["gaps"], [
+    { "start": 0, "end": 0, "flags": 32 },
+    { "start": 2, "end": 2, "flags": 16 },
+    { "start": 4, "end": 4, "flags": 1 },
+  ])
+}
+
+///|
+test "complete and observation-only grids keep their own gap lists" {
+  let input = review_fixture()
+  let rows = input.rows[0:3].to_owned()
+  for i in 0..<3 {
+    let row = input.rows[12 + i].copy()
+    row[0] = Some(185.0)
+    rows.push(row)
+  }
+  assert_true(flight_review({ ..input, rows, }) is { "gaps": [], .. })
+  let unsupported = flight_review({
+    rows: input.rows[3:12].to_owned(),
+    position: [[], []],
+    separation: [[], []],
+  })
+  assert_true(
+    unsupported is { "gaps": [{ "start": 0, "end": 2, "flags": 49, .. }], .. },
+  )
 }
 
 ///|

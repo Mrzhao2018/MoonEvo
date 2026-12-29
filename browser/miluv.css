@@ -71,6 +71,21 @@ body:has(#miluvLab[open]){overflow:hidden}
 .miBar b{font:600 18px var(--mono);text-align:right}
 #miluvDelta{font-size:14px;color:var(--mi-mint);font-weight:600}
 #miluvDelta.worse{color:var(--mi-orange)}
+#miluvDelta.unscored{color:#bacbdd}
+#miluvGapMode{display:flex;gap:6px;align-items:center;color:#cadaed;cursor:pointer;font-size:13px;white-space:nowrap;min-height:30px}
+#miluvGapMode input{margin:0;width:15px;height:15px;cursor:pointer;accent-color:var(--mi-mint)}
+#miluvBoard{position:relative}
+#miluvGapSummary{display:none}
+#miluvGapNotice{position:absolute;top:56px;left:12px;z-index:1}
+@media(min-width:1050px){
+  #miluvGapNotice{top:7px;left:224px;max-width:calc(62% - 356px)}
+}
+#miluvGapReview{display:flex;align-items:center;justify-content:space-between;gap:10px;width:250px;max-width:100%;padding:8px 12px;text-align:left;white-space:normal;
+  color:#ffe4be;background:#111e2ef5;border:1px solid #966f49;border-left:3px solid var(--mi-orange);box-shadow:0 4px 14px #050c1666;border-radius:9px}
+#miluvGapReview strong{display:block;font-size:13px;font-variant-numeric:tabular-nums}
+#miluvGapReview small{display:block;margin-top:3px;color:#c4d5e9;font-size:12px}
+#miluvGapReview b{font-size:13px;font-weight:600;color:var(--mi-orange);white-space:nowrap}
+#miluvGapReview:is(:hover,:focus-visible){background:#213348;border-color:var(--mi-orange)}
 .miTimeline{margin-top:14px;padding:14px 20px 15px}
 .miJumps{gap:8px}
 .miJumps button{padding:6px 10px;font-size:12px;background:#0d2031;color:#b8fff2;border-color:#23605d}
@@ -216,6 +231,12 @@ body:has(#miluvLab[open]){overflow:hidden}
   .miStories{gap:5px}.miStories button{flex:1;padding:6px 2px}.miStories b{font-size:12px;text-align:center;margin-top:2px}
   .miNav{height:44px;gap:3px}.miNav button{font-size:12px;padding:6px}
   .miScene{min-height:0}.miMapFoot{gap:2px}.miMapFoot button{font-size:11px;padding:5px 6px}
+  #miluvGapControls{display:flex;align-items:center;justify-content:space-between;flex-basis:100%;gap:7px;min-height:46px}
+  #miluvGapNotice{position:static;min-width:0}
+  #miluvGapNotice[hidden]+#miluvGapSummary{display:block;color:var(--mi-quiet);font-size:12px}
+  #miluvGapReview{width:215px;padding:4px 7px;gap:8px}
+  #miluvGapReview strong,#miluvGapReview b,#miluvGapMode{font-size:12px}
+  #miluvGapReview small{font-size:11px}
   .miMapTools{left:8px;right:8px}.miLegend{gap:6px}.miLegend button,.miLegend span{font-size:11px;gap:4px;padding:4px}
   .miZoom button{width:28px;height:28px}.miFocus{padding:10px}.miFocus .miBar{grid-template-columns:27px minmax(50px,1fr) 19px}
   .miBar b{font-size:17px}.miJumps{gap:4px}.miJumps button{font-size:11px}.miJumps #miluvRange{flex:0 0 23%}

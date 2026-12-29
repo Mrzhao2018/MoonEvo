@@ -153,6 +153,17 @@ fn flight_review(input : FlightReview) -> Json raise {
   let base = (start * 10).to_int()
   let axis = []
   let frames = []
+  // Gaps use inclusive indices on the full 10 Hz grid. A different
+  // exclusion reason within a gap does not mean tracking has resumed.
+  let gaps : Array[Json] = []
+  let mut gap_start = 0
+  let mut gap_flags = 0
+  fn close_gap(stop : Int32) -> Unit {
+    if gap_flags != 0 {
+      gaps.push({ "start": gap_start, "end": stop - 1, "flags": gap_flags })
+      gap_flags = 0
+    }
+  }
   // Per member. One-sided, weak, high, retrospective regression, excluded.
   let events : Array[Array[Array[Int32]]] = Array::makei(3, _ => {
     Array::makei(5, _ => [])
@@ -189,9 +200,16 @@ fn flight_review(input : FlightReview) -> Json raise {
     guard team == (common & 17) else { fail("incorrect team support") }
     axis.push(if common == 0 { frames.length() } else { -1 })
     if common == 0 {
+      close_gap(i)
       frames.push(i)
+    } else {
+      if gap_flags == 0 {
+        gap_start = i
+      }
+      gap_flags = gap_flags | common
     }
   }
+  close_gap(axis.length())
   let pos = flight_metric(input.position, frames)
   let sep = flight_metric(input.separation, frames)
   for k, i in frames {
@@ -230,6 +248,7 @@ fn flight_review(input : FlightReview) -> Json raise {
   }
   {
     "axis": @json.to_json(axis),
+    "gaps": Json::array(gaps),
     "position": pos,
     "separation": sep,
     "events": @json.to_json(events),
