@@ -12,7 +12,9 @@ from miluv_fetch import FLIGHTS, fetch, fetch_sensors
 from miluv_localization import (MODES, SOURCE, config, dump, read_estimate, studio_run,
                                 write_reference)
 from miluv_score import paired_summary, verify_comparison, verify_report
-from miluv_sensors import HALF_WINDOW_NS, HEIGHT_BIAS, MAX_HEIGHT_GAP_NS, ROBOTS, _rows, prepare
+from miluv_reliability import observation_flags, write_dashboard, write_flight
+from miluv_sensors import HEIGHT_BIAS, ROBOTS, _rows, prepare
+from miluv_windows import check_geometry, peak_heights, windows
 
 STEP = 100_000_000
 FIXED = (160, 440)  # Original 28 s experiment in units of 100 ms.
@@ -22,7 +24,7 @@ PAIRS = ((0, 1), (0, 2), (1, 2))
 
 def airborne_grid(paths):
     """Estimate takeoff and landing from height only, never from pose or errors."""
-    starts, stops, spikes = [], [], []
+    starts, stops, series = [], [], []
     for i, robot in enumerate(ROBOTS):
         rows = list(_rows(paths[robot]["height"], "range"))
         times = np.array([t for t, _ in rows], dtype=np.int64)
@@ -35,7 +37,7 @@ def airborne_grid(paths):
             raise ValueError(f"no takeoff for {robot}")
         starts.append(air[0])
         stops.append(air[-1])
-        spikes.extend(times[z >= 3.0])
+        series.append((times, z))
     # Trim one second on each side of the joint flight envelope.
     start, end = int(max(starts)) + 10, int(min(stops)) - 10
     if end <= start:
@@ -43,38 +45,7 @@ def airborne_grid(paths):
     ticks = np.arange(min(start, FIXED[0]), max(end, FIXED[1]), dtype=np.int64) * STEP
     airborne = (ticks >= start * STEP) & (ticks < end * STEP)
     fixed = (ticks >= FIXED[0] * STEP) & (ticks < FIXED[1] * STEP)
-    # Conservative padding covers interpolation at the ends of the solver window.
-    bad_height = np.zeros(len(ticks), dtype=bool)
-    for t in spikes:
-        bad_height |= np.abs(ticks - t) <= HALF_WINDOW_NS + MAX_HEIGHT_GAP_NS
-    return ticks, airborne, fixed, bad_height
-
-
-def geometry(packet, ticks):
-    """Check the same necessary support as the native initializer for each robot."""
-    valid = np.ones(len(ticks), dtype=bool)
-    bracketed = np.ones(len(ticks), dtype=bool)
-
-    def xy(p):
-        return p["offset"]["x"], p["offset"]["y"]
-
-    for robot in range(3):
-        links = [r for r in packet["ranges"] if r["a"]["robot"] == robot and r["b"]["robot"] == -1]
-        times = np.array([int(r["time"]) for r in links], dtype=np.int64)
-        left = np.searchsorted(times, ticks - HALF_WINDOW_NS)
-        right = np.searchsorted(times, ticks + HALF_WINDOW_NS)
-        for i, (lo, hi) in enumerate(zip(left, right)):
-            if hi - lo < 5 or times[lo] == times[hi-1]:
-                valid[i] = False
-                continue
-            window = links[lo:hi]
-            bracketed[i] &= times[lo] < ticks[i] < times[hi-1]
-            tags = {xy(link["a"]) for link in window}
-            anchors = {xy(link["b"]) for link in window}
-            # All triples in the five published surveys are non-collinear.
-            if len(tags) < 2 or len(anchors) < 3:
-                valid[i] = False
-    return valid, valid & bracketed
+    return ticks, airborne, fixed, peak_heights(series, ticks)
 
 
 def reference(paths, ticks):
@@ -144,9 +115,10 @@ def replay(cli, path, flight, ticks, reference_tracks, estimates, scores):
 def solve(bench, cli, cache, path, flight):
     path.mkdir(parents=True, exist_ok=False)
     sensors = fetch_sensors(cache, flight)
-    ticks, air, fixed, bad_height = airborne_grid(sensors)
+    ticks, air, fixed, peaks = airborne_grid(sensors)
     packet, counts = prepare(sensors, ticks, flight)
-    supported, bracketed = geometry(packet, ticks)
+    grid = windows(packet, ticks, peaks)
+    supported, bracketed, bad_height = grid.supported, grid.bracketed, grid.bad_height
     record = dict(flight=flight, layout=FLIGHTS[flight]["layout"], source=SOURCE.format(flight),
                   air_s=[ticks[air][0] / 1e9, (ticks[air][-1] + STEP) / 1e9],
                   air_ticks=int(air.sum()), anchor_supported=int((supported & air).sum()),
@@ -155,7 +127,7 @@ def solve(bench, cli, cache, path, flight):
                   bracketed_valid=0, airborne=None, unfiltered=None, fixed=None, bracketed=None)
     if not supported.any():
         record["reason"] = "No joint window with sufficient anchor observations"
-        return record
+        return record, *write_flight(path, flight, ticks, air, grid, observation_flags(grid))
     inputs = path / "solver"
     inputs.mkdir()
     packet["ticks"] = [r for ok, r in zip(supported, packet["ticks"]) if ok]
@@ -165,7 +137,9 @@ def solve(bench, cli, cache, path, flight):
     for m in MODES:
         values = read_estimate(inputs / (m + ".csv"), ticks[supported])
         estimates.append(np.stack([values[r] for r in ROBOTS], axis=1))
-    # Motion capture is accessed only once both estimates cover every eligible tick.
+    check_geometry(inputs / "geometry.csv", grid, packet, ticks, estimates[0])
+    flags = observation_flags(grid)
+    # Load motion capture only after both estimates and the sensor diagnostics are complete.
     truth, valid = reference(fetch(cache, flight), ticks[supported])
     modes = [errors(truth, v) for v in estimates]
     full = valid & air[supported]
@@ -186,7 +160,7 @@ def solve(bench, cli, cache, path, flight):
     if clean.any():
         replay(cli, path, flight, ticks[supported][clean], truth[clean],
                [v[clean] for v in estimates], record["airborne"])
-    return record
+    return record, *write_flight(path, flight, ticks, air, grid, flags, valid, modes)
 
 
 def summary_row(record):
@@ -231,30 +205,44 @@ def write_report(out, records):
     (out / "index.html").write_text(template.replace("__FLIGHTS__", data), encoding="utf8")
 
 
+def write_rows(path, rows):
+    with path.open("w", newline="", encoding="utf8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=rows[0], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("bench", "cli", "cache", "out"):
         parser.add_argument(key, type=Path)
     parser.add_argument("--flight", action="append", choices=FLIGHTS, help="repeat to select flights")
     parser.add_argument("--expect", type=Path, help="check selected rows of a recorded suite.csv")
+    parser.add_argument("--expect-reliability", type=Path, help="check selected rows of reliability.csv")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
     rows = []
     records = []
+    diagnostics, views = [], []
     for flight in dict.fromkeys(args.flight or FLIGHTS):
         folder = args.out / flight
-        record = solve(args.bench.resolve(), args.cli.resolve(), args.cache, folder, flight)
+        record, diagnostic, view = solve(args.bench.resolve(), args.cli.resolve(), args.cache, folder, flight)
+        if diagnostic["scored_samples"] != len(ROBOTS) * record["valid"]:
+            raise ValueError("inconsistent paired diagnostic coverage")
+        diagnostics.append(diagnostic)
+        views.append(view)
         dump(folder / "record.json", record)
         records.append(record)
         rows.append(summary_row(record))
         print(f"{flight}: {record['valid']}/{record['air_ticks']}", flush=True)
-    with (args.out / "suite.csv").open("w", newline="", encoding="utf8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=rows[0], lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
+    write_rows(args.out / "suite.csv", rows)
+    write_rows(args.out / "reliability.csv", diagnostics)
     if args.expect:
         check_rows(rows, args.expect)
+    if args.expect_reliability:
+        check_rows(diagnostics, args.expect_reliability)
     write_report(args.out, records)
+    write_dashboard(args.out, views)
     valid = [row for row in rows if row["valid"]]
     print(f"Scored {len(valid)} of {len(rows)} flights")
     for key in KEYS:

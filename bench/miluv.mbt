@@ -36,6 +36,12 @@ fn miluv(folder : String) -> Unit raise {
     @json.parse(text, reject_duplicate_keys=true),
   )
   let names = ["anchors", "cooperative"]
+  let geometry_path = folder + "/geometry.csv"
+  guard !@fs.path_exists(geometry_path) else { fail("existing UWB output") }
+  let geometry = StringBuilder()
+  geometry.write_string(
+    "t_ns,robot_id,anchor_count,first_dt_ns,last_dt_ns,xy_min,vx,vy,yaw\n",
+  )
   let output = names.map(fn(name) raise {
     guard !@fs.path_exists(folder + "/" + name + ".csv") else {
       fail("existing UWB output")
@@ -92,6 +98,13 @@ fn miluv(folder : String) -> Unit raise {
       })
     }
     let (individual, joint) = locate_window(links)
+    for i in 0..<3 {
+      let g = anchor_geometry(i, individual, links, times, first, t)
+      let base = 5 * i
+      geometry.write_string(
+        "\{t},ifo00\{i+1},\{g.count},\{g.first_dt_ns},\{g.last_dt_ns},\{g.xy_min},\{individual[base+2]},\{individual[base+3]},\{individual[base+4]}\n",
+      )
+    }
     for k, state in [individual, joint] {
       for i, z in tick.heights {
         output[k].write_string(
@@ -106,4 +119,5 @@ fn miluv(folder : String) -> Unit raise {
       output[k].to_string(),
     )
   }
+  @fs.write_string_to_file(geometry_path, geometry.to_string())
 }

@@ -20,6 +20,7 @@ i{display:inline-block;height:7px;background:currentColor;border-radius:3px;vert
 </style></head><body><main>
 <b>MOONEVO　/　MILUV</b>
 <h1>机间测距在不同飞行中有多大帮助？</h1>
+<a href="reliability.html">查看定位可靠性与协同退步 →</a>
 <p>使用同一套定位器和 1 秒滑窗。每次飞行分别用固定锚点与测高求解，再加入机间测距。下表均为独立定位 → 协同定位，误差单位为厘米。</p>
 <nav id="tabs"></nav><p id="rule"></p>
 <div class="tiles" id="summary"></div>
@@ -59,6 +60,7 @@ function detail(f){
   content+='<p>位置误差更小的时刻有 '+data.position.improved_ticks+' 帧，间距误差更小的有 '+data.separation.improved_ticks+' 帧。</p><div class="sheet"><table><thead><tr><th>对象</th><th>RMSE（cm）</th><th>降幅</th></tr></thead><tbody>'+table+'</tbody></table></div>'
   if(mode==='airborne')content+='<a href="'+f.flight+'/miluv.moonevo.json" download="'+f.flight+'.moonevo.json">下载双实验项目 ↓</a><a href="'+f.flight+'/compare/studio.html">查看对比报告 ↗</a>'
  }else content+='<p>此时段没有可供两组同时评分的窗口。</p>'
+ content+='<a href="reliability.html#'+f.flight+'">检查本场观测与定位风险 →</a>'
  $('more').innerHTML=content
 }
 function draw(){

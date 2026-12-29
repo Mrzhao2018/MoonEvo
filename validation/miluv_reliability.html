@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MoonEvo · 协同定位可靠性诊断</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#091322;color:#ebf5ff;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;color-scheme:dark}
+main{max-width:1140px;margin:auto;padding:22px 20px}
+a{color:#85caff;text-underline-offset:3px}
+nav,.line,.group{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+nav,.line{justify-content:space-between}nav,.group{column-gap:14px}
+h1{font-size:clamp(22px,3vw,31px);margin:14px 0 0}
+h2{font-size:16px;margin:0}
+small,footer,nav,.muted{color:#b4c6dc;font-size:13px}
+p{margin:5px 0 14px;color:#b4c6dc}
+.mint{color:#55ead1}.warm{color:#ffc27c}.rose{color:#ff9290}
+select,button,.sheet,article{background:#112238;border:1px solid #2a405a;border-radius:10px}
+select,button{font:inherit;cursor:pointer;padding:7px 12px;color:#ddecff}
+select{font:15px Consolas,monospace;max-width:100%}
+button:enabled:hover,button[aria-pressed=true]{border-color:#51cebd;color:#69f1db;background:#103344}
+button:disabled{opacity:.57;cursor:default}
+:focus-visible{outline:2px solid #80cafb;outline-offset:2px}
+.sheet{margin:14px 0;padding:16px 18px}
+.sheet button{font-size:13px;padding:5px 10px}
+.chart{--label:139px;display:grid;grid-template-columns:var(--label) 1fr;column-gap:13px;row-gap:4px;margin:12px 0;position:relative}
+.scale,.times{display:flex;justify-content:space-between;font-size:12px;color:#a9bdd5}
+.scale{flex-direction:column;align-items:flex-end;line-height:1;height:102px}
+#plot{display:block;height:102px;width:100%;min-width:0;background:#0a192b;touch-action:none;cursor:crosshair}
+button.key{background:#142a43;display:flex;align-items:center;justify-content:space-between;padding:3px 8px;font-size:13px;text-align:left}
+.key[aria-pressed=true]{border-color:var(--color);color:var(--color)}
+.key b{color:var(--color);margin-left:4px}
+.track{align-self:center;background:#1a314b;height:13px;border-radius:2px;position:relative;overflow:hidden;cursor:pointer}
+.track i{position:absolute;height:100%;min-width:2px;background:var(--color)}
+#cursor{grid-column:2;grid-row:1/6;position:absolute;inset:0;z-index:1;pointer-events:none}
+#cursor i{position:absolute;height:100%;width:2px;background:#fff;box-shadow:0 0 4px #07111e;transform:translateX(-1px)}
+.times{grid-column:2}
+#time{color:#f1faff;font:600 18px Consolas,monospace;min-width:75px;text-align:center}
+.details{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+article{padding:15px 18px}
+article p{font-size:14px;margin:9px 0 0}
+dl{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+dt{font-size:13px;color:#a9bdd5}
+dd{font-size:clamp(16px,1.8vw,21px);font-weight:600;margin:1px 0 0}
+footer{margin:14px 0}
+@media(max-width:670px){
+  main{padding:14px 10px;font-size:14px}
+  .sheet,article{padding:12px}
+  .details{grid-template-columns:1fr;gap:10px}
+  .group{column-gap:8px}
+  .chart{--label:105px;column-gap:7px}
+  .sheet button{padding:5px 6px;font-size:12px}
+  .key b{font-size:11px}
+  select{width:100%}
+  .times{font-size:11px}
+}
+</style>
+</head>
+<body>
+<main>
+<nav>
+  <span class="group"><b class="mint">MOONEVO　/　MILUV</b><a href="index.html">返回实飞对比</a></span>
+  <span class="group"><a id="csv" download>本场明细 CSV ↓</a><a href="reliability.csv" download>全场汇总 CSV ↓</a></span>
+</nav>
+<h1>协同定位可靠性诊断</h1>
+<p>锚点测距、几何和测高可以提示风险。判断协同定位是否变差，还需要对照动捕真值。</p>
+<div class="line">
+  <select id="flight" aria-label="选择飞行"></select>
+  <div class="group" id="robots" aria-label="选择飞机">
+    <button>1 号机</button><button>2 号机</button><button>3 号机</button>
+  </div>
+  <span class="muted" id="coverage"></span>
+</div>
+<section class="sheet">
+  <div class="line">
+    <h2>位置误差增量 <small>协同减独立 · 厘米</small></h2>
+    <button id="peak">跳至本机最大增量</button>
+  </div>
+  <small>主表时刻中，<span class="rose">正值表示变差</span>，<span class="mint">负值表示改善</span>。图中超过 ±30 cm 的部分按边界显示，空白表示未计入。</small>
+  <div class="chart" id="chart">
+    <div class="scale"><span>+30 cm</span><span>0</span><span>−30 cm</span></div>
+    <canvas id="plot" tabindex="0" role="slider" aria-label="飞行时间轴，左右方向键逐帧查看" aria-valuemin="0"></canvas>
+    <div id="cursor"><i></i></div>
+  </div>
+  <div class="line">
+    <div class="group">
+      <button id="prev" aria-label="上一帧">−0.1 s</button><output id="time"></output><button id="next" aria-label="下一帧">+0.1 s</button>
+    </div>
+    <div class="group"><span id="filter" class="muted"></span><button id="back">上一处</button><button id="forward">下一处</button></div>
+  </div>
+  <p id="summary"></p>
+  <small>拖动图表逐帧查看，点击色带定位标记。前三行统计本机所有候选帧，协同退步只统计计入主表的帧。</small>
+</section>
+<div class="details" aria-live="polite">
+  <article>
+    <div class="line"><h2>观测预警</h2><small id="support"></small></div>
+    <dl>
+      <div><dt>首末测距相对时刻</dt><dd id="span"></dd></div>
+      <div><dt>几何强度</dt><dd id="geometry"></dd></div>
+      <div><dt>测高峰值</dt><dd id="height"></dd></div>
+    </dl>
+    <p id="notice"></p>
+  </article>
+  <article>
+    <div class="line"><h2>事后核对 · 三维位置误差</h2><small id="score"></small></div>
+    <dl>
+      <div><dt>独立定位</dt><dd id="independent"></dd></div>
+      <div><dt>协同定位</dt><dd id="cooperative"></dd></div>
+      <div><dt>误差增量</dt><dd id="change"></dd></div>
+    </dl>
+    <p id="verdict"></p>
+  </article>
+</div>
+<section class="sheet">
+  <h2>有预警就切回独立定位，值得吗？</h2>
+  <p id="localSwitch"></p>
+  <p id="overallSwitch"></p>
+  <small>只在主表的同一批单机时刻比较位置 RMSE。模拟切换时，单侧测距或几何薄弱的本机采用独立解，其余沿用协同解。此处不修改原轨迹。</small>
+</section>
+<footer>
+  <p>单侧测距指本机在 1 秒窗口内有锚点观测，但未覆盖目标时刻的前后两侧。几何强度取独立解剔除速度与偏航影响后的最小奇异值，低于 0.2 标为薄弱。测高异常指前后各 600 ms 内去偏测高达到 3 m。三机任一测高异常、无法同时定位或缺共同动捕时，主表排除该时刻。无预警也可能变差。</p>
+  Shalaby 等 · <a href="https://doi.org/10.25452/figshare.plus.28386041.v1">MILUV v1</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 离线定位与重采样动捕分析　<a href="https://github.com/Mrzhao2018/MoonEvo/blob/main/docs/miluv-reliability.md">方法与复现</a>
+</footer>
+</main>
+<script>
+const flights=__RELIABILITY__
+const $=id=>document.getElementById(id)
+const scored=r=>!(r[7] & (1|16|32)) && r[8]!==null && r[9]!==null
+const delta=r=>r[9]-r[8]
+const regression=r=>scored(r) && delta(r)>=0.10
+function switchingReport(items){
+  const samples=items.filter(scored)
+  if(!samples.length)return '没有可比较的样本。'
+  const flagged=samples.filter(r=>r[7]&(2|4))
+  const helped=flagged.filter(r=>delta(r)<0).length
+  const rmse=switching=>{
+    const sum=samples.reduce((s,r)=>s+(switching&&(r[7]&(2|4))?r[8]:r[9])**2,0)
+    return (100*Math.sqrt(sum/samples.length)).toFixed(2)
+  }
+  return '共 '+samples.length.toLocaleString()+' 个单机时刻，'+flagged.length+' 个有预警，其中 '+helped+
+    ' 个协同更准。始终协同 '+rmse(false)+' cm，按预警切换 '+rmse(true)+' cm。'
+}
+const tracks=[
+  {name:'单侧测距',color:'#ffc27c',match:r=>r[7]&2},
+  {name:'几何薄弱',color:'#b6a2ff',match:r=>r[7]&4},
+  {name:'测高异常',color:'#77c7ff',match:r=>r[7]&8},
+  {name:'协同退步',color:'#ff9290',match:regression}
+]
+let flight,rows,pos,selected
+const plot=$('plot')
+const buttons=Array.from($('robots').children)
+const signed=x=>(x>0?'+':'')+x.toFixed(1)
+const pct=i=>100*i/Math.max(1,rows.length-1)+'%'
+const clamp=i=>Math.min(rows.length-1,Math.max(0,i))
+const nearest=e=>clamp(Math.round((e.clientX-e.currentTarget.getBoundingClientRect().left)/e.currentTarget.clientWidth*(rows.length-1)))
+const worst=items=>items.reduce((best,r)=>scored(r)&&(!best||delta(r)>delta(best))?r:best,null)
+
+function seek(i){
+  pos=clamp(i)
+  const [t,id,n,a,b,g,h,f,x,y]=rows[pos]
+  $('time').textContent=t.toFixed(1)+' s'
+  $('cursor').firstElementChild.style.left=pct(pos)
+  plot.setAttribute('aria-valuenow',pos)
+  plot.setAttribute('aria-valuetext',$('time').textContent)
+  $('prev').disabled=pos===0
+  $('next').disabled=pos===rows.length-1
+  $('back').disabled=!selected || pos<=selected.starts[0]
+  $('forward').disabled=!selected || pos>=selected.starts.at(-1)
+  $('support').textContent=id+' 号机 · '+n+' 条锚点测距'
+  $('span').textContent=a===null||b===null?'—':signed(a)+' 至 '+signed(b)+' ms'
+  $('geometry').textContent=g===null?'—':g>0&&g<0.001?g.toExponential(3):g.toFixed(3)
+  $('height').textContent=h===null?'—':h.toFixed(2)+' m'
+  const flags=[]
+  if(f&64) flags.push('本机锚点观测不足')
+  else if(f&1) flags.push('其他飞机锚点观测不足')
+  if(f&2) flags.push(a===0&&b===0?'仅目标时刻有测距':a>=0?'缺目标时刻之前的测距':'缺目标时刻之后的测距')
+  if(f&4) flags.push('本机几何薄弱')
+  if(f&8) flags.push('本机测高异常')
+  else if(f&16) flags.push('其他飞机测高异常')
+  $('notice').textContent=flags.length?flags.join('，')+'。':'未见上述观测风险。'
+  $('notice').className=flags.length?'warm':''
+  $('independent').textContent=x===null?'—':(x*100).toFixed(1)+' cm'
+  $('cooperative').textContent=y===null?'—':(y*100).toFixed(1)+' cm'
+  $('change').textContent=x===null||y===null?'—':signed((y-x)*100)+' cm'
+  $('change').className=y>x?'rose':y<x?'mint':''
+  const valid=scored(rows[pos])
+  $('score').textContent=valid?'主表样本':'未计入主表'
+  $('verdict').textContent=!valid?
+    (f&1?'三机无法同时定位。':f&32?'缺少共同动捕真值。':'受测高异常影响，误差仅供排查。'):
+    regression(rows[pos])?'协同比独立多出至少 10 cm，记为一次退步。':
+    y>x?'误差增加不足 10 cm，未达到退步阈值。':y<x?'机间测距减小了本帧的定位误差。':'两组位置误差相等。'
+}
+
+function drawPlot(){
+  const w=plot.width=Math.max(1,Math.round(plot.clientWidth*devicePixelRatio))
+  const h=plot.height=Math.round(plot.clientHeight*devicePixelRatio)
+  const c=plot.getContext('2d')
+  c.fillStyle='#48617d'
+  c.fillRect(0,h/2,w,1)
+  const step=w/Math.max(1,rows.length-1)
+  rows.forEach((r,i)=>{
+    if(!scored(r))return
+    c.fillStyle=delta(r)>0?'#ff9290':'#55ead1'
+    const v=Math.max(-1,Math.min(1,delta(r)/0.3))
+    c.fillRect(i*step-step/2,h/2,Math.max(1,step),-v*h/2)
+  })
+}
+
+function select(track){
+  selected=track
+  for(const t of tracks)t.key.setAttribute('aria-pressed',t===selected)
+  $('filter').textContent=track?track.name+' · '+track.starts.length+' 处':'本机无标记'
+}
+
+for(const t of tracks){
+  t.key=document.createElement('button')
+  t.bar=document.createElement('div')
+  t.key.className='key'
+  t.bar.className='track'
+  for(const el of [t.key,t.bar]){
+    el.style.setProperty('--color',t.color)
+    $('chart').append(el)
+  }
+  t.bar.onclick=e=>jumpToTrack(t,nearest(e))
+  t.key.onclick=()=>jumpToTrack(t,pos)
+}
+const times=document.createElement('div')
+times.className='times'
+$('chart').append(times)
+
+function jumpToTrack(t,target){
+  if(!t.indices.length)return
+  select(t)
+  seek(t.indices.reduce((best,i)=>Math.abs(i-target)<Math.abs(best-target)?i:best))
+}
+
+function showRobot(id,cursor){
+  rows=flight.rows.filter(r=>r[1]===id)
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i+1===id))
+  const valid=rows.filter(scored).length
+  $('localSwitch').textContent='本场 '+id+' 号机　'+switchingReport(rows)
+  $('coverage').textContent='计入主表 '+valid+' / '+rows.length+' 帧'
+  $('peak').disabled=!valid
+  plot.setAttribute('aria-valuemax',rows.length-1)
+  times.textContent=''
+  for(const row of [rows[0],rows[Math.floor(rows.length/2)],rows.at(-1)]){
+    const label=document.createElement('span')
+    label.textContent=row[0].toFixed(1)+' s'
+    times.append(label)
+  }
+  for(const t of tracks){
+    t.indices=[]
+    t.starts=[]
+    t.bar.textContent=''
+    rows.forEach((r,i)=>{
+      if(!t.match(r))return
+      t.indices.push(i)
+      if(!i||!t.match(rows[i-1]))t.starts.push(i)
+      if(i+1===rows.length||!t.match(rows[i+1])){
+        const marker=document.createElement('i')
+        marker.style.left='min('+pct(t.starts.at(-1))+', calc(100% - 2px))'
+        marker.style.width=pct(i-t.starts.at(-1)+1)
+        t.bar.append(marker)
+      }
+    })
+    t.key.textContent=t.name
+    const count=document.createElement('b')
+    count.textContent=t.indices.length
+    t.key.append(count)
+    t.key.disabled=!t.indices.length
+  }
+  const lost=rows.filter(regression)
+  const warned=lost.filter(r=>r[7]&(2|4)).length
+  $('summary').textContent=!valid?'本场无共同评分时刻，只显示观测情况。':
+    '主表中有 '+lost.length+' 帧协同误差增加至少 10 cm，其中 '+warned+' 帧有本机单侧测距或几何预警。'
+  select(regression(rows[cursor])?tracks.at(-1):tracks.find(t=>t.indices.includes(cursor))||tracks.find(t=>t.indices.length))
+  seek(cursor)
+  drawPlot()
+}
+
+function showFlight(f){
+  flight=f
+  $('flight').value=f.flight
+  $('csv').href=encodeURIComponent(f.flight)+'/reliability.csv'
+  const r=worst(f.rows)||f.rows[0]
+  showRobot(r[1],Math.floor(f.rows.indexOf(r)/3))
+}
+
+buttons.forEach((button,i)=>button.onclick=()=>showRobot(i+1,pos))
+$('prev').onclick=()=>seek(pos-1)
+$('next').onclick=()=>seek(pos+1)
+$('back').onclick=()=>seek(selected.starts.filter(i=>i<pos).at(-1))
+$('forward').onclick=()=>seek(selected.starts.find(i=>i>pos))
+$('peak').onclick=()=>seek(rows.indexOf(worst(rows)))
+plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);seek(nearest(e))}
+plot.onpointermove=e=>{if(plot.hasPointerCapture(e.pointerId))seek(nearest(e))}
+plot.onkeydown=e=>{
+  const moves={ArrowLeft:pos-1,ArrowDown:pos-1,ArrowRight:pos+1,ArrowUp:pos+1,Home:0,End:rows.length-1}
+  if(e.key in moves){e.preventDefault();seek(moves[e.key])}
+}
+for(const f of flights)$('flight').add(new Option(f.flight,f.flight))
+const allRows=flights.flatMap(f=>f.rows)
+$('overallSwitch').textContent='全部所选飞行　'+switchingReport(allRows)
+const peak=worst(allRows)
+const initial=flights.find(f=>f.rows.includes(peak))||flights[0]
+function readHash(){
+  showFlight(flights.find(f=>f.flight===location.hash.slice(1))||initial)
+}
+$('flight').onchange=()=>{location.hash=$('flight').value}
+window.addEventListener('hashchange',readHash)
+readHash()
+new ResizeObserver(drawPlot).observe(plot)
+</script>
+</body>
+</html>

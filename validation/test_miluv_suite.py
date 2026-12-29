@@ -8,7 +8,8 @@ import numpy as np
 
 from miluv_fetch import FLIGHTS, anchors
 from miluv_score import _axis
-from miluv_suite import airborne_grid, compare, geometry, KEYS, reference, ROBOTS, STEP
+from miluv_suite import airborne_grid, compare, KEYS, reference, ROBOTS, STEP
+from miluv_windows import HEIGHT_LIMIT_M, windows
 
 
 class FlightTests(unittest.TestCase):
@@ -36,13 +37,14 @@ class FlightTests(unittest.TestCase):
 
         rows = [link(i, n) for n in range(5) for i in range(3)]
         ticks = np.array([-1, 0, 2, 5, 6], dtype=np.int64)*STEP
-        valid, interior = geometry(dict(ranges=rows), ticks)
-        np.testing.assert_equal(valid, [False, True, True, True, False])
-        np.testing.assert_equal(interior, [False, False, True, False, False])
-        self.assertFalse(geometry(dict(ranges=rows[:-1]), ticks)[0].any())
+        peaks = np.ones((len(ticks), 3))
+        grid = windows(dict(ranges=rows), ticks, peaks)
+        np.testing.assert_equal(grid.supported, [False, True, True, True, False])
+        np.testing.assert_equal(grid.bracketed, [False, False, True, False, False])
+        self.assertFalse(windows(dict(ranges=rows[:-1]), ticks, peaks).supported.any())
         for row in rows:
             row["a"]["offset"]["x"] = 0
-        self.assertFalse(geometry(dict(ranges=rows), ticks)[0].any())
+        self.assertFalse(windows(dict(ranges=rows), ticks, peaks).supported.any())
 
     def test_shared_air_envelope_and_range_spike(self):
         with TemporaryDirectory() as directory:
@@ -55,7 +57,8 @@ class FlightTests(unittest.TestCase):
                         h = 1.0 if 10 + 5*i <= j <= 90 - 5*i else 0.2
                         stream.write(f"{j/10},{12.0 if i == 0 and j == 50 else h}\n")
                 paths[name] = dict(height=path)
-            ticks, air, fixed, bad = airborne_grid(paths)
+            ticks, air, fixed, peaks = airborne_grid(paths)
+            bad = (peaks >= HEIGHT_LIMIT_M).any(axis=1)
             np.testing.assert_equal(ticks[air], np.arange(30, 70)*STEP)
             np.testing.assert_equal(ticks[bad], np.arange(44, 57)*STEP)
             np.testing.assert_equal(ticks[fixed], np.arange(160, 440)*STEP)
