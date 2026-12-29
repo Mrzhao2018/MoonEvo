@@ -28,6 +28,10 @@
 
 [完整结果与复现命令](docs/benchmark.md) · [逐轮计时](docs/suite-runs.csv) · [交互报告（下载后打开）](docs/benchmark.html) · [精度验证](#验证)
 
+### 真实三机定位 · 机间测距有多大帮助
+
+在 [MILUV 三机实飞基准](docs/miluv.md) 中，MoonBit 用固定锚点测距和高度逐机定位，再加入机间测距联合求解。对同一段 28 秒飞行的 840 个位置样本，直接与动捕对照，全队位置 RMSE 从 **15.75 cm 降至 12.33 cm**，三对飞机的间距 RMSE 从 **13.53 cm 降至 6.73 cm**。两组都采用离线滑窗。按文档从 main 生成 Studio 项目，可逐帧检查哪些时刻改善、哪些时刻变差。
+
 ![MoonEvo Studio 十机穿越窄道，9 号机在 4.60 秒出现最大横向偏差](docs/studio-browser.png)
 
 ## 浏览器快速开始
@@ -174,7 +178,7 @@ Studio 可以分别选择参考与估计格式。CLI 在 JSON 的 reference 和 
 ![异步变道的采样与有效时移窗口](docs/studio-sampling.png)
 
 - [TUM RGB-D 与 evo 逐帧对照](docs/tum.md) 覆盖两组公开参考与估计轨迹，共 2959 个匹配位姿。两边分别拟合刚体变换，逐帧核对平移 APE 和 RPE。
-- [MILUV 三机验证](docs/miluv.md) 包含降采样重建和异步丢帧两组实验。给公开动捕轨迹注入三种时移，每组 9 个轴中 8 个有结果，另一个留空。具体条件与复现命令见链接。
+- [MILUV 异步丢帧实验](docs/miluv.md#v08-异步采样与丢帧实验)给公开动捕轨迹注入三种时移，每组 9 个轴中 8 个有结果，另一个留空。
 
 ### 从超限事件跳回现场
 
@@ -373,7 +377,7 @@ node validation/wasm.cjs out/check
 ```
 
 - 原生与 WasmGC 在四组合成实验和一组 CSV 配置上对照 112,037 行结果。时间戳、有效性、来源和缺测原因逐行比对，数值容差为绝对 1e-8 加相对 1e-8。
-- [MILUV 三机动捕留出实验](docs/miluv.md)比较两种降采样步长的重建误差，使用 2,517 个相同的评估时刻。它不衡量独立定位算法的精度。
+- [MILUV 三机验证](docs/miluv.md)逐帧核对传感器定位的三维位置与机对间距，提供[结果记录](docs/miluv-localization.json)和独立 SciPy 求解脚本。另用 2,517 个留出时刻比较两种动捕降采样步长的重建误差。
 - [原生基线与独立数值验证](docs/validation.md)包含 NumPy、SciPy、evo 的复现命令及性能记录。
 
 ## English quick start

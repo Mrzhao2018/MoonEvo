@@ -26,7 +26,7 @@ EuRoC V1_02 在 evo 近邻模式下有 794 个有效帧，评估窗口有效率�
 
 ## 公开三机动捕
 
-[MILUV 复现步骤与数据许可](miluv.md)列出了两套实验的处理方式。每组分别检查 3 个成员。
+[MILUV 复现步骤与数据许可](miluv.md)列出了以下两套动捕实验的处理方式。每组分别检查 3 个成员。
 
 - 步长 10、20 的降采样重建各有 2,517 个完整评估时刻。ifo002、ifo003 参考输入分别有 1 和 6 处长间隔。未出现插值越界或窗口缺口。
 - 异步实验在公开动捕轨迹上人为注入 −200、0、+350 ms 的时移，并删除连续 10 个估计样本。各组每机均检出 1 处 548 ms 长间隔，按零起算定位到第 470–479 帧，550 / 560 帧有效。
@@ -41,4 +41,4 @@ moon build --target native --release
 python validation/public_diagnostics.py _build/native/release/build/cmd/cmd.exe out/suite-cache out/diagnostics
 ```
 
-输出包含汇总 `out/diagnostics/diagnostics.json`、各组配置和逐次报告。首次运行下载公开文件，之后可用已校验的缓存离线复现。[公开轨迹工作流](../.github/workflows/public.yml)也执行这项检查。MILUV 另行运行，原始轨迹和生成的报告均不入库。
+输出包含汇总 `out/diagnostics/diagnostics.json`、各组配置和逐次报告。首次运行下载公开文件，之后可用已校验的缓存离线复现。[公开轨迹工作流](../.github/workflows/public.yml)执行这项检查和 MILUV 三机定位。上述动捕降采样与时移注入实验另行运行，原始轨迹和生成的逐帧报告均不入库。

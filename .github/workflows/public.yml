@@ -14,6 +14,12 @@ on:
       - 'validation/pose_suite.py'
       - 'validation/sync_suite.py'
       - 'validation/tum_benchmark.py'
+      - 'validation/miluv*.py'
+      - 'validation/test_miluv_sensors.py'
+      - 'validation/miluv_studio.cjs'
+      - 'bench/miluv.mbt'
+      - 'bench/uwb*.mbt'
+      - 'docs/miluv-localization.json'
 permissions:
   contents: read
 
@@ -27,7 +33,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
-      - run: python -m pip install -r validation/requirements.txt
+      - run: python -m pip install -r validation/requirements.txt requests
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
       - run: moon update
       - shell: pwsh
@@ -35,6 +41,14 @@ jobs:
           . ./scripts/env.ps1
           moon build --target native --release
       - run: moon build browser --target wasm-gc --release
+      - name: Check sensor isolation and three-robot localization on MILUV
+        run: |
+          python validation/test_miluv_sensors.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python validation/miluv_localization.py _build/native/release/build/bench/bench.exe _build/native/release/build/cmd/cmd.exe out/miluv-cache out/miluv-uwb --expect docs/miluv-localization.json
+      - run: node browser/build.cjs
+      - name: Replay both MILUV runs offline and compare with the native CLI
+        run: node validation/miluv_studio.cjs out/MoonEvo-Studio.html out/miluv-uwb
       - name: Compare seven fixed pose pairs with evo
         run: python validation/pose_suite.py _build/native/release/build/bench/bench.exe out/suite-cache out/pose
       - name: Check timestamp association and conflicting matches

@@ -1,0 +1,88 @@
+{
+  "source": "Shalaby et al., MILUV v1, default_3_random_0, https://doi.org/10.25452/figshare.plus.28386041.v1",
+  "license": "CC BY 4.0",
+  "engine": "1.1.0",
+  "evaluation_ns": [
+    "16000000000",
+    "44000000000"
+  ],
+  "step_ns": "100000000",
+  "sensor_counts": {
+    "ticks": 280,
+    "window_ns": [
+      "15500000000",
+      "44400000000"
+    ],
+    "ranges": 2475,
+    "anchor_ranges": 1488,
+    "peer_ranges": 987,
+    "by_robot": {
+      "ifo001": {
+        "anchor_ranges": 494,
+        "peer_ranges": 326,
+        "recipient_copies": 329,
+        "height_bracket_max_ns": 48000336
+      },
+      "ifo002": {
+        "anchor_ranges": 499,
+        "peer_ranges": 332,
+        "recipient_copies": 327,
+        "height_bracket_max_ns": 50000191
+      },
+      "ifo003": {
+        "anchor_ranges": 495,
+        "peer_ranges": 329,
+        "recipient_copies": 331,
+        "height_bracket_max_ns": 50999403
+      }
+    },
+    "by_pair": {
+      "ifo001|ifo002": 327,
+      "ifo001|ifo003": 328,
+      "ifo002|ifo003": 332
+    }
+  },
+  "mocap_max_bracket_ns": {
+    "ifo001": 21059990,
+    "ifo002": 39005756,
+    "ifo003": 32723188
+  },
+  "rmse_m": {
+    "anchors": {
+      "raw:ifo001": 0.13457166816942132,
+      "raw:ifo002": 0.17554287347791872,
+      "raw:ifo003": 0.1596973409494264,
+      "distance_abs:ifo001|ifo002": 0.12302893215285744,
+      "distance_abs:ifo001|ifo003": 0.14125821387893714,
+      "distance_abs:ifo002|ifo003": 0.14094378316263292,
+      "raw:team": 0.1575098674254016
+    },
+    "cooperative": {
+      "raw:ifo001": 0.09126665713299977,
+      "raw:ifo002": 0.1244571599098255,
+      "raw:ifo003": 0.14756691833807384,
+      "distance_abs:ifo001|ifo002": 0.07280222002191691,
+      "distance_abs:ifo001|ifo003": 0.06585472741823671,
+      "distance_abs:ifo002|ifo003": 0.06281215715203638,
+      "raw:team": 0.12328176770424214
+    }
+  },
+  "comparison": {
+    "position": {
+      "anchors_rmse_m": 0.1575098674254016,
+      "cooperative_rmse_m": 0.12328176770424215,
+      "reduction_percent": 21.730765367681016,
+      "improved_ticks": 214,
+      "worse_ticks": 66,
+      "tied_ticks": 0
+    },
+    "separation": {
+      "anchors_rmse_m": 0.13534542369696786,
+      "cooperative_rmse_m": 0.06728639151552607,
+      "reduction_percent": 50.285432874201064,
+      "improved_ticks": 219,
+      "worse_ticks": 61,
+      "tied_ticks": 0
+    }
+  }
+}

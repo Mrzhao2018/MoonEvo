@@ -1,4 +1,5 @@
-"""Extract only verified trajectory members of MILUV default_3_random_0."""
+"""Fetch selected, checksum-pinned CSVs from MILUV v1 default_3_random_0."""
+import hashlib
 import io
 from pathlib import Path
 import zipfile
@@ -11,9 +12,16 @@ URL = "https://ndownloader.figshare.com/files/52291625"
 class Archive(io.RawIOBase):
     def __init__(self):
         import requests
+        from urllib3.util.retry import Retry
         self.session = requests.Session()
+        retry = Retry(total=3, backoff_factor=1, status_forcelist=(429, 500, 502, 503, 504))
+        self.session.mount("https://", requests.adapters.HTTPAdapter(max_retries=retry))
         self.start = self.pos = 0
         self.data = b""
+
+    def close(self):
+        self.session.close()
+        super().close()
 
     def tell(self):
         return self.pos
@@ -56,26 +64,59 @@ CHECKSUMS = {
 }
 
 
-def fetch(root):
-    import hashlib
-    paths = {k: root / "default_3_random_0" / k / "mocap.csv" for k in CHECKSUMS}
-    if not all(p.exists() for p in paths.values()):
-        with zipfile.ZipFile(Archive()) as z:
-            for k, path in paths.items():
-                if path.exists():
-                    continue
+SENSOR_CHECKSUMS = {
+    "ifo001": {
+        "uwb_range": "a51e478dd532d9c71d9c935e1784c457838ecbe6d26b8107550009beaf39c0c0",
+        "height": "b11993f1e86034ba0006cb46b47cd38e7fec4c27772e79d8afe6a2ba2d6bbaee",
+    },
+    "ifo002": {
+        "uwb_range": "9fad37756da0a013d8f3ebc510308789877be77090cfdd88bc27a5059680420c",
+        "height": "4d4a449cbcfac68d21fed1a8f665defb82502343bca754b8a824ed6518e924d2",
+    },
+    "ifo003": {
+        "uwb_range": "eb78af3641f967f0bdbfdaff58dc652cea69202cc31f0dcda7416225d0e426e6",
+        "height": "7b8e071c88f06e38ff4627de063a1b9a673407b90bdccefde9013cc3000ae2be",
+    },
+}
+MAX_BYTES = {"mocap": 2_000_000, "uwb_range": 2_500_000, "height": 100_000}
+
+
+def _fetch(root, checksums):
+    paths = {}
+    missing = []
+    for robot, members in checksums.items():
+        paths[robot] = {}
+        for name, digest in members.items():
+            path = root / "default_3_random_0" / robot / (name + ".csv")
+            paths[robot][name] = path
+            limit = MAX_BYTES[name]
+            if not path.exists():
+                missing.append((path, digest, limit))
+            elif path.stat().st_size > limit or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                raise ValueError(f"unexpected data in {path}")
+    if missing:
+        with Archive() as archive, zipfile.ZipFile(archive) as z:
+            for path, digest, limit in missing:
                 entry = z.getinfo(path.relative_to(root).as_posix())
-                if entry.file_size > 2_000_000:
-                    raise ValueError("unexpected CSV size")
-                data = z.read(entry)
-                if hashlib.sha256(data).hexdigest() != CHECKSUMS[k]:
-                    raise ValueError("unexpected MILUV revision")
+                if entry.file_size > limit or entry.compress_size > limit:
+                    raise ValueError(f"unexpected CSV size for {entry.filename}")
+                data = z.read(entry)  # zipfile also checks the member CRC.
+                if hashlib.sha256(data).hexdigest() != digest:
+                    raise ValueError(f"unexpected MILUV revision for {entry.filename}")
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(data)
-    for k, path in paths.items():
-        if hashlib.sha256(path.read_bytes()).hexdigest() != CHECKSUMS[k]:
-            raise ValueError(f"unexpected data in {path}")
+                with path.open("xb") as stream:
+                    stream.write(data)
     return paths
+
+
+def fetch(root):
+    paths = _fetch(root, {k: {"mocap": digest} for k, digest in CHECKSUMS.items()})
+    return {k: members["mocap"] for k, members in paths.items()}
+
+
+def fetch_sensors(root):
+    """Return active UWB and height CSV paths, without accessing motion capture."""
+    return _fetch(root, SENSOR_CHECKSUMS)
 
 
 if __name__ == "__main__":

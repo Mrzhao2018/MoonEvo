@@ -1,8 +1,61 @@
-# MILUV 三机轨迹重建基准
+# MILUV 三机定位与轨迹重建基准
 
-数据来自 Shalaby 等人的 [MILUV v1](https://doi.org/10.25452/figshare.plus.28386041.v1)，许可 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。实验 default_3_random_0。仅提取 ifo001、ifo002、ifo003 的 mocap.csv。原始文件不入库。参考[开发套件](https://github.com/decargroup/miluv)的字段顺序，秒按十进制就近取整至纳秒，位置用米，四元数 xyzw。使用动捕刚体坐标系，不推断相机或机体外参。
+数据来自 Shalaby 等人的 [MILUV v1](https://doi.org/10.25452/figshare.plus.28386041.v1)，许可 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。取 `default_3_random_0` 的 ifo001、ifo002、ifo003。下文的定位实验从传感器计算估计轨迹，后两项实验从动捕生成测试输入。原始数据和含轨迹的项目文件只在本地生成。
 
-## 复现
+## 加入机间测距，三机定位能改善多少
+
+两组都使用固定锚点的超宽带（UWB）测距和测高仪。Anchors 逐机求解，Cooperative 在此基础上加入机间测距，三机联合求解。每组都用 **280 个共同时间戳**，在原始世界系下直接与动捕对照。全部 840 个位置和 840 个机对间距均有效。
+
+| RMSE，单位 cm | Anchors | Cooperative | 降幅 |
+|---|---:|---:|---:|
+| **全队三维位置** | **15.75** | **12.33** | **21.73%** |
+| ifo001 | 13.46 | 9.13 | 32.18% |
+| ifo002 | 17.55 | 12.45 | 29.10% |
+| ifo003 | 15.97 | 14.76 | 7.60% |
+| **全部机对间距** | **13.53** | **6.73** | **50.29%** |
+| ifo001 与 ifo002 | 12.30 | 7.28 | 40.83% |
+| ifo001 与 ifo003 | 14.13 | 6.59 | 53.38% |
+| ifo002 与 ifo003 | 14.09 | 6.28 | 55.43% |
+
+每个时刻先求三架机的位置均方误差，或三个机对的间距均方误差，再对全部时刻取平均并开方。间距误差是两个机体中心的估计距离减去动捕距离，不等同于天线之间的测距残差。按未舍入数值计算降幅。[完整结果](miluv-localization.json)中，联合求解有 214 个时刻的全队位置误差更小，另 66 个更大。间距分别为 219 和 61 个时刻。
+
+### 从源码复现
+
+在仓库根目录运行。下面使用 Windows PowerShell 和 Python 3.10，需先按[原生工具](../README.md#原生工具)配置 MoonBit 和 C 编译器。使用当前 main 的 `bench`，输出目录 `out/miluv-uwb` 须不存在。
+
+~~~powershell
+. ./scripts/env.ps1
+moon update
+moon build --target native --release
+python -m pip install -r validation/requirements.txt requests
+python validation/test_miluv_sensors.py
+python validation/miluv_localization.py _build/native/release/build/bench/bench.exe _build/native/release/build/cmd/cmd.exe out/miluv-cache out/miluv-uwb --expect docs/miluv-localization.json
+~~~
+
+[下载器](../validation/miluv_fetch.py)通过 HTTP Range 按需获取 ZIP 中的 9 个 CSV，核对 CRC 和固定的 SHA-256。可预先在 `out/miluv-cache/default_3_random_0/ifo00N/` 分别放入 `uwb_range.csv`、`height.csv`、`mocap.csv`，缓存命中时会核对哈希并离线复用。输出包括两份估计、参考 CSV、配置、逐帧报告、`compare/studio.html` 和 `validation.json`。
+
+在 [MoonEvo Studio](https://mrzhao2018.github.io/MoonEvo/) 选择 **实验项目 → 打开项目文件**，载入输出目录的 `miluv.moonevo.json`。勾选两组点 **对比所选** 查看三机位置误差。点各自的 **复算** 可看机对间距和轨迹。Studio 复算导出的轨迹指标，定位求解由原生基准完成。可以先看两个时刻（括号内为距首帧的时间）。
+
+- **40.0 秒（+24.0 秒）**，ifo002 位置误差从 81.49 cm 降到 19.06 cm。
+- **37.0 秒（+21.0 秒）**，ifo001 位置误差从 13.84 cm 增至 23.53 cm。
+
+### 估计器能看到什么
+
+1. [传感器提取脚本](../validation/miluv_sensors.py)只取主动测距的 `timestamp,from_id,to_id,range` 和测高的 `timestamp,range`。秒按十进制就近取整至纳秒。使用已校准的 `range`，排除 `gt_range`、偏差、动捕位置和四元数列。按发起端去重，保留 1,488 条锚点和 987 条机间测距，排除 987 条接收端副本。
+2. 采用 [MILUV 开发套件的标定](https://github.com/decargroup/miluv/tree/399ad46f4e6e88c3c98b40aae33fe8e2c6719cff/config)（[MIT 许可](../third_party/miluv/LICENSE)）。实验对应锚点布局 0，六个锚点位于 Vicon 世界系，每架机有两个机体系天线偏移。高度取测高读数减去各机固定偏差，按测距时刻和输出时刻线性插值。拒绝外推或跨越超过 100 ms 的测高缺口。
+3. [MoonBit 定位器](../bench/uwb.mbt)只读 `observations.json`。在 [16, 44) 秒以 10 Hz 输出机体中心位置。每个时刻 t 独立使用 [t − 0.5, t + 0.5) 秒的观测。窗口内水平匀速、偏航恒定，横滚和俯仰近似为零。天线位置由中心位置、速度、测量时间和按偏航旋转的天线偏移计算。两组共用实测高度。
+4. 以锚点距离平方差估计水平初值，速度从零开始，偏航从四个相隔 90° 的初值分别优化。逐机取代价最小的解，再以它为起点加入机间约束。两组都用 10 cm 尺度的伪 Huber 损失和阻尼高斯–牛顿迭代，每次拟合最多 80 步。只导出位置，速度和偏航用于拟合。
+5. [评分脚本](../validation/miluv_localization.py)在两份估计写完且覆盖全部时刻后才加载动捕，按相同时刻线性插值，最大允许跨度 50 ms。禁用配准和时间偏移，缺帧即失败。[NumPy 复核](../validation/miluv_score.py)逐帧检查位置、有符号及绝对间距误差，复核统计量和共同时间轴，绝对和相对容差均为 1e−9。`--expect` 另检查传感器计数、覆盖和 14 项 RMSE，跨构建容差为 1e−5 m。
+
+### 独立求解与适用范围
+
+可选运行 `python validation/miluv_scipy.py out/miluv-uwb`，用 SciPy 数值差分重新拟合全部窗口。它只根据观测初始化，求解后再与 MoonBit 输出比较。使用 SciPy 1.15.3 时，联合解 840 个水平位置的最大差为 1.14 微米。逐机解中 838 个相差不到 0.1 mm，ifo002 在 40.1、40.2 秒分别相差约 1.47、1.92 m。两种优化器在这两个窗口找到了不同的局部解。以上是**求解器之间的差异**。评分保留 MoonBit 全部输出，未根据真值选解或删帧。
+
+本实验使用[上游预处理](https://github.com/decargroup/miluv/blob/399ad46f4e6e88c3c98b40aae33fe8e2c6719cff/preprocess/process_uwb.py)后的观测和标定，不能排除上游校准或筛选对动捕信息的依赖。结果仅描述这段 28 秒飞行的离线定位。窗口相互重叠并使用未来观测，不能外推到实时精度、控制性能或其他飞行，也不用于复现或排名[官方 EKF](https://www.decar.ca/miluv/docs/examples/ekf/)。
+
+## 仅动捕的留出重建
+
+以下实验仅提取三机的 `mocap.csv`，位置用米，四元数 xyzw。使用动捕刚体坐标系，不推断相机或机体外参。
 
 从仓库根目录在安装 validation/requirements.txt 的 Python 环境运行，首次联网下载还需 requests。输出目录须不存在。
 
@@ -14,7 +67,7 @@ python validation/miluv.py _build/native/release/build/cmd/moonevo.exe out/miluv
 
 下载器通过 HTTP Range 读取 ZIP 目录和指定成员，核对 CRC 和各 CSV 的 SHA-256。也可将手动下载的三个文件放到 out/miluv-cache/default_3_random_0/ifo00N/mocap.csv 后离线运行。脚本写出转换数据、配置、MoonBit 报告、validation.json 及 compare/studio.html。
 
-## 方法与边界
+### 方法与边界
 
 取 [15,45) 秒三机轨迹，各自保留每第 10 或 20 个样本，两组都从首个样本开始。以 ifo001 的 [16,44) 秒为轴，排除与任一保留样本重合的时刻。其余两台机器人的参考值从完整动捕序列插值。MoonEvo 禁用配准，位置线性插值、姿态 SLERP，端点最大跨度 300 ms。独立使用 NumPy 和 SciPy 复算每机位置、三对相对位置及角度，逐帧检查时间戳和数值，绝对与相对容差均为 1e-8。
 
