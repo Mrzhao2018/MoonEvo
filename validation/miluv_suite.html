@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MoonEvo · MILUV 多场景实飞验证</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091322;color:#ebf5ff;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1140px;margin:auto;padding:34px 20px}h1{font-size:clamp(22px,3vw,32px);margin:6px 0}h2{font-size:17px}
+small,p{color:#b4c6dc}a{color:#81c7ff}b,.good{color:#55ead1}.bad{color:#ffb06d}
+nav,.tiles{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 8px}
+button,.tile,.sheet{background:#112238;border:1px solid #2a405a;border-radius:11px}
+button{padding:9px 14px;color:#c9d9eb;font:inherit;cursor:pointer}button:hover,button[aria-pressed=true]{border-color:#50daca;color:#69f1db;background:#103344}
+.tile{flex:1;padding:14px 18px;min-width:155px}.tile b{display:block;font:600 25px/1.45 Consolas,monospace}
+.sheet{overflow:auto;margin:14px 0}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap}
+td,th{padding:12px 16px;border-bottom:1px solid #253d55}th{color:#a9bdd5;font-size:13px}td:first-child,th:first-child{text-align:left}tr:last-child td{border:0}
+tr:hover{background:#17314a}.pick{background:transparent;border:0;padding:0;color:#bfe1ff;font:14px Consolas,monospace}
+.pick[aria-pressed=true]{color:#5afae1;background:none;text-decoration:underline;text-underline-offset:5px}
+i{display:inline-block;height:7px;background:currentColor;border-radius:3px;vertical-align:middle}
+.bar{display:inline-flex;width:95px;background:#263a51;border-radius:4px;margin-right:10px}
+#more{border-left:3px solid #48d8c6;padding:0 15px}#more a{margin-right:14px}
+@media(max-width:600px){main{padding:16px 10px}.tile{padding:11px;min-width:135px}.tile b{font-size:21px}button,td,th{padding:8px;font-size:13px}.bar{display:none}}
+</style></head><body><main>
+<b>MOONEVO　/　MILUV</b>
+<h1>机间测距在不同飞行中有多大帮助？</h1>
+<p>使用同一套定位器和 1 秒滑窗。每次飞行分别用固定锚点与测高求解，再加入机间测距。下表均为独立定位 → 协同定位，误差单位为厘米。</p>
+<nav id="tabs"></nav><p id="rule"></p>
+<div class="tiles" id="summary"></div>
+<h2>各次飞行的 RMSE　<small>点击名称查看单机和机对</small></h2>
+<div class="sheet"><table><thead><tr><th>飞行</th><th>有效帧 / 候选帧</th><th>位置</th><th>降幅</th><th>机间距</th><th>降幅</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="more"></div>
+<p>各次飞行等权计算降幅中位数。缺乏锚点观测的窗口无法定位，不能计为零误差。仅“共同飞行段”导出工作台项目。</p>
+<small>Shalaby 等 · <a href="https://doi.org/10.25452/figshare.plus.28386041.v1">MILUV v1</a> · CC BY 4.0　<a href="suite.csv">下载明细 CSV</a>　<a href="https://github.com/Mrzhao2018/MoonEvo/blob/main/docs/miluv-suite.md">方法与复现</a></small>
+</main>
+<script>
+const flights=__FLIGHTS__
+const tabs={
+ airborne:['共同飞行段','按测高确定三机共同飞行时段。剔除动捕缺口、锚点不足和异常测高附近的窗口。','valid'],
+ fixed:['固定 16–44 秒','沿用在线案例的时间范围，保留测高异常。部分飞行在这段时间尚未完全起飞。','fixed_valid'],
+ unfiltered:['保留测高异常','同一飞行段，保留极端测高及其相邻窗口，检查结果受传感器异常影响的程度。','mocap_supported'],
+ bracketed:['前后都有测距','诊断性复核。在共同飞行段的基础上，要求各机在目标时刻前后均有锚点观测。','bracketed_valid']
+}
+const $=id=>document.getElementById(id)
+const cm=v=>(100*v).toFixed(2), pair=(a,b)=>cm(a)+' → '+cm(b)
+const format=v=>'<span class="'+(v>=0?'good':'bad')+'"><span class="bar"><i style="width:'+Math.min(100,Math.abs(v))+'%"></i></span>'+v.toFixed(2)+'%</span>'
+const tile=(label,v)=>'<div class="tile"><small>'+label+'</small><b>'+v+'</b></div>'
+let mode='airborne',selected=flights.find(f=>f.flight.startsWith('noAprilTags'))||flights[0]
+function detail(f){
+ selected=f
+ for(const b of $('rows').querySelectorAll('button'))b.setAttribute('aria-pressed',b.textContent===f.flight)
+ const data=f[mode]
+ let content='<h2>'+f.flight+'</h2>'
+ if(data){
+  let table=''
+  for(const [key,ids] of [['position',['1 号机','2 号机','3 号机']],['separation',['1 ↔ 2','1 ↔ 3','2 ↔ 3']]]){
+   const m=data[key]
+   ids.forEach((name,i)=>{
+    const a=m.anchors_by_id_m[i],b=m.cooperative_by_id_m[i]
+    table+='<tr><td>'+name+'</td><td>'+pair(a,b)+'</td><td>'+format(100*(1-b/a))+'</td></tr>'
+   })
+  }
+  content+='<p>位置误差更小的时刻有 '+data.position.improved_ticks+' 帧，间距误差更小的有 '+data.separation.improved_ticks+' 帧。</p><div class="sheet"><table><thead><tr><th>对象</th><th>RMSE（cm）</th><th>降幅</th></tr></thead><tbody>'+table+'</tbody></table></div>'
+  if(mode==='airborne')content+='<a href="'+f.flight+'/miluv.moonevo.json" download="'+f.flight+'.moonevo.json">下载双实验项目 ↓</a><a href="'+f.flight+'/compare/studio.html">查看对比报告 ↗</a>'
+ }else content+='<p>此时段没有可供两组同时评分的窗口。</p>'
+ $('more').innerHTML=content
+}
+function draw(){
+ const valid=flights.filter(f=>f[mode]),field=tabs[mode][2]
+ $('tabs').innerHTML=Object.entries(tabs).map(([k,t])=>'<button data-key="'+k+'" aria-pressed="'+(mode===k)+'">'+t[0]+'</button>').join('')
+ $('rule').textContent=tabs[mode][1]
+ const summary=key=>{
+  const a=valid.map(f=>f[mode][key].reduction_percent).sort((a,b)=>a-b)
+  return a.length?((a[Math.floor(a.length/2)]+a[Math.floor((a.length-1)/2)])/2).toFixed(2)+'%':'—'
+ }
+ $('summary').innerHTML=tile('可评分飞行',valid.length+' / '+flights.length)+tile('有效时刻',valid.reduce((n,f)=>n+f[field],0).toLocaleString())+tile('位置降幅中位数',summary('position'))+tile('间距降幅中位数',summary('separation'))
+ $('rows').innerHTML=flights.map((f,i)=>{
+  const d=f[mode]
+  let row='<td><button class="pick" data-index="'+i+'">'+f.flight+'</button></td><td>'+f[field]+' / '+(mode==='fixed'?280:f.air_ticks)+'</td>'
+  if(d)for(const m of [d.position,d.separation])row+='<td>'+pair(m.anchors_rmse_m,m.cooperative_rmse_m)+'</td><td>'+format(m.reduction_percent)+'</td>'
+  else row+='<td colspan="4">无共同有效时刻</td>'
+  return '<tr>'+row+'</tr>'
+ }).join('')
+ detail(selected)
+}
+$('tabs').onclick=e=>{if(e.target.dataset.key){mode=e.target.dataset.key;draw()}}
+$('rows').onclick=e=>{if(e.target.dataset.index){detail(flights[e.target.dataset.index]);$('more').scrollIntoView({block:'nearest'})}}
+draw()
+</script></body></html>

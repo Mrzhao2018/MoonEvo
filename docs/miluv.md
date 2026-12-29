@@ -2,6 +2,8 @@
 
 **[直接在 Studio 中对比独立定位与协同定位](https://mrzhao2018.github.io/MoonEvo/#miluv)** · [回放样本与署名](../examples/miluv/README.md) · [基准实测记录](miluv-localization.json)
 
+跨场景结果见 [15 次三机飞行复核](miluv-suite.md)，包括原案例的更长时段、不同锚点布局、测距不足和单机误差上升的情况。
+
 数据来自 Shalaby 等人的 [MILUV v1](https://doi.org/10.25452/figshare.plus.28386041.v1)，许可 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。取 `default_3_random_0` 的 ifo001、ifo002、ifo003。下文的定位实验从传感器计算估计轨迹，后两项实验从动捕生成测试输入。在线 Studio 内嵌重采样后的动捕位置和两份离线定位结果。原始日志不入库。
 
 ### 看懂回放

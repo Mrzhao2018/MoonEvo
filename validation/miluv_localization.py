@@ -8,14 +8,14 @@ import subprocess
 import numpy as np
 
 from miluv import poses
-from miluv_fetch import fetch, fetch_sensors
+from miluv_fetch import DEFAULT, fetch, fetch_sensors
 from miluv_score import paired_summary, verify_comparison, verify_report
 from miluv_sensors import prepare, ROBOTS
 
 
 ROOT = Path(__file__).resolve().parents[1]
 MODES = ("anchors", "cooperative")
-SOURCE = "Shalaby et al., MILUV v1, default_3_random_0, https://doi.org/10.25452/figshare.plus.28386041.v1"
+SOURCE = "Shalaby et al., MILUV v1, {}, https://doi.org/10.25452/figshare.plus.28386041.v1"
 
 
 def dump(path, data):
@@ -63,21 +63,21 @@ def write_reference(path, reference, ticks):
                 writer.writerow([t, robot, *reference[robot][i]])
 
 
-def config(mode):
+def config(mode, flight=DEFAULT):
     cfg = json.loads((ROOT / "examples/pair.json").read_text(encoding="utf8"))
     cfg.update(anchor=ROBOTS[0], alignment="none")
     # Source identifies the experiment. The filenames identify the two algorithms.
     for side, name in (("reference", "reference"), ("estimate", mode)):
         cfg[side][0].update(frame="vicon", clock="miluv", path=name + ".csv",
-                            source="MILUV_default_3_random_0_" + side)
+                            source=f"MILUV_{flight}_" + side)
     return cfg
 
 
-def studio_run(out, mode):
+def studio_run(out, mode, flight=DEFAULT):
     names = dict(reference="reference.csv", estimate=mode + ".csv", config=mode + ".json")
     files = {k: (out / name).read_text(encoding="utf8") for k, name in names.items()}
     return dict(type="fleet", name=mode.capitalize(), names=names,
-                note=SOURCE + " · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
+                note=SOURCE.format(flight) + " · CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
                 " · resampled mocap / offline UWB + height estimates",
                 request=dict(**files, format="csv", estimate_format="csv", alignment="none",
                              offset_ns="0", tolerance_ns="0", rotation="", sync_mode="",
@@ -125,7 +125,7 @@ def run(bench, cli, cache, out, expected=None):
     subprocess.run([cli, "compare", "--out", out / "compare", *(out / m for m in MODES)], check=True)
     verify_comparison(out / "compare", ticks, results)
     version = subprocess.check_output([cli, "--version"], text=True).strip()
-    report = dict(source=SOURCE, license="CC BY 4.0", engine=version,
+    report = dict(source=SOURCE.format(DEFAULT), license="CC BY 4.0", engine=version,
                   evaluation_ns=[str(start), str(stop)], step_ns=str(step),
                   sensor_counts=sensors, mocap_max_bracket_ns=gaps, rmse_m=results,
                   comparison=paired_summary(errors["anchors"], errors["cooperative"]))

@@ -15,11 +15,15 @@ on:
       - 'validation/sync_suite.py'
       - 'validation/tum_benchmark.py'
       - 'validation/miluv*.py'
+      - 'validation/miluv_catalog.json'
+      - 'validation/miluv_suite.html'
       - 'validation/test_miluv_sensors.py'
+      - 'validation/test_miluv_suite.py'
       - 'validation/miluv_studio.cjs'
       - 'bench/miluv.mbt'
       - 'bench/uwb*.mbt'
       - 'docs/miluv-localization.json'
+      - 'docs/miluv-suite.csv'
       - 'examples/miluv/sample.json'
 permissions:
   contents: read
@@ -46,7 +50,11 @@ jobs:
         run: |
           python validation/test_miluv_sensors.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python validation/test_miluv_suite.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python validation/miluv_localization.py _build/native/release/build/bench/bench.exe _build/native/release/build/cmd/cmd.exe out/miluv-cache out/miluv-uwb --expect docs/miluv-localization.json
+      - name: Verify the airborne protocol on the cached flight
+        run: python validation/miluv_suite.py _build/native/release/build/bench/bench.exe _build/native/release/build/cmd/cmd.exe out/miluv-cache out/miluv-suite --flight default_3_random_0 --expect docs/miluv-suite.csv
       - name: Compare the bundled MILUV sample with all freshly computed positions
         run: python validation/miluv_sample.py out/miluv-uwb
       - run: node browser/build.cjs

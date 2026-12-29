@@ -9,9 +9,11 @@ import numpy as np
 from miluv_sensors import ROBOTS
 
 
-def _axis(ticks):
-    if (ticks.shape != (280,) or ticks.dtype != np.int64 or ticks[0] != 16_000_000_000
-            or not np.all(np.diff(ticks) == 100_000_000)):
+def _axis(ticks, subset):
+    if (ticks.ndim != 1 or not ticks.size or ticks.dtype != np.int64
+            or np.any(np.diff(ticks) <= 0) or np.any(ticks % 100_000_000)):
+        raise ValueError("Expected an increasing subset of the 10 Hz grid")
+    if not subset and not np.array_equal(ticks, np.arange(160, 440) * 100_000_000):
         raise ValueError("Expected 280 timestamps at 10 Hz in integer nanoseconds")
     return [str(t) for t in ticks]
 
@@ -26,9 +28,9 @@ def _check_stats(key, stats, values):
     return rmse
 
 
-def verify_report(folder: Path, ticks, reference, estimate):
+def verify_report(folder: Path, ticks, reference, estimate, *, subset=False):
     """Check every position and signed/absolute separation error against input arrays."""
-    times = _axis(ticks)
+    times = _axis(ticks, subset)
     for tracks in (reference, estimate):
         if sorted(tracks) != list(ROBOTS):
             raise ValueError("Expected exactly three MILUV robots")
@@ -95,9 +97,9 @@ def paired_summary(anchors, cooperative):
     return summary
 
 
-def verify_comparison(folder: Path, ticks, results):
+def verify_comparison(folder: Path, ticks, results, *, subset=False):
     """Compare reports share the full position grid. No body-frame poses are available."""
-    times = _axis(ticks)
+    times = _axis(ticks, subset)
     data = json.loads((folder / "comparison.json").read_text(encoding="utf-8"))
     np.testing.assert_equal(data["labels"], list(results))
     np.testing.assert_equal(data["pair_rows"], [])

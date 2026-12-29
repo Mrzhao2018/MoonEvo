@@ -1,4 +1,4 @@
-"""Sensor-only inputs for the MILUV v1 default_3_random_0 range benchmark."""
+"""Sensor-only inputs for the MILUV v1 three-robot range benchmark."""
 from bisect import bisect_left
 import csv
 from decimal import Decimal
@@ -6,18 +6,11 @@ from itertools import combinations
 import math
 from operator import index
 
+from miluv_fetch import anchors, DEFAULT
+
 
 # Calibration from DECAR's MILUV devkit, MIT (see third_party/miluv/LICENSE).
 # https://github.com/decargroup/miluv/tree/399ad46f4e6e88c3c98b40aae33fe8e2c6719cff/config
-# experiments.csv selects constellation "0" from uwb/anchors.yaml. Units: m.
-ANCHORS = {
-    0: (3.273827392578125, 3.46404736328125, 1.8093309326171875),
-    1: (3.186386962890625, 0.27394485473632812, 1.5884853515625),
-    2: (2.850500244140625, -2.923056884765625, 1.89742041015625),
-    3: (-2.497634521484375, -3.5018203125, 1.7730911865234375),
-    4: (-2.95793310546875, 0.6128419189453125, 1.65714208984375),
-    5: (-2.734676513671875, 3.65854248046875, 1.890254638671875),
-}
 ROBOTS = ("ifo001", "ifo002", "ifo003")
 # uwb/tags.yaml: owner index and tag arm resolved in its robot's body frame.
 TAGS = {
@@ -75,8 +68,9 @@ def _height_at(path, bias, stats):
     return sample
 
 
-def prepare(paths, ticks):
+def prepare(paths, ticks, flight=DEFAULT):
     """Build observations and audit counts without loading any motion-capture files."""
+    fixed = anchors(flight)
     ticks = [index(t) for t in ticks]
     if not ticks or any(a >= b for a, b in zip(ticks, ticks[1:])):
         raise ValueError("expected increasing evaluation ticks in ns")
@@ -88,9 +82,9 @@ def prepare(paths, ticks):
               for i, r in enumerate(ROBOTS)]
 
     def endpoint(tag, t):
-        if tag in ANCHORS:
+        if tag in fixed:
             robot = -1
-            x, y, z = ANCHORS[tag]
+            x, y, z = fixed[tag]
         else:
             robot, x, y, arm_z = TAGS[tag]
             # The planar solver rotates x,y by yaw. Use height at the actual
@@ -106,7 +100,7 @@ def prepare(paths, ticks):
             if not start <= t < stop:
                 continue
             a, b = int(src), int(dst)
-            if a not in TAGS or (b not in TAGS and b not in ANCHORS):
+            if a not in TAGS or (b not in TAGS and b not in fixed):
                 raise ValueError(f"unknown MILUV ranging link {a} -> {b}")
             # preprocess/process_uwb.py saves inter-robot exchanges at both
             # endpoints. Only the initiator contributes a measurement.
@@ -119,7 +113,7 @@ def prepare(paths, ticks):
             if key in seen:
                 raise ValueError(f"duplicate initiated measurement {key}")
             seen.add(key)
-            if b in ANCHORS:
+            if b in fixed:
                 counts["anchor_ranges"] += 1
             else:
                 j = TAGS[b][0]

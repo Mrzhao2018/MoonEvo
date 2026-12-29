@@ -33,6 +33,8 @@
 
 定位使用离线滑窗，浏览器用 MoonBit WasmGC 复算误差。结果仅代表这段飞行。[实验方法与复现](docs/miluv.md) · [逐机和机对结果](docs/miluv-localization.json) · [数据来源与 CC BY 4.0 许可](examples/miluv/README.md)
 
+**[换一段飞行，还能改善吗？](docs/miluv-suite.md)** 用同一套参数检查了 15 次三机双标签实飞。11 次可评分飞行的全队位置和机间距 RMSE 都下降了，按每次共同飞行段计算，降幅中位数分别为 **30.77% 和 58.79%**。另 4 次的测距太稀，1 秒窗口无法同时定位三机。报告保留了单机变差的反例和测高异常对结果的影响。[逐场数据 CSV](docs/miluv-suite.csv)
+
 ### 百万帧配对评估 · 4.02 秒
 
 在同一台 Windows 电脑上，MoonEvo Native 处理百万帧合成轨迹的**速度为 evo 1.38.0 Python API 的 19.29 倍，峰值内存低 62.8%**。
