@@ -4,7 +4,7 @@
 
 **用 MoonBit 评估机器人轨迹和多机协同。** 同一套算法可以在浏览器本地、命令行和其他 MoonBit 项目中运行。
 
-**[在线体验 MoonEvo Studio](https://mrzhao2018.github.io/MoonEvo/)** · **[Mooncakes 核心库](https://mooncakes.io/docs/Mrzhao2018/moonevo)** · [v1.1.0 发布说明](docs/1.1.0.md)
+**[在线体验 MoonEvo Studio](https://mrzhao2018.github.io/MoonEvo/)** · **[直接回放 MILUV 三机实飞](https://mrzhao2018.github.io/MoonEvo/#miluv)** · [Mooncakes 核心库](https://mooncakes.io/docs/Mrzhao2018/moonevo) · [v1.1.0 发布说明](docs/1.1.0.md)
 
 [下载 v1.1.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0) · [Windows x64 便携包](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/MoonEvo-1.1.0-Windows-x64.zip) · [离线 Studio](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/MoonEvo-Studio.html) · [SHA-256 校验值](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/SHA256SUMS.txt)
 
@@ -13,6 +13,25 @@
 [Studio 第三方许可与声明](https://mrzhao2018.github.io/MoonEvo/#licenses) · [moonbitlang/core 许可副本](third_party/moonbitlang-core/LICENSE) · [上游 NOTICE](third_party/moonbitlang-core/NOTICE)
 
 [浏览器快速开始](#浏览器快速开始) · [原生工具](#原生工具) · [算法与数据格式](docs/methods.md) · [MILUV 实验](docs/miluv.md) · [路线图](ROADMAP.md) · [English](#english-quick-start)
+
+### MILUV 三机实飞 · 加入机间测距，定位更准吗？
+
+**[打开交互回放 ↗](https://mrzhao2018.github.io/MoonEvo/#miluv)**　无需安装或导入文件。白色是动捕真值，橙色是独立定位，青色是协同定位。拖动三维图旋转视角，点击误差曲线逐帧核对。
+
+在同一段 28 秒的飞行中，MoonBit 先用固定锚点测距和高度逐机定位，再加入机间测距联合求解。三架飞机各有 280 个共同评估时刻，直接在动捕世界系评分。
+
+| 全程 RMSE | 独立定位 | 协同定位 | 降幅 |
+|---|---:|---:|---:|
+| 全队三维位置 | 15.75 cm | 12.33 cm | **21.73%** |
+| 三对飞机的间距 | 13.53 cm | 6.73 cm | **50.29%** |
+
+[![MILUV 三机实飞回放，29 秒时 1 号机与 3 号机的间距误差从 44.62 cm 降到 5.45 cm](docs/studio-miluv.png)](https://mrzhao2018.github.io/MoonEvo/#miluv)
+
+1. 打开案例，先看 **40.0 秒的 2 号机**。位置误差从 81.49 cm 降到 19.06 cm。点 **偏差图** 可以分辨水平偏移和高度误差。
+2. 切到 **机间距离 → 1 ↔ 3 → 改善最多**，跳到图中的 29.0 秒。再点 **变差最多**，查看协同定位在 35.6 秒的表现。全程有 219 帧的机对间距均方误差更小，也有 61 帧更大。
+3. 选 **独立定位** 或 **协同定位** 进入工作台，保留当前时刻和指标。也可以下载双实验项目，在离线 Studio 的 **实验项目** 中打开。
+
+定位使用离线滑窗，浏览器用 MoonBit WasmGC 复算误差。结果仅代表这段飞行。[实验方法与复现](docs/miluv.md) · [逐机和机对结果](docs/miluv-localization.json) · [数据来源与 CC BY 4.0 许可](examples/miluv/README.md)
 
 ### 百万帧配对评估 · 4.02 秒
 
@@ -28,12 +47,6 @@
 
 [完整结果与复现命令](docs/benchmark.md) · [逐轮计时](docs/suite-runs.csv) · [交互报告（下载后打开）](docs/benchmark.html) · [精度验证](#验证)
 
-### 真实三机定位 · 机间测距有多大帮助
-
-在 [MILUV 三机实飞基准](docs/miluv.md) 中，MoonBit 用固定锚点测距和高度逐机定位，再加入机间测距联合求解。对同一段 28 秒飞行的 840 个位置样本，直接与动捕对照，全队位置 RMSE 从 **15.75 cm 降至 12.33 cm**，三对飞机的间距 RMSE 从 **13.53 cm 降至 6.73 cm**。两组都采用离线滑窗。按文档从 main 生成 Studio 项目，可逐帧检查哪些时刻改善、哪些时刻变差。
-
-![MoonEvo Studio 十机穿越窄道，9 号机在 4.60 秒出现最大横向偏差](docs/studio-browser.png)
-
 ## 浏览器快速开始
 
 1. 用支持 WasmGC 的浏览器[打开在线 Studio](https://mrzhao2018.github.io/MoonEvo/)。无需安装，轨迹文件在浏览器本地处理。离线使用可下载 [MoonEvo-Studio.html](https://github.com/Mrzhao2018/MoonEvo/releases/download/v1.1.0/MoonEvo-Studio.html)，直接打开。也可以按下方命令从源码生成。
@@ -42,6 +55,8 @@
 4. 选择 **编队分析**，导入 [reference.csv](examples/reference.csv) 和 [estimate.csv](examples/estimate.csv)。每侧一个文件，按 robot_id 区分成员。查看最近机间距、逐机误差和机间矩阵，无需四领机模板。
 
 没有数据时可下载首页的格式模板，或在 **浏览案例** 里选择十机窄道。点击 **演示导览** 从头播放，在峰值暂停后查看机间矩阵、同步组和结论。可按 Esc 退出。
+
+![MoonEvo Studio 十机穿越窄道，9 号机在 4.60 秒出现最大横向偏差](docs/studio-browser.png)
 
 在空间图点 **透视 3D** 切换投影，拖动旋转，滚轮缩放。点 **跟随** 让镜头跟随所选成员的参考轨迹，点 **俯视 XY** 切回正交俯视。左下角显示世界轴。估计文件含姿态时，选中成员旁的红、绿、蓝轴分别表示机体 X、Y、Z，配准视图同步旋转机体轴。轴长仅作示意，距离以数值为准。
 
@@ -244,6 +259,8 @@ node browser/build.cjs
 
 生成的 `out/MoonEvo-Studio.html` 可以单独复制。源码模板 `browser/index.html` 需先通过构建脚本嵌入计算模块。
 
+要生成与 GitHub Pages 相同的三机实飞版，构建 Wasm 后运行 `node browser/build.cjs out/pages/index.html --miluv`。直接打开生成的 HTML 即可离线体验。普通构建和 v1.1.0 离线发行包均不内嵌 MILUV 轨迹。
+
 ## 原生工具
 
 ### Linux 和 macOS
@@ -382,6 +399,8 @@ node validation/wasm.cjs out/check
 
 ## English quick start
 
+[Replay the MILUV three-drone experiment](https://mrzhao2018.github.io/MoonEvo/#miluv) without uploading files. Compare independent and cooperative localization against motion capture, select any of the three drones or pairs, and jump to the biggest improvement or regression. The sample contains offline estimates. MoonBit recomputes their errors locally in the browser.
+
 Install [MoonEvo on Mooncakes](https://mooncakes.io/docs/Mrzhao2018/moonevo) with `moon add Mrzhao2018/moonevo@0.1.1`. The [two-robot example](README.mbt.md) runs without any input files and prints engine version `1.1.0` and a separation RMSE of 0.20 m.
 
 **[Open MoonEvo Studio online](https://mrzhao2018.github.io/MoonEvo/)** in a WasmGC-capable browser. Trajectory files stay on your device. [Download v1.1.0](https://github.com/Mrzhao2018/MoonEvo/releases/tag/v1.1.0) for the standalone HTML or Windows x64 bundle. The CLI, Studio and Mooncakes library 0.1.1 use the same evaluation engine.
@@ -396,6 +415,6 @@ On Linux or macOS with MoonBit and a C compiler, run `moon update` and then `moo
 
 ## 项目与许可
 
-项目源于作者的多机编队实验。内置示例由 MoonBit 生成。私人实飞日志和恢复脚本不随仓库分发。MILUV 数据遵循其[原始许可](docs/miluv.md)。
+项目源于作者的多机编队实验。合成示例由 MoonBit 生成。在线版另含 Shalaby 等人的 [MILUV v1](https://doi.org/10.25452/figshare.plus.28386041.v1) 派生轨迹，沿用 [CC BY 4.0](examples/miluv/README.md)。私人实飞日志和恢复脚本不随仓库分发。
 
 [Apache-2.0](LICENSE) · [参与开发与 AI 辅助说明](CONTRIBUTING.md) · [后续工作](ROADMAP.md)

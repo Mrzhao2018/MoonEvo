@@ -1,0 +1,66 @@
+<script type="application/json" id="miluvSample">__SAMPLE__</script>
+<template id="miluvEntry">
+<button class="miEntry">
+<svg viewBox="0 0 100 54" fill="none" aria-hidden="true">
+<path d="M4 46 51 8 95 33Z" stroke="#83a9d0" stroke-dasharray="3 3"/>
+<path d="M4 46C35 44 23 2 51 8S69 43 95 33" stroke="#f9af56" stroke-width="2"/>
+<path d="M4 46C36 46 41 18 51 8S86 19 95 33" stroke="#45edd4" stroke-width="2"/>
+<g fill="#10283a" stroke="#cffdfb" stroke-width="2"><circle cx="4" cy="46" r="3"/><circle cx="51" cy="8" r="3"/><circle cx="95" cy="33" r="3"/></g></svg>
+<span><small>MILUV　/　三机实飞</small><strong>加入机间测距，定位更准吗？</strong></span><i aria-hidden="true">↗</i>
+</button>
+</template>
+<dialog id="miluvLab" aria-labelledby="miluvTitle">
+<div class="miShell">
+<div class="miNav">
+  <button type="button" id="miluvClose"><span aria-hidden="true">←</span> 返回 Studio</button>
+  <span class="miSite">MOONEVO <b>/</b> MILUV</span>
+  <button id="miluvDownload" disabled>下载双实验项目 ↓</button>
+</div>
+<div class="miTitle"><h1 id="miluvTitle" tabindex="-1" autofocus>三机实飞 <span>独立定位与协同定位</span></h1>
+<p>两组都用固定锚点测距和高度。协同定位再加入机间测距。<span>28 秒　·　10 Hz　·　280 帧</span></p></div>
+<div id="miluvLoading" role="status">正在用 MoonBit 复算两组轨迹…</div>
+<div id="miluvBoard" hidden>
+<div class="miDashboard">
+  <section class="miScene">
+    <div class="miMapTools">
+      <div class="miLegend"><span>动捕真值</span><span>独立</span><span>协同</span></div>
+      <div class="miSwitch" aria-label="视角"><button id="miluv3D" aria-pressed="true">3D</button><button id="miluvXY" aria-pressed="false">俯视</button></div>
+    </div>
+    <canvas id="miluvMap" aria-label="三机位置与运动轨迹，白色动捕真值、橙色独立定位、青色协同定位"></canvas>
+    <div class="miMapFoot"><span id="miluvMapTip">拖动旋转 · 点选飞机</span><button id="miluvDetail" aria-pressed="true">偏差图</button><button id="miluvTrails" aria-pressed="true">显示轨迹</button><button id="miluvReset">重置视角</button></div>
+  </section>
+  <section class="miFocus">
+    <div class="miSectionHead"><h2>全程误差 <small>RMSE · cm</small></h2><small>独立 → 协同</small></div>
+    <div class="miStats">
+      <button data-mi-metric="position" aria-pressed="true"><span>全队位置</span><b id="miluvPooledPosition"></b><small id="miluvPositionValues"></small></button>
+      <button data-mi-metric="separation" aria-pressed="false"><span>机间距离</span><b id="miluvPooledSeparation"></b><small id="miluvSeparationValues"></small></button>
+    </div>
+    <p id="miluvWins"></p>
+    <div class="miSwitch miMembers" aria-label="选择飞机或机对"><button data-mi-id="0"></button><button data-mi-id="1"></button><button data-mi-id="2"></button></div>
+    <div class="miSectionHead"><h2 id="miluvNow"></h2><span id="miluvTime"></span></div>
+    <div class="miBar miA">独立<i><span id="miluvBarA"></span></i><b id="miluvA"></b>cm</div>
+    <div class="miBar miB">协同<i><span id="miluvBarB"></span></i><b id="miluvB"></b>cm</div>
+    <div id="miluvDelta"></div>
+  </section>
+</div>
+<section class="miTimeline">
+  <div class="miChartHead">
+    <h2 id="miluvSeries"></h2>
+    <div class="miJumps"><button id="miluvBest"></button><button id="miluvWorst"></button></div>
+  </div>
+  <canvas id="miluvChart" aria-label="两种定位方法的误差随时间变化，点击或拖动查看指定帧"></canvas>
+  <div class="miPlayer">
+    <button id="miluvPlay">▶ 播放</button>
+    <button id="miluvPrev" aria-label="上一帧">❮</button>
+    <input id="miluvSeek" type="range" min="0" max="279" step="1" value="240" aria-label="回放时间">
+    <button id="miluvNext" aria-label="下一帧">❯</button>
+    <output id="miluvClock"></output>
+    <select id="miluvSpeed" aria-label="播放速度"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+  </div>
+</section>
+<div class="miExtras"><span>在工作台查看当前帧</span><button id="miluvInspectA">独立定位 ↗</button><button id="miluvInspectB">协同定位 ↗</button>
+<a href="https://github.com/Mrzhao2018/MoonEvo/blob/main/docs/miluv.md" target="_blank" rel="noopener noreferrer">方法与复现 ↗</a></div>
+</div>
+<div class="miCredit">Shalaby 等 · <a href="https://doi.org/10.25452/figshare.plus.28386041.v1" target="_blank" rel="noopener noreferrer">MILUV v1</a> · default_3_random_0 · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>　动捕经重采样，定位采用离线滑窗。浏览器本地复算误差，未做轨迹配准。结果仅代表本次飞行。</div>
+</div>
+</dialog>

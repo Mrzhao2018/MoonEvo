@@ -20,6 +20,7 @@ on:
       - 'bench/miluv.mbt'
       - 'bench/uwb*.mbt'
       - 'docs/miluv-localization.json'
+      - 'examples/miluv/sample.json'
 permissions:
   contents: read
 
@@ -46,6 +47,8 @@ jobs:
           python validation/test_miluv_sensors.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python validation/miluv_localization.py _build/native/release/build/bench/bench.exe _build/native/release/build/cmd/cmd.exe out/miluv-cache out/miluv-uwb --expect docs/miluv-localization.json
+      - name: Compare the bundled MILUV sample with all freshly computed positions
+        run: python validation/miluv_sample.py out/miluv-uwb
       - run: node browser/build.cjs
       - name: Replay both MILUV runs offline and compare with the native CLI
         run: node validation/miluv_studio.cjs out/MoonEvo-Studio.html out/miluv-uwb

@@ -193,6 +193,7 @@ dialog aside{padding:0}
 #licenses pre{font:13px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:#d1e2f3}
 #licenses a,#showLicenses{color:var(--blue)}
 #showLicenses{font-size:13px}
+__MILUV_STYLE__
 </style></head><body><main>
 <header>__BRAND__<span class="title">轨迹与协同分析</span></div>
 <div class="row wrap"><span class="tag">本地计算</span><button id="projectButton">实验项目</button><button id="newTask">＋ 新分析</button><button id="examples">案例库 ↗</button><button id="tour" hidden>▶ 演示导览</button>
@@ -367,12 +368,15 @@ __RACE__
 <div id="table"><table><thead><tr><th>序列</th><th>有效 / 总数</th><th>RMSE</th><th>P95</th><th>最大值</th></tr></thead><tbody></tbody></table></div></details>
 </div>
 <footer class="wrap"><span>MoonEvo Studio · v__VERSION__</span><button id="showLicenses">第三方许可与声明</button><span>长度 m · 旋转 ° · 时间 s</span></footer></main>
+__MILUV_LAB__
 <dialog id="licenses" aria-labelledby="licensesTitle">
 <div class="row between"><h1 id="licensesTitle">第三方许可与声明</h1><button data-close>关闭</button></div>
 __LICENSES__
+__MILUV_CREDIT__
 </dialog>
 <script type="text/plain" id="worker">__WORKER__</script>
 <script>__APP__
+__MILUV_SCRIPT__
 function showLicenses(){
   stop();raceStop()
   el('licenses').showModal()

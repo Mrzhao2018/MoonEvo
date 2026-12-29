@@ -1,0 +1,126 @@
+/* The replay lives outside the active workspace, including its import dialog. */
+.miEntry{display:flex;align-items:center;gap:18px;text-align:left;background:radial-gradient(ellipse at left,#14405470,transparent 75%),#0e1e32;border:1px solid #31566e;border-radius:12px;padding:13px 17px;max-width:100%}
+.miEntry:hover:not(:disabled){background:#113048;border-color:var(--teal)}
+.miEntry svg{width:83px;flex:none}
+.miEntry small{display:block;color:var(--teal);font:600 12px var(--mono);letter-spacing:.8px;margin-bottom:5px}
+.miEntry strong{font-size:15px;color:#e9f7ff;font-weight:600;white-space:normal}
+.miEntry i{font:20px var(--mono);color:var(--teal);margin-left:auto}
+#gallery .miEntry{width:100%;margin-top:12px}
+#gallery .miEntry span{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+#gallery .miEntry small{margin:0}
+body:has(#miluvLab[open]){overflow:hidden}
+#miluvLab{
+  --mi-orange:#ffb25e;--mi-mint:#47ecd2;--mi-line:#28415a;--mi-quiet:#a3bad1;
+  color:#edf6ff;position:fixed;inset:0;margin:0;padding:0;max-height:none;max-width:none;
+  width:100%;height:100%;border:none;border-radius:0;overflow:auto;overscroll-behavior:contain;
+  background:radial-gradient(ellipse at 16% 20%,#14283d80,transparent 60%),#080f1b;
+}
+#miluvLab[open]{display:block}
+#miluvLab::backdrop{background:#080f1b}
+.miShell{max-width:1380px;margin:auto;padding:0 clamp(16px,3vw,48px) 26px}
+.miNav,.miTitle,.miChartHead,.miPlayer,.miSectionHead,.miExtras,.miMapTools,.miMapFoot,.miLegend,.miJumps{display:flex;gap:12px;align-items:center}
+.miNav,.miSectionHead,.miChartHead,.miMapTools{justify-content:space-between}
+.miNav{height:59px;border-bottom:1px solid #25374b}
+.miNav button,.miMapFoot button{background:transparent;border-color:transparent;color:#bdcee0}
+.miNav button:first-child{padding-left:0}
+.miNav button span{font-size:17px;vertical-align:-1px;margin-right:4px}
+.miSite{font:600 12px var(--mono);letter-spacing:2px;color:#b7cde1}
+.miSite b{color:var(--mi-mint);margin:0 4px}
+#miluvDownload{border-color:#30506b;color:#b4ddff}
+.miTitle{flex-wrap:wrap;justify-content:space-between;padding:19px 0 18px;gap:8px}
+.miTitle h1{font-size:clamp(21px,2.1vw,30px);letter-spacing:.02em}
+.miTitle h1:focus{outline:none}
+.miTitle h1 span{font-size:.72em;font-weight:500;border-left:1px solid #4a657f;padding-left:14px;margin-left:7px;vertical-align:2px;color:#c8deed}
+.miTitle p{margin:0;color:var(--mi-quiet);font-size:13px;text-align:right;line-height:1.6}
+.miTitle p span{display:block;color:#c7e0f4;font:13px var(--mono);margin-top:5px}
+#miluvLoading{padding:20vh 0;text-align:center;color:#bbddea;overflow-wrap:anywhere}
+.miDashboard{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(354px,1fr);gap:14px}
+.miScene,.miFocus,.miTimeline{min-width:0;border-radius:16px;border:1px solid var(--mi-line);background:linear-gradient(115deg,#122238,#0e1a2b)}
+.miScene{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 56%,#193953,#0b1a2c 74%);min-height:clamp(350px,46vh,520px)}
+#miluvMap{position:absolute;inset:0;height:100%;cursor:grab;touch-action:none}
+#miluvMap:active{cursor:grabbing}
+.miMapTools,.miMapFoot{position:absolute;z-index:1;left:18px;right:16px;pointer-events:none}
+.miMapTools{top:14px}
+.miMapFoot{bottom:9px;gap:4px}
+.miMapTools button,.miMapFoot button{pointer-events:auto}
+.miMapFoot span,.miMapFoot button{font-size:12px;color:#b9cde0;text-shadow:0 1px 3px #0c1c2b}
+.miMapFoot span{margin-right:auto}
+.miMapFoot button[aria-pressed=true]{color:#8cf4e6;background:#12434dbc;border-color:#2d666e}
+.miLegend{font-size:13px;color:#e1effa;gap:20px}
+.miLegend span{display:inline-flex;align-items:center;gap:7px}
+.miLegend span:before{content:"";width:9px;height:9px;background:#f4faff;border-radius:50%}
+.miLegend span:nth-child(2):before{border-radius:1px;transform:rotate(45deg);background:var(--mi-orange)}
+.miLegend span:nth-child(3):before{border-radius:1px;background:var(--mi-mint)}
+.miSwitch{padding:3px;border:1px solid #2b4159;background:#0b1626;border-radius:9px;display:flex}
+.miSwitch button{background:transparent;border-color:transparent;color:#a7bbcf;padding:4px 11px}
+.miSwitch button[aria-pressed=true]{background:#223e58;color:white;border-color:#3d6080}
+.miFocus{display:flex;flex-direction:column;justify-content:space-between;padding:18px 20px;gap:10px}
+.miFocus h2,.miTimeline h2{font-size:15px;font-weight:600;letter-spacing:.02em}
+.miSectionHead small{color:var(--mi-quiet);font-weight:400}
+.miStats{display:flex;gap:10px}
+.miStats button{flex:1;min-width:0;text-align:left;background:#0a1626;color:#b9cfe1;border-radius:10px;padding:10px 13px}
+.miStats button[aria-pressed=true]{background:linear-gradient(130deg,#113d47,#0e2836);border-color:#37b9b1;color:#f4ffff;box-shadow:inset 0 -2px #43dcbe}
+.miStats b{display:block;font:600 clamp(22px,1.9vw,27px) var(--mono);letter-spacing:-1px;color:var(--mi-mint);margin:4px 0}
+.miStats small{font:13px var(--mono);color:#c4d6e8}
+#miluvWins{margin:0;font-size:12px;line-height:1.55;color:#bdd0e2}
+.miMembers button{flex:1;padding:6px 3px}
+#miluvTime{color:#d1e6ff;font:600 16px var(--mono)}
+.miBar{display:grid;grid-template-columns:30px 1fr 54px 20px;align-items:center;gap:5px;font-size:13px;color:var(--ink)}
+.miBar i{height:7px;border-radius:8px;background:#29394d;overflow:hidden}
+.miBar i span{height:100%;display:block;border-radius:8px;background:var(--ink)}
+.miA{--ink:var(--mi-orange)}.miB{--ink:var(--mi-mint)}
+.miBar b{font:600 18px var(--mono);text-align:right}
+#miluvDelta{font-size:14px;color:var(--mi-mint);font-weight:600}
+#miluvDelta.worse{color:var(--mi-orange)}
+.miTimeline{margin-top:14px;padding:14px 20px 15px}
+.miJumps{gap:8px}
+.miJumps button{padding:6px 10px;font-size:12px;background:#0d2031;color:#b8fff2;border-color:#23605d}
+.miJumps button+button{color:#ffd4a9;border-color:#614b38;background:#26232a}
+#miluvChart{height:clamp(96px,13vh,153px);cursor:crosshair;touch-action:pan-y}
+.miPlayer{margin-top:9px;gap:8px}
+.miPlayer button{padding:6px 11px}
+#miluvPlay{background:var(--mi-mint);color:#06232a;font-weight:700;border-color:transparent;min-width:83px}
+#miluvPlay:hover{background:white}
+#miluvSeek{flex:1;min-width:36px;cursor:pointer;accent-color:var(--mi-mint)}
+#miluvClock{color:#d3e6f9;font:14px var(--mono);min-width:112px;text-align:center}
+.miExtras{font-size:13px;color:#b9cfe3;margin:16px 0;flex-wrap:wrap;gap:10px}
+.miExtras a{margin-left:auto}
+#miluvLab a{color:#a1d1ff;text-underline-offset:3px}
+.miCredit{font-size:12px;line-height:1.75;color:#9cb3ca;padding:12px 0;border-top:1px solid #243649}
+@media(max-width:950px){
+ .miDashboard{grid-template-columns:minmax(0,1fr) 322px;gap:10px}
+ .miFocus{padding:14px;gap:9px}.miTitle p{text-align:left}.miTitle{padding:13px 0}
+ .miTitle p span{display:inline-block;margin:0 0 0 8px}.miMapTools,.miMapFoot{left:10px;right:10px}
+ .miLegend{gap:12px}.miLegend span{gap:4px}.miTimeline{padding:12px}
+}
+@media(min-width:761px) and (max-width:920px),(max-width:400px){#miluvMapTip{font-size:0}#miluvMapTip:before{content:'点选飞机';font-size:11px}}
+@media(max-width:760px){
+ .miSite{display:none}.miNav{height:50px}.miShell{padding:0 12px 20px}
+ #miluvBoard:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+ .miDashboard,.miTimeline{display:contents}
+ .miScene{grid-row:1}
+ .miPlayer{grid-row:2;margin:0 3px 4px}
+ .miChartHead{padding:6px 0 0}
+ .miScene{min-height:0;height:clamp(265px,55vw,365px)}
+ .miFocus{display:grid;grid-template-columns:1fr 1fr;gap:9px 14px}
+ .miFocus>*{grid-column:1/-1}.miFocus .miBar{grid-column:span 1;grid-template-columns:30px 1fr 18px;gap:3px}
+ .miBar i{position:absolute;display:none}.miBar b{font-size:21px}
+ .miStats button{padding:8px 10px}.miStats b{margin:2px 0;font-size:22px}.miSectionHead h2{font-size:14px}
+ .miChartHead{flex-wrap:wrap;gap:8px}.miJumps{width:100%}.miJumps button{flex:1;padding:7px 3px}
+ .miPlayer{flex-wrap:wrap;gap:5px}.miPlayer button{padding:6px 9px}
+ #miluvPlay{min-width:73px}#miluvSeek{flex-basis:100%;order:-1;margin:6px 0;height:21px}
+ #miluvClock{font-size:12px;min-width:0;margin:auto}#miluvSpeed{font-size:12px;padding:6px 2px}
+ .miLegend{font-size:12px}.miSwitch button{padding:5px 9px;font-size:12px}
+ .miTitle h1 span{margin-left:2px;padding-left:9px;vertical-align:1px}
+ .miTitle p{font-size:12px}.miTitle p span{display:none}
+ .miMapTools{top:8px}.miMapFoot{bottom:4px}.miMapFoot button{padding:5px 7px}
+ .miExtras span{width:100%}.miExtras{gap:6px}.miExtras button{font-size:12px;padding:7px}
+ .miEntry{gap:10px;padding:10px 13px;width:100%}.miEntry svg{width:65px}
+ #gallery .miEntry span{gap:3px}.miEntry strong{font-size:14px}
+}
+@media(max-width:380px){
+ .miShell{padding-inline:8px}.miJumps button{font-size:11px}#miluvClock{font-size:11px}
+ .miFocus,.miTimeline{padding:10px}.miMapFoot span{font-size:11px}.miLegend{gap:8px}
+ .miStats small{font-size:12px}.miPlayer button{padding-inline:6px}
+ .miEntry svg{width:44px}.miEntry strong{font-size:13px}
+}

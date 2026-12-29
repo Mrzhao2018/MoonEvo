@@ -26,6 +26,16 @@ jobs:
           path: out/MoonEvo-Studio.html
           if-no-files-found: error
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - name: Build and replay the self-contained MILUV edition for Pages
+        run: |
+          node browser/build.cjs out/pages/index.html --miluv
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node validation/miluv_pages.cjs out/pages/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoonEvo-Pages
+          path: out/pages/index.html
+          if-no-files-found: error
       - run: node validation/studio.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/workspace.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/slam.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
@@ -85,13 +95,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: MoonEvo-Studio
-          path: studio
-      - name: Publish only the standalone Studio tested by this run
+          name: MoonEvo-Pages
+          path: site
+      - name: Verify the exact Pages artifact tested by this run
         run: |
-          mkdir site
-          cp studio/MoonEvo-Studio.html site/index.html
           grep -q 'const publicTracks=null' site/index.html
+          grep -q 'id="miluvSample"' site/index.html
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
