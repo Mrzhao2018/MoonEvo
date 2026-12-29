@@ -20,6 +20,8 @@
 
 [输入格式与时间关联](docs/studio-guide.md#输入自己的轨迹) · [标注和片段对比](docs/studio-guide.md#标注和片段对比) · [保存实验项目](docs/studio-guide.md#保存和复算实验项目) · [Studio 完整指南](docs/studio-guide.md)
 
+在线 Studio 和原生 CLI 共用 MoonBit 评估核心。浏览器用 [WasmGC](browser/bridge.mbt) 在后台计算轨迹误差、算法排名和最近机对，用 [MoonBit 的 JS 后端](browser/model) 处理导入校验、纳秒级时间偏移和片段对比。[从源码构建](docs/studio-guide.md#从源码生成工作台)
+
 ## 三机实飞中，加入机间测距能改善多少？
 
 [在线 Studio v1.2 预览](https://mrzhao2018.github.io/MoonEvo/#miluv) 可切换 15 场 MILUV 实飞。先看 [29 秒的间距改善](https://mrzhao2018.github.io/MoonEvo/#miluv?time=29.0&id=2&metric=separation)，1 号机和 3 号机的间距误差从 **44.62 cm 降至 5.45 cm**。拖动三维图旋转，点选飞机，沿时间轴检查测距窗口。

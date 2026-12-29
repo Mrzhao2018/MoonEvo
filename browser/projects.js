@@ -24,84 +24,67 @@ function projectMessage(s){set('projectStatus',s)}
 function checkProject(ok,message='项目结构或参数无效'){
   if(!ok)throw Error(message)
 }
+// Input limits count UTF-16 units. Avoid cutting a pair, and repair lone
+// surrogates left in names by earlier Studio exports before MoonBit decodes them.
+function projectLabel(value,limit=Infinity){
+  if(typeof value!=='string')return value
+  const s=value.length>limit?value.slice(0,limit).replace(/[\uD800-\uDBFF]$/,''):value
+  return s.toWellFormed?.()??s.replace(/[\uD800-\uDFFF]/gu,'\uFFFD')
+}
+// Keep file payloads in the browser. Only project metadata and the current
+// selector values cross the synchronous MoonBit model boundary.
+// Bound work before encoding untrusted metadata. The model validates the
+// individual field limits and types, including invalid null placeholders.
+function projectField(value){
+  if(value===undefined||typeof value==='number')return value
+  return typeof value==='string'&&value.length<=1025?value:null
+}
+function projectPick(src,keys){
+  return Object.fromEntries(keys.map(k=>{
+    const v=src?.[k]
+    return [k,(k==='segment_ns'||k==='eval_ns')&&Array.isArray(v)&&v.length<=2?
+      v.map(projectField):projectField(v)]
+  }))
+}
+function projectMarks(items){
+  if(!Array.isArray(items)||items.length>32)return null
+  return items.map(item=>projectPick(item,['name','kind','note','segment_ns']))
+}
 function readMarks(marks){
-  checkProject(Array.isArray(marks)&&marks.length<=32,'标注应为数组，每次实验最多 32 条。')
-  const names=new Set(),ranges=new Set()
-  return Array.from(marks,mark=>{
-    const {name,kind,note,segment_ns:bounds}=mark||{}
-    checkProject(typeof name==='string'&&name.trim()&&name.trim().length<=40,'标注名称应为 1–40 个字符。')
-    checkProject(['normal','issue','recovery','other'].includes(kind),'标注类型无效。')
-    checkProject(typeof note==='string'&&note.length<=240,'标注备注应为不超过 240 个字符的文本。')
-    checkProject(Array.isArray(bounds)&&bounds.length===2,'标注需要起止时间。')
-    const [lo,hi]=Array.from(bounds,t=>{
-      checkProject(typeof t==='string'&&/^-?\d{1,19}$/.test(t),'标注时间应为整数纳秒字符串。')
-      const ns=BigInt(t)
-      checkProject(BigInt.asIntN(64,ns)===ns,'标注时间超出 Int64 范围。')
-      return ns
-    })
-    checkProject(lo<=hi,'标注结束时间不能早于开始时间。')
-    const label=name.trim(),range=String(lo)+':'+String(hi)
-    checkProject(!names.has(label),'标注名称重复。')
-    checkProject(!ranges.has(range),'标注时间范围重复。')
-    names.add(label);ranges.add(range)
-    return {name:label,kind,note,segment_ns:[String(lo),String(hi)]}
-  })
+  return studioModel('marks',projectMarks(marks))
 }
 function readRun(run){
-  const {type,name,note,request:q,names,view:v}=run
-  const str=(x,n)=>typeof x==='string'&&x.length<=n
-  const choice=(id,x)=>[...el(id).options].some(o=>o.value===x)
-  const time=x=>str(x,21)&&/^-?\d+$/.test(x)
-  const text=x=>str(x,16*MiB)&&x.length&&new Blob([x]).size<=16*MiB
-  checkProject(Object.hasOwn(runTypes,type)&&typeof type==='string'&&str(name,64)&&name.trim()&&str(note,240))
-  checkProject(q&&text(q.reference)&&str(names?.reference,512)&&names.reference)
-  checkProject(Number.isSafeInteger(v?.index)&&v.index>=0&&str(v.metric,512))
-  checkProject(str(q.tolerance_ns,32))
-  // Rebuild requests from an allowlist. Never forward an archive's worker commands.
-  const request={reference:q.reference},view={index:v.index,metric:v.metric}
-  const safeNames={reference:names.reference}
-  if(type==='multi'){
-    checkProject(v.annotations===undefined,'算法对比不支持实验标注。')
-    checkProject(choice('raceRefType',q.format)&&choice('raceEstType',q.estimate_format)&&choice('raceFit',q.alignment))
-    checkProject(Array.isArray(q.algorithms)&&q.algorithms.length>=2&&q.algorithms.length<=4)
-    checkProject(time(v.origin)&&Array.isArray(q.eval_ns)&&(q.eval_ns.length===0||q.eval_ns.length===2&&q.eval_ns.every(time)))
-    view.origin=v.origin
-    Object.assign(request,{format:q.format,estimate_format:q.estimate_format,alignment:q.alignment,tolerance_ns:q.tolerance_ns,
-      eval_ns:q.eval_ns,algorithms:q.algorithms.map(a=>{
-        checkProject(str(a.label,512)&&a.label&&text(a.text))
-        return {label:a.label,text:a.text}
-      })})
-  }else{
-    checkProject(str(v.member,512)&&str(v.limit,64)&&str(names.estimate,512)&&names.estimate&&text(q.estimate))
-    checkProject(str(q.threshold_m,64)&&Number.isFinite(+q.threshold_m)&&+q.threshold_m>=1e-9)
-    for(const k of projectFields){
-      checkProject(str(q[k],64)&&(el(k).tagName!=='SELECT'||choice(k,q[k])))
-      request[k]=q[k]
-    }
-    request.threshold_m=q.threshold_m;request.estimate=q.estimate
-    safeNames.estimate=names.estimate
-    if(q.config!==undefined){
-      checkProject(text(q.config)&&str(names.config,512)&&names.config)
-      request.config=q.config;safeNames.config=names.config
-    }
-    view.member=v.member;view.limit=v.limit
-    if(v.panel!==undefined){
-      checkProject(['path','formation','matrix'].includes(v.panel),'实验面板无效。')
-      view.panel=v.panel
-      if(v.panel==='matrix'){
-        checkProject(str(v.pairKey,1025)&&/^[^|:]+\|[^|:]+$/.test(v.pairKey)&&choice('pairType',v.pairType),'矩阵机对或指标无效。')
-        view.pairKey=v.pairKey;view.pairType=v.pairType
-      }
-    }
-    if(v.annotations!==undefined)view.annotations=readMarks(v.annotations)
-    if(v.segment_ns!==undefined){
-      const bounds=v.segment_ns
-      checkProject(Array.isArray(bounds)&&bounds.length===2&&bounds.every(time)&&
-        BigInt(bounds[0])<=BigInt(bounds[1]),'片段时间范围无效')
-      view.segment_ns=bounds
-    }
+  const {type,name,note,request:q,names,view:v}=run||{}
+  function text(x){
+    checkProject(typeof x==='string'&&x.length&&x.length<=16*MiB&&new Blob([x]).size<=16*MiB)
+    return x
   }
-  return {type,name:name.trim(),note,request,names:safeNames,view}
+  const multi=type==='multi',files={reference:text(q?.reference)}
+  const selectors=multi?['raceRefType','raceEstType','raceFit']:[...projectFields,'pairType']
+  const choices=Object.fromEntries(selectors.filter(id=>el(id).options)
+    .map(id=>[id,Array.from(el(id).options,o=>o.value)]))
+  const request=projectPick(q,multi?['format','estimate_format','alignment','tolerance_ns','eval_ns']:
+    [...projectFields,'threshold_m'])
+  const view=projectPick(v,multi?['index','metric','origin']:
+    ['index','metric','member','limit','panel','pairKey','pairType','segment_ns'])
+  if(v?.annotations!==undefined)view.annotations=projectMarks(v.annotations)
+  const estimates=[]
+  if(multi){
+    checkProject(Array.isArray(q.algorithms)&&q.algorithms.length<=4)
+    request.algorithms=q.algorithms.map(a=>{
+      estimates.push(text(a?.text))
+      return {label:projectField(a.label)}
+    })
+  }else{
+    files.estimate=text(q.estimate)
+    if(q.config!==undefined)files.config=text(q.config)
+  }
+  const fileNames=Object.fromEntries(Object.keys(files).map(k=>[k,projectField(names?.[k])??null]))
+  const clean=studioModel('archive',{type:projectField(type),name:projectLabel(projectField(name)),
+    note:projectField(note),request,view,names:fileNames,choices})
+  Object.assign(clean.request,files)
+  if(multi)clean.request.algorithms.forEach((a,i)=>a.text=estimates[i])
+  return clean
 }
 function projectFile(runs){
   return JSON.stringify({schema:projectSchema,title:el('archiveTitle').value.trim(),studio:document.querySelector('footer span').textContent,runs})
@@ -111,7 +94,10 @@ function appendRuns(runs){
   const names=new Set(library.map(r=>r.name))
   for(const run of runs){
     const base=run.name
-    for(let i=2;names.has(run.name);i++)run.name=base.slice(0,58)+' ('+i+')'
+    for(let i=2;names.has(run.name);i++){
+      const suffix=' ('+i+')'
+      run.name=projectLabel(base,64-suffix.length)+suffix
+    }
     names.add(run.name)
   }
   let bytes=1024
@@ -211,7 +197,7 @@ el('loadArchive').onchange=e=>{
       const text=await readUtf8File(f)
       try{file=JSON.parse(text)}catch{throw Error(f.name+' 无法读取，请选择完整的项目 JSON。')}
       checkProject(file?.schema===projectSchema&&Array.isArray(file.runs)&&file.runs.length&&file.runs.length<=24,'不支持的项目格式或版本。')
-      if(!library.length&&inputs.length===1&&typeof file.title==='string')title=file.title.slice(0,64)
+      if(!library.length&&inputs.length===1&&typeof file.title==='string')title=projectLabel(file.title,64)
       for(const run of file.runs)runs.push(readRun(run))
     }
     appendRuns(runs)
@@ -292,7 +278,7 @@ el('batchFiles').onchange=e=>{
       bytes+=file.size
       checkProject(bytes<=128*MiB,'估计文件总计超过 128 MiB。')
       const estimate=await readUtf8File(file)
-      const item=readRun({...base,name:file.name.slice(0,64),note:el('projectNote').value.trim(),
+      const item=readRun({...base,name:projectLabel(file.name,64),note:el('projectNote').value.trim(),
         request:{...base.request,estimate},names:{...base.names,estimate:file.name},
         view:{...base.view,index:0,segment_ns:undefined,annotations:undefined}})
       await recompute(item,true)

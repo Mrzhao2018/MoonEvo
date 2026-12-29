@@ -31,9 +31,13 @@ runs:
       run: |
         node validation/contract.cjs out/ci
         node validation/labels.cjs out/ci/tetra/studio.html
+    - name: Test the Studio model on the MoonBit JS target
+      shell: bash
+      run: moon test browser/model --target js --deny-warn
     - name: Test WasmGC and compare with Native
       shell: bash
       run: |
         moon test . --target wasm-gc
+        moon test browser --target wasm-gc --deny-warn
         moon build browser --target wasm-gc --release
         node validation/wasm.cjs out/ci

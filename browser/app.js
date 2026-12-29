@@ -135,7 +135,7 @@ function run(demo='',item=null,group=null){
   set('inputMessage','')
   status('正在计算 · '+name)
   stageImport('正在分析轨迹',async()=>{
-    if(demo==='slam')Object.assign(request,slamExample())
+    if(demo==='slam')Object.assign(request,{format:'tum',alignment:'sim3',rotation:'yes'})
     if(datasets[demo]){
       Object.assign(request,{demo:'',alignment:el('publicFit').value,rotation:'yes',estimate:publicTracks[demo]},
         demo==='v102'?{reference:publicTracks.euroc,format:'euroc',estimate_format:'tum',sync_mode:'evo',tolerance_ns:'10000000'}

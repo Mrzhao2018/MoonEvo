@@ -58,12 +58,12 @@ el('markCompare').onclick=()=>{
       set('spanStatus','结果时间轴已改变，请返回标注重新选择。')
       return
     }
-    spanReports=segments.map((s,i)=>({...s,annotation:items[i]}))
+    const targets=studioModel('spans',{catalog:Object.keys(segments[0].metrics),members:data.ids})
+    spanReports={targets,segments:segments.map((s,i)=>({...s,annotation:items[i]}))}
     const type=el('spanType'),base=el('spanBase')
     type.replaceChildren();base.replaceChildren()
-    const modes=new Set(Object.keys(segments[0].metrics).map(k=>k.split(':')[0]))
     for(const [key,label] of Object.entries(labels)){
-      if(modes.has(key)&&unit(key))type.add(new Option(label,key))
+      if(Object.hasOwn(targets,key)&&unit(key))type.add(new Option(label,key))
     }
     items.forEach((m,i)=>base.add(new Option(m.name,String(i))))
     el('spanStat').value='rmse'
@@ -76,8 +76,8 @@ el('markCompare').onclick=()=>{
 function updateSpanTargets(){
   const type=el('spanType').value,select=el('spanTarget'),last=select.value
   select.replaceChildren()
-  const ids=Object.keys(spanReports[0].metrics).filter(k=>k.startsWith(type+':')).map(k=>k.slice(type.length+1))
-  if(ids.includes('team')&&data.ids.length>1)select.add(new Option('全队','team'))
+  const ids=Object.keys(spanReports.targets[type])
+  if(ids.includes('team'))select.add(new Option('全队','team'))
   for(const id of ids.filter(k=>k!=='team').sort((a,b)=>a.localeCompare(b,'en',{numeric:true})))
     select.add(new Option(id.replace('|',' → '),id))
   if([...select.options].some(o=>o.value===last))select.value=last
@@ -85,27 +85,16 @@ function updateSpanTargets(){
 }
 el('spanType').onchange=updateSpanTargets
 for(const id of ['spanTarget','spanStat','spanBase'])el(id).onchange=drawSpanComparison
-function spanData(){
+function compareSpans(){
   const type=el('spanType').value,target=el('spanTarget').value
   const metric=type+':'+target,statistic=el('spanStat').value,baseline=Number(el('spanBase').value)
-  const reference=spanReports[baseline].metrics[metric]?.[statistic]
-  const segments=spanReports.map(s=>{
-    const value=s.metrics[metric]?.[statistic]??null
-    const delta=value==null||reference==null?null:value-reference
-    return {...s,value,delta}
-  })
-  return {metric,statistic,baseline,segments}
-}
-// Team metrics pool members. Recover the first tied member peak for navigation.
-function spanPeak(s,key){
-  if(!key.endsWith(':team'))return s.peaks[key]?{key,...s.peaks[key]}:null
-  const type=key.split(':')[0]
-  let best=null
-  for(const id of data.ids){
-    const k=type+':'+id,p=s.peaks[k]
-    if(p&&(!best||p.abs>best.abs||p.abs===best.abs&&BigInt(p.first_ns)<BigInt(best.first_ns)))best={key:k,...p}
-  }
-  return best
+  const keys=spanReports.targets[type][target]
+  const comparison=studioModel('spans',{baseline,statistic,keys,segments:spanReports.segments.map(s=>({
+    segment_ns:s.segment_ns,stats:s.metrics[metric]??null,peaks:keys.map(k=>s.peaks[k]??null)
+  }))})
+  // Keep display-only fields out of the versioned JSON export.
+  const segments=spanReports.segments.map((s,i)=>({...s,value:comparison.rows[i].value,delta:comparison.rows[i].delta}))
+  return {report:{metric,statistic,baseline,segments},...comparison}
 }
 function visitSpanPeak(s,peak){
   const index=data.time.indexOf(peak.first_ns)
@@ -122,24 +111,22 @@ function spanNumber(v){
 }
 function drawSpanComparison(){
   if(!spanReports)return
-  const {metric,statistic,baseline,segments}=spanData(),suffix=unit(metric)
+  const {report,rows,maximum,overlap,missing,missing_base}=compareSpans()
+  const {metric,baseline,segments}=report,suffix=unit(metric)
   const type=el('spanType').selectedOptions[0].text,target=el('spanTarget').selectedOptions[0].text
   const stat=el('spanStat').selectedOptions[0].text
-  const max=Math.max(0,...segments.map(s=>s.value??0))
   set('spanCaption',type+' · '+target+'　'+stat+' ('+suffix+')')
   set('spanLegend','差值 = 当前片段 − 基准片段')
   const bars=el('spanBars')
   bars.replaceChildren()
   const hints=[]
-  if(segments.some((s,i)=>segments.slice(0,i).some(t=>
-    BigInt(t.segment_ns[0])<=BigInt(s.segment_ns[1])&&BigInt(s.segment_ns[0])<=BigInt(t.segment_ns[1]))))
-    hints.push('选区有重叠，共享帧会计入各自的统计。')
-  if(segments[baseline].value==null)hints.push('基准片段无有效值，无法计算差值。')
-  else if(segments.some(s=>s.value==null))hints.push('部分片段无有效值，缺项显示为「—」。')
+  if(overlap)hints.push('选区有重叠，共享帧会计入各自的统计。')
+  if(missing_base)hints.push('基准片段无有效值，无法计算差值。')
+  else if(missing)hints.push('部分片段无有效值，缺项显示为「—」。')
   if(data.summary.warnings.includes('raw_components_in_different_frames'))
     hints.push('两侧坐标系不同，请谨慎解释原始位置误差。')
   for(const [i,s] of segments.entries()){
-    const a=s.annotation,m=s.metrics[metric],peak=spanPeak(s,metric),base=i===baseline
+    const a=s.annotation,m=s.metrics[metric],{peak,coverage}=rows[i],base=i===baseline
     const row=part(bars,'div','')
     row.className='spanBar '+a.kind+(base?' isBase':'')
     const visit=part(row,'button','')
@@ -153,9 +140,9 @@ function drawSpanComparison(){
     const bar=part(scale,'div','')
     if(s.value!=null){
       const fill=part(bar,'i','')
-      if(s.value>0)fill.style.width='max(2px,'+100*s.value/max+'%)'
+      if(s.value>0)fill.style.width='max(2px,'+100*s.value/maximum+'%)'
     }else bar.className='noValue'
-    const fraction=m?.total?qPercent(m.valid/m.total):'—'
+    const fraction=coverage==null?'—':qPercent(coverage)
     part(scale,'small','有效 '+(m?.valid??0)+' / '+(m?.total??0)+'　'+fraction)
     const score=part(row,'div','')
     score.className='spanScore'
@@ -196,16 +183,16 @@ el('spanJSON').onclick=()=>{
   const {version,config,threshold_m}=data.summary,r=singleInput.request
   const report={schema:'moonevo.segment-comparison/1',version,config,threshold_m,
     sync_mode:r.interpolate_ns?'interpolation':r.sync_mode||'one_to_one',interpolate_ns:r.interpolate_ns||null,rotation:r.rotation==='yes',
-    ...spanData()}
+    ...compareSpans().report}
   download('segment-comparison.json',JSON.stringify(report,null,2))
 }
 el('spanCSV').onclick=()=>{
   if(!spanReports)return
-  const {metric,statistic,baseline,segments}=spanData()
+  const {report:{metric,statistic,baseline,segments},rows}=compareSpans()
   const header=['name','kind','first_frame','last_frame','frames','complete','baseline','metric','statistic','unit',
     'value','delta','valid','total','peak','peak_frame','tracking','missing','pair_rmse_m','rank_loss','rank_unknown','note']
   const csv=segments.map((s,i)=>{
-    const a=s.annotation,{lo,hi}=markBounds(a),m=s.metrics[metric],peak=spanPeak(s,metric)
+    const a=s.annotation,{lo,hi}=markBounds(a),m=s.metrics[metric],peak=rows[i].peak
     return [a.name,a.kind,lo+1,hi+1,s.frames,s.complete,Number(i===baseline),metric,statistic,unit(metric),
       s.value,s.delta,m?.valid,m?.total,peak?.abs,peak?data.time.indexOf(peak.first_ns)+1:null,
       s.tracking,s.missing,s.stability.pair_rmse_m,s.rank_loss,s.rank_unknown,a.note]

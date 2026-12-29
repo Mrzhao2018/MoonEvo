@@ -1,36 +1,7 @@
-// Distributions and section scores use the same per-metric intersection as the core.
-function raceStatistics(){
-  const {tracks,m,n,unit}=race
-  const distance=[0]
-  for(let i=1;i<n;i++){
-    const d=Math.hypot(...tracks[0][i].map((x,j)=>x-tracks[0][i-1][j]))
-    distance.push(distance[i-1]+d)
-  }
-  const moving=distance.at(-1)>1e-9
-  const length=moving?distance.at(-1):n
-  const bins=Math.min(n,6)
-  const bin=i=>Math.min(bins-1,Math.floor((moving?distance[i]:i)*bins/length))
-  const segments=Array.from({length:bins},(_,k)=>({
-    start:k*length/bins,end:(k+1)*length/bins,unit:moving?'m':'frames',
-    first:null,count:0,peak:null,max:-1,rmse:m.runs.map(()=>0)
-  }))
-  for(let i=0;i<n;i++)segments[bin(i)].first??=i
-  for(const i of m.common_indices){
-    const s=segments[bin(i)]
-    s.count++
-    m.runs.forEach((r,j)=>{
-      const v=r.values[i]
-      s.rmse[j]=Math.hypot(s.rmse[j],v)
-      if(v>s.max){s.max=v;s.peak=i}
-    })
-  }
-  let max=0
-  for(const s of segments)s.rmse=s.rmse.map(v=>{
-    if(!s.count){s.max=null;return null}
-    const score=v/Math.sqrt(s.count)
-    max=Math.max(max,score)
-    return score
-  })
+// The worker supplies section scores, quartiles and CDF frame order per metric.
+function renderRaceStatistics({segments,max_rmse:max,quartiles,orders,peak_value}){
+  const {m,unit}=race
+  const moving=segments[0].unit==='m'
   set('segCaption',moving?'按参考里程 · 点击定位段内峰值':'按参考帧 · 点击定位段内峰值')
   const holder=el('raceSections')
   holder.replaceChildren()
@@ -50,7 +21,7 @@ function raceStatistics(){
   })
   race.segments=segments
   race.sectionUpdate=()=>{
-    const at=bin(race.i),s=segments[at]
+    const at=segments.findLastIndex(s=>s.first!=null&&s.first<=race.i),s=segments[at]
     sectionButtons.forEach((b,j)=>b.setAttribute('aria-pressed',at===j))
     const label=moving?fmt(s.start,1)+'–'+fmt(s.end,1)+' m':'帧段 '+(at+1)
     const detail=el('raceSectionText')
@@ -61,14 +32,9 @@ function raceStatistics(){
       item.style.color=racePalette[j+1]
     })
   }
-  race.sorted=m.runs.map(s=>m.common_indices.map(i=>s.values[i]).sort((a,b)=>a-b))
-  race.quartiles=race.sorted.map(a=>{
-    if(!a.length)return null
-    return [0,.25,.5,.75,1].map(f=>{
-      const x=(a.length-1)*f,i=Math.floor(x)
-      return a[i]+(x-i)*(a[Math.ceil(x)]-a[i])
-    })
-  })
+  race.orders=orders.map(order=>order??m.common_indices)
+  race.quartiles=quartiles
+  race.cdfMax=peak_value
   set('distLabel',raceNames[raceMetric.value]+' · '+unit+'  /  '+m.common_indices.length+' 共同样本')
   const box=el('quantiles')
   box.replaceChildren()
@@ -79,9 +45,8 @@ function raceStatistics(){
   })
 }
 function distributionPlots(){
-  if(!race?.sorted||workspace!=='race'||!el('cdfPlot').clientWidth)return
-  const {sorted,quartiles,m,unit}=race
-  const max=Math.max(0,...sorted.map(a=>a.at(-1)||0))
+  if(!race?.orders||workspace!=='race'||!el('cdfPlot').clientWidth)return
+  const {orders,quartiles,m,unit,cdfMax:max}=race
   const cap=max>1e-10?max*1.06:1
   for(const id of ['cdfPlot','boxPlot']){
     const [g,w,h]=canvas(id)
@@ -101,17 +66,20 @@ function distributionPlots(){
       line(g,[[left,y(i/4)],[end,y(i/4)]],'#24364b',1)
       g.textAlign='right';g.fillText(i*25+'%',left-6,y(i/4)+4)
     }
-    sorted.forEach((a,j)=>{
+    orders.forEach((a,j)=>{
       const color=racePalette[j+1]
       if(cdf){
         const pts=[[left,bottom]]
-        a.forEach((v,i)=>pts.push([x(v),y(i/a.length)],[x(v),y((i+1)/a.length)]))
+        a.forEach((frame,i)=>{
+          const u=x(m.runs[j].values[frame])
+          pts.push([u,y(i/a.length)],[u,y((i+1)/a.length)])
+        })
         pts.push([end,y(1)])
         line(g,pts,color,2)
         dot(g,x(quartiles[j][2]),y(.5),3.8,color)
       }else{
         const [min,q1,median,q3,max]=quartiles[j].map(x)
-        const cy=y(1-(j+.5)/sorted.length)
+        const cy=y(1-(j+.5)/orders.length)
         line(g,[[min,cy],[max,cy]],color,1.3)
         g.fillStyle=color+'44';g.strokeStyle=color;g.lineWidth=1.5
         g.fillRect(q1,cy-11,q3-q1,22);g.strokeRect(q1,cy-11,q3-q1,22)

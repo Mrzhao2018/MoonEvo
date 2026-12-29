@@ -25,29 +25,11 @@ function setupPanel(){
   el('limit').value=''
   nearest=[];pairCount=0
   if(formationReady()){
-    prepareCamera()
-    // Reuse the core's configured pairs and validity mask. Two observations
-    // can each match the anchor but exceed the allowed span together.
-    const pairs=[]
-    for(const [key,rows] of data.series){
-      if(!key.startsWith('distance_abs:'))continue
-      const [a,b]=key.slice('distance_abs:'.length).split('|')
-      pairs.push({a,b,rows})
-    }
-    pairCount=pairs.length
-    nearest=data.time.map((_,i)=>{
-      let d=Infinity,pair='',valid=0
-      for(const {a,b,rows} of pairs){
-        if(rows[i]?.value==null)continue
-        // The mask comes from the distance error, the alert uses actual metres.
-        const p=data.tracks[a][i][1],q=data.tracks[b][i][1]
-        valid++
-        const v=Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])
-        if(v<d){d=v;pair=a+' ↔ '+b}
-      }
-      return {d,pair,valid}
-    })
-    el('nearest').disabled=!nearest.some(p=>p.valid)
+    // The evaluation worker already applied the configured pair mask.
+    camera=data.fleet.camera
+    nearest=data.fleet.nearest
+    pairCount=data.fleet.pairs
+    el('nearest').disabled=data.fleet.closest<0
     roster=data.ids.map(id=>{
       const b=document.createElement('button'),s=document.createElement('small')
       b.style.color=leaders.includes(id)?gold:mint
@@ -214,9 +196,11 @@ function insight(){
       b.setAttribute('aria-pressed',id===selected)
     }
     const {d,pair,valid}=nearest[frame],limit=el('limit').valueAsNumber
-    set('proximity',(valid?'最近 '+pair+' · '+fmt(d)+' m':'无可用机对')+'　有效 '+valid+' / '+pairCount+(d<limit?'　低于间距阈值':''))
-    el('proximity').style.color=d<limit?coral:dim
-    el('breach').disabled=!nearest.some(p=>p.d<limit)
+    const breach=valid>0&&d<limit
+    set('proximity',(valid?'最近 '+pair+' · '+fmt(d)+' m':'无可用机对')+'　有效 '+valid+' / '+pairCount+(breach?'　低于间距阈值':''))
+    el('proximity').style.color=breach?coral:dim
+    const closest=data.fleet.closest
+    el('breach').disabled=closest<0||!(nearest[closest].d<limit)
   }else if(demoName==='slam'){
     caption='SLAM　 /　合成回环'
     title='校正了尺度，弯道还偏多少？'
@@ -236,7 +220,7 @@ function insight(){
   set('phase',caption);el('phase').style.color=ink;set('headline',title);set('detail',desc)
 }
 el('limit').oninput=insight
-el('nearest').onclick=()=>seek(nearest.reduce((k,p,i)=>p.d<nearest[k].d?i:k,0))
+el('nearest').onclick=()=>seek(data.fleet.closest)
 el('collapse').onclick=()=>{
   const v=data.series.get('actual_volume:team')
   const i=v.reduce((j,p,k)=>p?.value!=null&&(j<0||p.value<v[j].value)?k:j,-1)
@@ -245,39 +229,13 @@ el('collapse').onclick=()=>{
 el('breach').onclick=()=>{
   for(let j=1;j<=nearest.length;j++){
     const i=(frame+j)%nearest.length
-    if(nearest[i].d<el('limit').valueAsNumber)return seek(i)
+    if(nearest[i].valid&&nearest[i].d<el('limit').valueAsNumber)return seek(i)
   }
 }
 el('prev').onclick=()=>seek(Math.max(0,frame-1))
 el('next').onclick=()=>seek(Math.min(seconds.length-1,frame+1))
-// Follow the reference centroid. Fit the entire recording once, including
-// every yaw, so closing a gap or rotating the view never pumps the zoom.
+// The worker supplies the extreme radius/altitude pairs for all pitches.
 let camera
-function prepareCamera(){
-  const centers=data.time.map((_,i)=>{
-    const refs=data.ids.map(id=>data.tracks[id][i][0])
-    if(!refs.every(Boolean))return null
-    return [0,1,2].map(j=>refs.reduce((v,p)=>v+p[j],0)/refs.length)
-  })
-  let last=-1
-  centers.forEach((p,i)=>{
-    if(!p)return
-    for(let k=last+1;k<i;k++)centers[k]=last<0?p:p.map((v,j)=>v+(centers[last][j]-v)*(i-k)/(i-last))
-    last=i
-  })
-  const fallback=data.ids.flatMap(id=>data.tracks[id][0]).find(Boolean)||[0,0,0]
-  for(let i=last+1;i<centers.length;i++)centers[i]=centers[last]||fallback
-  let radius=.05,low=Infinity
-  const envelope=[]
-  centers.forEach(([x,y,z],i)=>{
-    for(const id of data.ids)for(const p of data.tracks[id][i])if(p){
-      const r=Math.hypot(p[0]-x,p[1]-y),dz=p[2]-z
-      radius=Math.max(radius,r);low=Math.min(low,dz)
-      envelope.push([r,dz])
-    }
-  })
-  camera={centers,radius,low,envelope}
-}
 function cameraFit(w,h){
   if(camera.pitch!==pitch){
     let top=Infinity,bottom=-Infinity

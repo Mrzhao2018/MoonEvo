@@ -1,23 +1,3 @@
-// Synthetic poses only. The fit and all APE values come from MoonBit.
-function slamExample(){
-  const ref=[],est=[],a=.42,c=Math.cos(a),s=Math.sin(a)
-  for(let i=0;i<=480;i++){
-    const t=i/20,u=t*Math.PI/12
-    const bump=t>12&&t<18?Math.sin((t-12)*Math.PI/6)**2:0
-    const x=5*Math.cos(u),y=3*Math.sin(u)+.75*Math.sin(2*u),z=.8*Math.sin(2*u)
-    const yaw=Math.atan2(3*Math.cos(u)+1.5*Math.cos(2*u),-5*Math.sin(u))
-    const row=(p,h,r=0,b=0)=>{
-      const cy=Math.cos(h/2),sy=Math.sin(h/2),cr=Math.cos(r/2),sr=Math.sin(r/2),cp=Math.cos(b/2),sp=Math.sin(b/2)
-      return [t,...p,sr*cp*cy-cr*sp*sy,cr*sp*cy+sr*cp*sy,cr*cp*sy-sr*sp*cy,cr*cp*cy+sr*sp*sy].join(' ')
-    }
-    ref.push(row([x,y,z],yaw))
-    const X=x-.55*bump,Y=y-1.1*bump
-    est.push(row([1.25*(c*X-s*Y)+1.9,1.25*(s*X+c*Y)-1,1.25*(z+.43*bump)+.55],
-      yaw+a+.18*bump,.08*bump*Math.sin(u*4),-.1*bump))
-  }
-  return {demo:'',format:'tum',alignment:'sim3',rotation:'yes',reference:ref.join('\n'),estimate:est.join('\n')}
-}
-
 let slamView=null
 function setupSlam(){
   const id=data.ids[0],fits=data.summary.alignment.transforms

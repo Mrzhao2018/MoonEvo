@@ -2,6 +2,23 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const read = file => fs.readFileSync(file,'utf8')
+// Compile the synchronous UI model with the same toolchain as the worker.
+// The CommonJS output lives only in the build tree and the standalone page.
+function model(){
+  require('node:child_process').execFileSync('moon',['build','browser/model','--target','js','--release'],{stdio:'inherit'})
+  const source=read('_build/js/release/build/browser/model/model.js')
+  if(/<\/script/i.test(source))throw Error('Unsafe inline model')
+  return `const studioModel=(()=>{
+    const exports={}
+    ${source}
+    return (op,input)=>{
+      const result=JSON.parse(exports.studio(op,JSON.stringify(input)))
+      if(result.error)throw Error(result.error)
+      return result.value
+    }
+  })()
+  `
+}
 const shared = read('cmd/view.mbt')
 function fragment(name){
   const chunk=shared.split('fn studio_'+name+'()')[1].split('///|')[0]
@@ -38,6 +55,7 @@ function atlas(){
   if(index.length!==15||quick?.rows.length!==840)throw Error('Incomplete flight catalog')
   return escapeData({index,quick})
 }
+const ui=model()
 const presets='const publicTracks='+JSON.stringify(inputs).replace(/</g,'\\u003c')+'\n'
 const html=read('browser/index.html').replace('__VERSION__',miluv?'1.2 预览 · 评估引擎 v'+version:version)
   .replace("connect-src 'none'",miluv?"connect-src 'self'":"connect-src 'none'")
@@ -46,9 +64,9 @@ const html=read('browser/index.html').replace('__VERSION__',miluv?'1.2 预览 ·
   .replace('__MILUV_SCRIPT__',()=>miluv?['miluv-engine','miluv-plot','miluv-timeline','miluv'].map(name=>read('browser/'+name+'.js')).join('\n'):'')
   .replace('__MILUV_CREDIT__',()=>miluv?read('browser/miluv-credit.html').replace('__MIT__',()=>read('third_party/miluv/LICENSE').replaceAll('&','&amp;').replaceAll('<','&lt;')):'')
   .replace('__LICENSES__',require('./licenses.cjs').markup)
-   .replace('__SPAN_COMPARE__',()=>read('browser/compare-segments.html')).replace('__ANNOTATIONS__',()=>read('browser/annotations.html')).replace('__SEGMENT__',()=>read('browser/segment.html')).replace('__QUALITY__',()=>read('browser/quality.html')).replace('__PROJECTS__',()=>read('browser/projects.html')).replace('__START__',()=>read('browser/start.html')).replace('__RACE__',()=>read('browser/race.html'))
+  .replace('__SPAN_COMPARE__',()=>read('browser/compare-segments.html')).replace('__ANNOTATIONS__',()=>read('browser/annotations.html')).replace('__SEGMENT__',()=>read('browser/segment.html')).replace('__QUALITY__',()=>read('browser/quality.html')).replace('__PROJECTS__',()=>read('browser/projects.html')).replace('__START__',()=>read('browser/start.html')).replace('__RACE__',()=>read('browser/race.html'))
   .replace('__THEME__',()=>fragment('theme')+'\n'+read('browser/workspace.css')+'\n'+read('browser/race.css')+'\n'+read('browser/start.css')+'\n'+read('browser/projects.css')+'\n'+read('browser/quality.css')+'\n'+read('browser/offsets.css')+'\n'+read('browser/segment.css')+'\n'+read('browser/annotations.css')+'\n'+read('browser/compare-segments.css')).replace('__BRAND__',()=>fragment('brand'))
-  .replace('__WORKER__',()=>worker).replace('__APP__',()=>presets+read('browser/camera.js')+'\n'+read('browser/app.js')+'\n'+read('browser/spatial.js')+'\n'+read('browser/formation.js')+'\n'+read('browser/matrix.js')+'\n'+read('browser/compare.js')+'\n'+read('browser/events.js')+'\n'+read('browser/slam.js')+'\n'+read('browser/guide.js')+'\n'+read('browser/workspace.js')+'\n'+read('browser/race.js')+'\n'+read('browser/distribution.js')+'\n'+read('browser/race-report.js')+'\n'+read('browser/paper.js')+'\n'+read('browser/gallery.js')+'\n'+read('browser/projects.js')+'\n'+read('browser/quality.js')+'\n'+read('browser/offsets.js')+'\n'+read('browser/segment.js')+'\n'+read('browser/annotations.js')+'\n'+read('browser/compare-segments.js')+'\n'+read('browser/start.js'))
+  .replace('__WORKER__',()=>worker).replace('__APP__',()=>presets+ui+read('browser/camera.js')+'\n'+read('browser/app.js')+'\n'+read('browser/spatial.js')+'\n'+read('browser/formation.js')+'\n'+read('browser/matrix.js')+'\n'+read('browser/compare.js')+'\n'+read('browser/events.js')+'\n'+read('browser/slam.js')+'\n'+read('browser/guide.js')+'\n'+read('browser/workspace.js')+'\n'+read('browser/race.js')+'\n'+read('browser/distribution.js')+'\n'+read('browser/race-report.js')+'\n'+read('browser/paper.js')+'\n'+read('browser/gallery.js')+'\n'+read('browser/projects.js')+'\n'+read('browser/quality.js')+'\n'+read('browser/offsets.js')+'\n'+read('browser/segment.js')+'\n'+read('browser/annotations.js')+'\n'+read('browser/compare-segments.js')+'\n'+read('browser/start.js'))
 fs.mkdirSync(path.dirname(dest),{recursive:true})
 fs.writeFileSync(dest,html)
 console.log('Built',dest,Buffer.byteLength(html),'bytes')

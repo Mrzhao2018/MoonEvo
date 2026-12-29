@@ -1,6 +1,7 @@
 import {
   "Mrzhao2018/moonevo" @e,
   "moonbitlang/core/json",
+  "moonbitlang/core/math",
 }
 
 pkgtype(kind: "foreign_library")

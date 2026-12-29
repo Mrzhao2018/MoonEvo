@@ -6,16 +6,7 @@ const layouts={
 }
 function formatGuide(){
   const kind=el(task==='multi'?'raceRefType':'format').value
-  const rows=[],fleet=task==='fleet'
-  if(kind==='csv')rows.push('t_ns,robot_id,x,y,z')
-  for(const [i,[x,y]] of [[0,0],[1,0],[1,1],[0,1]].entries()){
-    if(kind==='csv'){
-      rows.push([i*1e9,'A',x,y,0].join(','))
-      if(fleet)rows.push([i*1e9,'B',x+2,y,0].join(','))
-    }else if(kind==='tum')rows.push([i,x,y,0,0,0,0,1].join(' '))
-    else if(kind==='kitti')rows.push([1,0,0,x,0,1,0,y,0,0,1,0].join(' '))
-    else rows.push([i*1e9,x,y,0,1,0,0,0,...Array(9).fill(0)].join(','))
-  }
+  const rows=studioModel('input',{format:kind,fleet:task==='fleet'})
   set('sampleType',kind.toUpperCase()+' · 参考文件')
   set('template',rows.slice(0,4).join('\n'))
   const tips={csv:'时间用整数纳秒，位置用米。每个成员的时间严格递增，可追加 qx,qy,qz,qw。',tum:'时间用秒，位置用米，四元数顺序为 qx qy qz qw。',kitti:'每行展开 3×4 位姿矩阵，两侧按行对齐，名义频率 10 Hz。',euroc:'17 列真值，时间用纳秒，四元数实部在前。'}
@@ -72,30 +63,11 @@ function updateReadiness(){
 // original line number. Unknown failures still expose the engine's reason.
 function intakeMessage(message,multi=false){
   if(!message.startsWith('Failure:'))return message
-  const reason=message.replace(/Failure: [^ \n]+ FAILED: /g,'')
-  const row=reason.match(/^(reference\.csv|estimate\.csv|estimate-(\d+)):(?:(\d+):)? (.*)$/)
-  let source=''
-  if(row){
-    const file=multi?el(row[2]?'raceEst':'raceRef').files[Number(row[2]||0)]:
-      files.get(row[1]==='reference.csv'?'reference':'estimate')
-    source=(file?.name||row[1])+(row[3]?' · 第 '+row[3]+' 行':'')+'　'
-  }
-  const cause=row?.[4]||reason
-  const advice=[
-    [/bad CSV header/,'CSV 表头应为 t_ns,robot_id,x,y,z，可追加 ,qx,qy,qz,qw。请核对格式选择。'],
-    [/non-increasing time/,'同一成员的时间戳必须严格递增，请检查重复或倒序记录。'],
-    [/invalid fields/,'请核对所选格式、分隔符和每行的列数。'],
-    [/invalid quaternion/,'请检查四元数的顺序和模长。'],
-    [/invalid id/,'请检查成员编号是否为空或包含保留字符。'],
-    [/^empty$/,'文件中没有可用的轨迹记录。'],
-    [/KITTI requires/,'KITTI 按帧号配对，请将两侧格式都设为 KITTI。'],
-    [/one robot per file/,'算法对比每份文件只支持一个成员。多机轨迹请使用编队分析。'],
-    [/different fleet|missing robot/,'两侧成员编号不一致，请检查参考和估计文件的 robot_id。'],
-    [/degenerate common fit|degenerate Sim/,'有效拟合点不足或几何退化，请核对时间容差或改用原始轨迹。'],
-    [/empty evaluation|no valid samples/,'评估范围内没有可用样本，请检查时钟、时间单位和配对容差。'],
-    [/sample budget exceeded/,'样本数超出浏览器限制，请缩短片段或使用 CLI。']
-  ]
-  return source+(advice.find(([pattern])=>pattern.test(cause))?.[1]||cause)
+  const {source,index,line,hint}=studioModel('input',{message})
+  if(!source)return hint
+  const file=multi?el(index?'raceEst':'raceRef').files[Number(index)]:
+    files.get(source==='reference.csv'?'reference':'estimate')
+  return (file?.name||source)+(line?' · 第 '+line+' 行':'')+'　'+hint
 }
 function showInputError(multi,message){
   const node=el(multi?'raceError':'inputMessage')
@@ -172,8 +144,7 @@ async function detectFormat(id,file){
   const select=el(({reference:'format',estimate:'estimate_format',raceRef:'raceRefType',raceEst:'raceEstType'})[id])
   const prior=select.value
   const text=await file.slice(0,4096).text().catch(()=>'')
-  const row=text.split(/\r?\n/).map(s=>s.trim()).find(s=>s&&!s.startsWith('#'))||''
-  const kind=row.startsWith('t_ns,robot_id,')?'csv':row.split(',').length===17?'euroc':({8:'tum',12:'kitti'})[row.split(/\s+/).length]
+  const kind=studioModel('input',{preview:text})
   if(!kind||select.disabled||select.value!==prior||file!==(id.startsWith('race')?el(id).files[0]:files.get(id)))return
   select.value=kind;formatGuide()
 }

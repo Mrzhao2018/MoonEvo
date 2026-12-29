@@ -28,8 +28,6 @@ jobs:
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
       - name: Check MILUV offline preview and on-demand flight library
         run: |
-          moon test browser --target wasm-gc
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node browser/build.cjs out/pages/index.html --miluv
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node validation/miluv_pages.cjs out/pages/index.html

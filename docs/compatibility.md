@@ -43,7 +43,7 @@ Mooncakes 核心库 `0.1.1`、命令行和 Studio 均使用[评估引擎版本](
 
 ## 跨平台检查
 
-[持续集成](../.github/workflows/native.yml)在 Windows、Ubuntu 和 macOS 上共用[同一组检查](../.github/actions/check-core/action.yml)。每个平台构建原生 CLI，运行 Native 和 WasmGC 测试，校验公共接口与 Mooncakes 本地归档，然后对照原生报告和浏览器计算模块。Edge 交互、Windows 便携包和 Python 数值对照仍在 Windows 上单独运行。
+[持续集成](../.github/workflows/native.yml)在 Windows、Ubuntu 和 macOS 上共用[同一组检查](../.github/actions/check-core/action.yml)。每个平台构建原生 CLI，运行 Native、WasmGC 和 MoonBit JS 后端测试，校验公共接口与 Mooncakes 本地归档，然后对照原生报告和浏览器计算模块。Edge 交互、Windows 便携包和 Python 数值对照仍在 Windows 上单独运行。
 
 Linux 和 macOS 使用者可按 [README](../README.md#原生工具) 直接运行命令行示例。复现 CI 的报告检查另需 PowerShell 7 和 Node.js 22 或更新版本，在仓库根目录使用新的输出目录。
 
@@ -52,6 +52,8 @@ moon update
 pwsh -File ./scripts/check.ps1 -Out out/core
 node validation/contract.cjs out/core
 moon test . --target wasm-gc
+moon test browser --target wasm-gc --deny-warn
+moon test browser/model --target js --deny-warn
 moon build browser --target wasm-gc --release
 node validation/wasm.cjs out/core
 ~~~

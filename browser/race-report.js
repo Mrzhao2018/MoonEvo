@@ -47,7 +47,7 @@ function raceSVG(m,unit,key,type='series'){
   const colors=['#00786c','#7251b3','#be4058','#2267b5']
   const dash=['','10 4','3 4','12 4 2 4']
   if(type!=='series'){
-    const box=type==='box',cap=Math.max(0,...race.sorted.map(a=>a.at(-1)||0))||1
+    const box=type==='box',cap=race.cdfMax||1
     const x=v=>90+900*(v/cap),y=f=>430-f*310
     svg.push('<text x="1000" y="35" text-anchor="end">'+(box?'Min / Q1 / Median / Q3 / Max':'Empirical CDF')+' · n = '+m.common_indices.length+'</text>')
     if(!m.common_indices.length)return svg.join('')+'<text x="100" y="200">无共同样本</text></svg>'
@@ -56,16 +56,16 @@ function raceSVG(m,unit,key,type='series'){
       svg.push('<path stroke="#dae3ef" d="M'+u+' 115V430"/><text text-anchor="middle" x="'+u+'" y="460">'+(cap*i/5).toPrecision(4)+'</text>')
       if(!box)svg.push('<path stroke="#dae3ef" d="M90 '+v+'h900"/><text text-anchor="end" x="76" y="'+(v+5)+'">'+(i*20)+'%</text>')
     }
-    race.sorted.forEach((a,j)=>{
-      const color=colors[j],name=esc(m.runs[j].label.slice(0,36))
+    race.orders.forEach((a,j)=>{
+      const color=colors[j],name=esc(projectLabel(m.runs[j].label,36))
       if(box){
-        const [lo,q1,med,q3,hi]=race.quartiles[j].map(x),v=y(1-(j+.5)/race.sorted.length)
+        const [lo,q1,med,q3,hi]=race.quartiles[j].map(x),v=y(1-(j+.5)/race.orders.length)
         svg.push('<text x="90" y="'+(v-22)+'" fill="'+color+'">'+name+' · '+race.quartiles[j][2].toPrecision(5)+' '+unit+'</text>',
           '<g stroke="'+color+'" stroke-width="2"><path d="M'+lo+' '+v+'H'+hi+' M'+lo+' '+(v-9)+'v18 M'+hi+' '+(v-9)+'v18"/>',
           '<rect x="'+q1+'" y="'+(v-14)+'" width="'+(q3-q1)+'" height="28" fill="white"/><path d="M'+med+' '+(v-14)+'v28" stroke-width="4"/></g>')
       }else{
         const u=90+470*(j%2),v=69+24*Math.floor(j/2)
-        const d='M90 430'+a.map((v,k)=>'H'+fmt(x(v),3)+'V'+fmt(y((k+1)/a.length),3)).join('')+'H990'
+        const d='M90 430'+a.map((i,k)=>'H'+fmt(x(m.runs[j].values[i]),3)+'V'+fmt(y((k+1)/a.length),3)).join('')+'H990'
         svg.push('<text x="'+(u+44)+'" y="'+v+'">'+name+'</text><path d="M'+u+' '+(v-5)+'h38 '+d+'" stroke="'+color+'" stroke-width="2" stroke-dasharray="'+(dash[j]||'none')+'" fill="none"/>')
       }
     })
@@ -82,7 +82,7 @@ function raceSVG(m,unit,key,type='series'){
   m.runs.forEach((s,j)=>{
     const color=colors[j]
     const u=80+480*(j%2),v=72+26*Math.floor(j/2)
-    svg.push('<path d="M'+u+' '+(v-5)+'h38" stroke="'+color+'" stroke-width="2" stroke-dasharray="'+(dash[j]||'none')+'"/><text x="'+(u+44)+'" y="'+v+'">'+esc(s.label.slice(0,36))+'</text>')
+    svg.push('<path d="M'+u+' '+(v-5)+'h38" stroke="'+color+'" stroke-width="2" stroke-dasharray="'+(dash[j]||'none')+'"/><text x="'+(u+44)+'" y="'+v+'">'+esc(projectLabel(s.label,36))+'</text>')
     let pen=false,path=''
     s.values.forEach((v,i)=>{
       if(v==null){pen=false;return}

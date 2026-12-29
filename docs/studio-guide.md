@@ -252,7 +252,10 @@ moon build browser --target wasm-gc --release
 node browser/build.cjs
 ```
 
-生成的 `out/MoonEvo-Studio.html` 可以单独复制。源码模板 `browser/index.html` 需先通过构建脚本嵌入计算模块。
+生成的 `out/MoonEvo-Studio.html` 可以单独复制。`node browser/build.cjs` 会调用 `moon build browser/model --target js --release`，把生成的模块和 WasmGC 引擎一起嵌入页面，并校验两次构建所用的 core 版本、许可证和 NOTICE 一致。
+
+- [评估引擎](../browser/bridge.mbt)在 Web Worker 里运行。它使用已配对的轨迹计算排名、里程分段、最近机对和三维取景范围。相机跨过缺测帧时只插补镜头位置，原始轨迹仍保留缺口。
+- [交互逻辑](../browser/model)由 MoonBit 编译成 JavaScript，负责格式识别、项目与标注校验、扫描参数和片段比较。主线程只传文件预览、参数或统计摘要给这个模块。完整轨迹交给后台引擎，页面负责文件操作、绘图和交互。
 
 要生成与 GitHub Pages 相同的实飞版，再执行以下命令。访问 [本地 Studio](http://127.0.0.1:8080/#miluv)，保留同目录下的 `miluv/` 文件夹。多场景需要支持 WasmGC、Web Crypto 和 DecompressionStream 的新版浏览器，通过 HTTPS 或本机回环地址打开。直接打开 HTML 文件可体验内嵌的 28 秒样本。普通构建和 v1.1.0 离线发行包均不内嵌 MILUV 轨迹。
 

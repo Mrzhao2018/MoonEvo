@@ -14,16 +14,7 @@ function raceInputs(source){
   if(source==='local')return raceLocal
   if(source==='kitti')return {format:'kitti',estimate_format:'kitti',reference:publicTracks.kitti,
     algorithms:[{label:'ORB',text:publicTracks.orb},{label:'S-PTAM',text:publicTracks.sptam}]}
-  const {reference}=slamExample()
-  const make=(gain,slip,gap)=>reference.split('\n').map((s,i)=>{
-    if(gap&&i>=278&&i<=322)return ''
-    const [t,x,y,z,...q]=s.split(' ').map(Number)
-    const b=t>12&&t<18?Math.sin((t-12)*Math.PI/6)**2:0
-    return [t,gain*x+slip*b,gain*y-slip*b,gain*z,...q].join(' ')
-  }).filter(Boolean).join('\n')
-  return {format:'tum',estimate_format:'tum',reference,algorithms:[
-    {label:'A · 连续跟踪',text:make(1.03,.42,false)},
-    {label:'B · 局部缺测',text:make(1.12,.05,true)}]}
+  return {demo:'loop'}
 }
 const draftFit=el('raceDraftFit')
 for(const option of raceFit.options)draftFit.add(option.cloneNode(true))
@@ -97,11 +88,11 @@ function startRace(selection,view,prepared){
   function finish(result){
     raceExample.hidden=source==='local'
     set('raceTitle',source==='kitti'?'KITTI 00  /  ORB 与 S-PTAM':source==='local'?'本地轨迹对比':'回环漂移与跟踪中断')
-    const {race:r,truth,positions}=result
+    const {race:r,race_stats:stats,truth,positions}=result
     const times=r.times_ns.map(t=>Number(BigInt(t)-BigInt(r.times_ns[0]))/1e9)
     const epoch=view?.origin??origin??r.times_ns[0]
     const offset=Number(BigInt(r.times_ns[0])-BigInt(epoch))/1e9
-    race={source,refName:{reference:raceRefName},range,origin:epoch,offset,local:source==='local'?requestLocal:null,r,times,n:times.length,i:keep??0,tracks:[truth,...positions],visible:same?race.visible:[true,...positions.map(()=>true)]}
+    race={source,refName:{reference:raceRefName},range,origin:epoch,offset,local:source==='local'?requestLocal:null,r,stats,times,n:times.length,i:keep??0,tracks:[truth,...positions],visible:same?race.visible:[true,...positions.map(()=>true)]}
     document.querySelector('[data-work=paper]').disabled=false
     el('raceView').hidden=false;el('raceSave').disabled=false
     el('raceSeek').max=times.length-1
@@ -144,19 +135,19 @@ function raceScore(jump){
   race.m=m
   const unit=m.unit==='m'?'m':'°'
   race.unit=unit
-  race.max=Math.max(0,...m.runs.map(x=>x.available.maximum||0))
-  let max=-1
-  race.peak=-1
-  for(const i of m.common_indices)for(const run of m.runs)if(run.values[i]>max){max=run.values[i];race.peak=i}
+  const stats=race.stats[raceMetric.value]
+  const {ranked,gap,worst}=stats
+  race.max=stats.maximum
+  race.peak=stats.peak
   if(jump&&race.peak>=0)race.i=race.peak
   el('racePeak').disabled=race.peak<0
   const count=m.common_indices.length,total=m.runs[0].available.total
   set('raceSupport',count.toLocaleString()+' / '+total.toLocaleString()+' 共同有效样本　·　'+unit)
   const holder=el('raceScores')
   holder.replaceChildren()
-  const scale=Math.max(1e-10,...m.runs.map(s=>s.common.rmse||0))
-  const ranked=m.runs.map((s,j)=>({...s,j})).sort((a,b)=>a.common.rmse-b.common.rmse)
-  for(const {j,label,available,coverage,common} of ranked){
+  const scale=Math.max(1e-10,worst)
+  for(const j of ranked){
+    const {label,available,coverage,common}=m.runs[j]
     const card=part(holder,'div','');card.className='labScore'
     const row=part(card,'div','');row.className='row between'
     const c=racePalette[j+1]
@@ -166,16 +157,15 @@ function raceScore(jump){
     bar.style.width=100*common.rmse/scale+'%';bar.style.background=c
     part(card,'small','覆盖 '+(coverage==null?'—':fmt(coverage*100,1)+'%')+'　自身 '+fmt(available.rmse,4)+'　P95 共同 '+fmt(common.p95,4))
   }
-  const best=ranked[0],last=ranked.at(-1)
   let msg='没有共同有效样本，请检查时间范围或姿态数据。'
   if(count){
-    const gap=last.common.rmse-best.common.rmse
+    const best=m.runs[ranked[0]],last=m.runs[ranked.at(-1)]
     msg=gap<1e-8?'各算法在共同样本上的 RMSE 基本相同。':best.label+' 的共同 RMSE 最低，比 '+last.label+' 低 '+fmt(gap,4)+' '+unit+'。'
     if(count<total)msg+=' 共同评分排除了 '+(total-count)+' 个样本，请同时检查覆盖率。'
   }
   set('raceInsight',msg)
   set('raceMeasure',raceNames[raceMetric.value]+'  /  '+unit)
-  raceStatistics()
+  renderRaceStatistics(stats)
   paintRace()
 }
 function raceCamera(mode='reset'){

@@ -97,7 +97,10 @@ fn run(text : String) -> Json raise {
       _ => ""
     }
   }
-  if o.get("algorithms") is Some(Array(entries)) {
+  let demo = get("demo")
+  let comparison = if demo == "loop" {
+    Some(loop_comparison())
+  } else if o.get("algorithms") is Some(Array(entries)) {
     guard entries.length() >= 2 && entries.length() <= 4 else {
       fail("expected 2–4 estimates")
     }
@@ -123,7 +126,6 @@ fn run(text : String) -> Json raise {
       fail("comparison sample budget exceeded; use CLI")
     }
     let inputs = []
-    let positions : Array[Array[Json]] = []
     for i, entry in entries {
       guard entry is { "label": String(label), "text": String(content), .. } else {
         fail("invalid algorithm")
@@ -131,8 +133,13 @@ fn run(text : String) -> Json raise {
       inputs.push(
         (label, load(content, get("estimate_format"), "estimate-\{i}")),
       )
-      positions.push([])
     }
+    Some((reference, inputs))
+  } else {
+    None
+  }
+  if comparison is Some((reference, inputs)) {
+    let positions : Array[Array[Json]] = Array::makei(inputs.length(), _ => [])
     let point = fn(p : @e.V) { @json.to_json([p.x, p.y, p.z]) }
     let tol = if get("tolerance_ns") == "" {
       0L
@@ -150,7 +157,11 @@ fn run(text : String) -> Json raise {
     let report = @e.compare_tracks(
       reference,
       inputs,
-      alignment=get("alignment"),
+      alignment=if demo == "loop" && get("alignment") == "" {
+        "se3"
+      } else {
+        get("alignment")
+      },
       tolerance_ns=tol,
       eval_ns=window,
       on_position=fn(j, p) {
@@ -164,6 +175,7 @@ fn run(text : String) -> Json raise {
     )
     return {
       "race": report,
+      "race_stats": race_stats(report, selected),
       "positions": @json.to_json(positions),
       "truth": @json.to_json(selected.map(p => point(p.p))),
     }
@@ -182,7 +194,6 @@ fn run(text : String) -> Json raise {
     let compared = @e.compare_reports(inputs)
     return { "comparison": compared, "table": @e.comparison_table(compared) }
   }
-  let demo = get("demo")
   let input = fn(key : String, estimated : Bool) {
     match demo {
       "timing" => @e.timing(estimated)
@@ -215,6 +226,17 @@ fn run(text : String) -> Json raise {
     )
   } else {
     @e.decode(custom)
+  }
+  if demo == "slam" {
+    let source = fn(path : String) {
+      { ..@e.input(path, "local"), format: "tum", id: "A", }
+    }
+    cfg = {
+      ..cfg,
+      alignment: "sim3",
+      reference: [source("reference.csv")],
+      estimate: [source("estimate.csv")],
+    }
   }
   if demo == "corridor" || demo == "nominal" {
     cfg = {
@@ -265,13 +287,19 @@ fn run(text : String) -> Json raise {
   if (cfg.reference[0].format == "kitti") != (cfg.estimate[0].format == "kitti") {
     fail("KITTI requires frame indices on both sides")
   }
-  let refs = @e.load_sources(cfg.reference, fn(_) { ref_text })
+  let (refs, est) = if demo == "slam" {
+    loop_slam()
+  } else {
+    (
+      @e.load_sources(cfg.reference, fn(_) { ref_text }),
+      @e.load_sources(cfg.estimate, fn(_) { est_text }),
+    )
+  }
   let ids = refs.keys().to_array()
   ids.sort()
   if custom == "" && demo == "" {
     cfg = { ..cfg, anchor: ids[0], }
   }
-  let est = @e.load_sources(cfg.estimate, fn(_) { est_text })
   if get("inspect") == "quality" {
     if refs.length() > 64 || est.length() > 64 {
       fail("browser robot budget exceeded")
@@ -344,7 +372,7 @@ fn run(text : String) -> Json raise {
   }
   let threshold_m = @e.event_threshold(get("threshold_m"))
   let evo_sync = get("sync_mode") == "evo"
-  let rotation = get("rotation") == "yes"
+  let rotation = demo == "slam" || get("rotation") == "yes"
   let inspection = get("inspect")
   if inspection == "segment" || inspection == "segments" {
     let trace = @e.trace("", "")
@@ -384,6 +412,7 @@ fn run(text : String) -> Json raise {
     return { "segments": Json::array(rows) }
   }
   let times : Array[String] = []
+  let fleet : Array[FleetFrame] = []
   let orientations : Map[String, Array[Json]] = Map([])
   let tracks : Map[String, Array[Json]] = Map([])
   let point = fn(p : @e.V?) {
@@ -408,6 +437,9 @@ fn run(text : String) -> Json raise {
     threshold_m~,
     interpolate_ns?=bound,
     on_pair=fn(a, b, r, s, x, y) {
+      if x is Some(p) && y is Some(q) {
+        fleet[fleet.length() - 1].observe(a, b, p.p, q.p)
+      }
       for
         (id, p, q, u, v) in [
           (a + "|" + b, r, s, x, y),
@@ -446,6 +478,12 @@ fn run(text : String) -> Json raise {
       )
     },
     on_pose=fn(t, id, r, x) {
+      if n > 1 {
+        if fleet.is_empty() || fleet[fleet.length() - 1].time != t {
+          fleet.push(fleet_frame(t))
+        }
+        fleet[fleet.length() - 1].pose(r, x)
+      }
       if id == cfg.anchor {
         times.push(t.to_string())
         if n == 1 {
@@ -478,6 +516,11 @@ fn run(text : String) -> Json raise {
   }
   {
     "travel": @json.to_json(travel),
+    "fleet": if n > 1 {
+      fleet_projection(fleet, n, pairs)
+    } else {
+      @json.null
+    },
     "documents": @json.to_json(@e.publications(report)),
     "overview": @e.overview(report, cfg),
     "vectors": @json.to_json(vectors),

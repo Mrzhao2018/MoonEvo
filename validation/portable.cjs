@@ -17,6 +17,8 @@ async function check(dir,version){
 
   const html=fs.readFileSync(path.join(dir,'MoonEvo-Studio.html'),'utf8')
   assert.ok(html.includes('<script>const publicTracks=null\n'),'Studio must not include a dataset')
+  const model=fs.readFileSync('_build/js/release/build/browser/model/model.js','utf8')
+  assert.ok(model.length&&html.includes(model),'Rebuild Studio with the current MoonBit UI model')
   assert.ok(html.includes('MoonEvo Studio · v'+version+'</span>'),'Studio footer version mismatch')
   // The footer comes from version.mbt, even if a previous Wasm build was bundled.
   const encoded=html.match(/Uint8Array\.from\(atob\('([A-Za-z0-9+/=]+)'\)/)

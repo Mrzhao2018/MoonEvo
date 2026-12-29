@@ -262,6 +262,21 @@ async function main(){
     const saved=await save()
     assert.deepEqual(saved,{...legacy,studio:doc.studio})
     await restoreTrack(saved)
+    // Older Studio versions could split an emoji while appending a duplicate
+    // suffix. Recover the saved name and keep new exports readable on reopen.
+    const a57='A'.repeat(57),b59='B'.repeat(59),title='C'.repeat(63)
+    const labels=[a57+'🚁',a57+'🚁',a57+'\uD83D (3)',b59+'🚁',b59+'🚁']
+    const oldLabels={...legacy,title:title+'🚁',runs:labels.map(name=>({...legacy.runs[0],name}))}
+    await p.reload();await open()
+    await p.evaluate(()=>{String.prototype.toWellFormed=undefined})
+    await load(json('emoji.json',oldLabels))
+    const recovered=await save()
+    assert.equal(recovered.title,title)
+    assert.deepEqual(recovered.runs.map(r=>r.name),
+      [a57+'🚁',a57+'🚁 (2)',a57+'\uFFFD (3)',b59+'🚁',b59+' (2)'])
+    await p.reload();await open()
+    await load(json('recovered.json',recovered))
+    assert.deepEqual(await save(),recovered)
     assert.deepEqual(errors,[])
     console.log('Offline projects passed')
   }catch(e){

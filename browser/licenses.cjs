@@ -23,6 +23,7 @@ function core(target){
 
 function markup(){
   const {version,license,notice}=core('wasm-gc')
+  assert.deepEqual(core('js'),{version,license,notice},'Rebuild WasmGC and JS with the same MoonBit toolchain')
   const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
   return '<h2>moonbitlang/core · '+escape(version)+'</h2>'+
     '<p>Studio 内嵌了 <a href="https://github.com/moonbitlang/core" target="_blank" rel="noopener noreferrer">moonbitlang/core</a> 的编译代码。以下为该版本随附的许可与归属声明。</p>'+
