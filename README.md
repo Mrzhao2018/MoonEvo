@@ -242,6 +242,20 @@ node browser/build.cjs
 
 ## 原生工具
 
+### Linux 和 macOS
+
+安装 [MoonBit](https://www.moonbitlang.com/download/) 和系统 C 编译器后，在仓库根目录运行以下命令。输出目录应为空或不存在。
+
+```sh
+moon update
+moon run cmd --target native --release -- eval --config examples/pair.json --out out/pair
+moon run cmd --target native --release -- compare-tracks --config examples/tracks/job.json --out out/tracks
+```
+
+打开 `out/pair/report.md`，双机间距 RMSE 应为 0.20 m。再看 `out/tracks/scores.csv` 中的 `ape_m`。Full 的全程 RMSE 约为 0.378 m，在两条轨迹的共同帧上接近 0 m。原因是 Partial 恰好缺少偏差最大的那一帧。[复现实验与跨平台检查](docs/compatibility.md#跨平台检查)
+
+### Windows
+
 Windows x64 需要 [MoonBit](https://www.moonbitlang.com/download/) 和带 C++ 桌面开发组件的 Visual Studio。以下示例使用 PowerShell 7，输出目录应为空或不存在。
 
 ```powershell
@@ -374,7 +388,7 @@ MoonEvo evaluates individual trajectories, relative poses and formation geometry
 
 Download the **MoonEvo-Windows-x64** artifact from [Actions](https://github.com/Mrzhao2018/MoonEvo/actions/workflows/native.yml) for the [portable CLI](docs/portable.md). See the [developer guide and benchmarks](docs/developers.md) for local MoonBit integration and chunked export.
 
-For native batch evaluation on Windows x64 with MSVC, run `./scripts/check.ps1 -Out out/check` in PowerShell. See the [sample configuration](examples/pair.json) and [library example](api_test.mbt).
+On Linux or macOS with MoonBit and a C compiler, run `moon update` and then `moon run cmd --target native --release -- eval --config examples/pair.json --out out/pair`. Check `out/pair/report.md` for a separation RMSE of 0.20 m. On Windows x64 with MSVC, run `./scripts/check.ps1 -Out out/check` in PowerShell. See the [sample configuration](examples/pair.json) and [library example](api_test.mbt).
 
 ## 项目与许可
 

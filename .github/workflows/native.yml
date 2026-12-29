@@ -3,26 +3,21 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  unix:
+    name: Core on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/check-core
   native:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
-      - run: moon update
-      - run: moon fmt --check
-      - run: ./scripts/check.ps1 -Out out/ci
-      - run: moon info --target native
-      - run: git diff --exit-code -I '^// Generated .*EDIT IT$' -- pkg.generated.mbti
-      - name: Verify Mooncakes archive and run the library example
-        shell: pwsh
-        run: |
-          . ./scripts/env.ps1
-          python validation/mooncakes.py
-      - run: node validation/contract.cjs out/ci
-      - run: node validation/labels.cjs out/ci/tetra/studio.html
-      - run: moon test . --target wasm-gc
-      - run: moon build browser --target wasm-gc --release
-      - run: node validation/wasm.cjs out/ci
+      - uses: ./.github/actions/check-core
       - run: node browser/build.cjs
       - run: ./scripts/package.ps1 -Stage out/release-files
       - uses: actions/upload-artifact@v4
@@ -75,7 +70,7 @@ jobs:
           python validation/pose_suite.py --smoke _build/native/release/build/bench/bench.exe out/evo-smoke/1000
   pages:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [native, reference]
+    needs: [native, reference, unix]
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -8,7 +8,7 @@ Mooncakes 核心库 `0.1.1`、命令行和 Studio 均使用[评估引擎版本](
 
 | 入口 | 验证环境 | 使用方式 |
 |---|---|---|
-| 命令行 | Windows x64 | [便携包](portable.md)或使用 MSVC 构建 |
+| 命令行 | Windows x64、Linux、macOS | [从源码运行](../README.md#原生工具)，Windows x64 另有[便携包](portable.md) |
 | Studio | Windows x64、支持 WasmGC 的 Edge | 单个 HTML 离线打开，使用 Web Worker |
 | 核心库 | Native 和 WasmGC，moonc 1.0.0-rc3 | [Mooncakes 安装示例](../README.mbt.md)或[本地工作区](developers.md) |
 
@@ -40,6 +40,23 @@ Mooncakes 核心库 `0.1.1`、命令行和 Studio 均使用[评估引擎版本](
 - compare 需要同一运行的 summary.json 和 samples.csv。对每次运行分别核对参与对比的序列、帧数、内部时间轴、有效数和 RMSE。不同运行仍可使用不同评估窗口。配对方式须一致，插值还需相同的最大间隔，evo 近邻还需相同的查询侧。缺少 sync 的旧摘要只能彼此对比。统计核对不能证明两个文件来自同一实验，也不会核对未参与对比的指标。
 - evaluate_stream 的 emit 接收表头和明细。后续计算或回调仍可能失败，持久化时建议先暂存，收到完整 Report 后再提交。使用 --no-samples 的目录无法用于 compare。
 - [公共接口清单](../pkg.generated.mbti)在 CI 重新生成并核对。变更接口时需同步清单和调用示例。报告兼容性由[独立断言](../validation/contract.cjs)检查。
+
+## 跨平台检查
+
+[持续集成](../.github/workflows/native.yml)在 Windows、Ubuntu 和 macOS 上共用[同一组检查](../.github/actions/check-core/action.yml)。每个平台构建原生 CLI，运行 Native 和 WasmGC 测试，校验公共接口与 Mooncakes 本地归档，然后对照原生报告和浏览器计算模块。Edge 交互、Windows 便携包和 Python 数值对照仍在 Windows 上单独运行。
+
+Linux 和 macOS 使用者可按 [README](../README.md#原生工具) 直接运行命令行示例。复现 CI 的报告检查另需 PowerShell 7 和 Node.js 22 或更新版本，在仓库根目录使用新的输出目录。
+
+~~~sh
+moon update
+pwsh -File ./scripts/check.ps1 -Out out/core
+node validation/contract.cjs out/core
+moon test . --target wasm-gc
+moon build browser --target wasm-gc --release
+node validation/wasm.cjs out/core
+~~~
+
+检查 `out/core/tracks/tracks.json` 时，`Full` 的 7 帧中仅第 3 秒偏差 1 m，全程 RMSE 为 √(1/7) m。`Partial` 缺少第 3 秒，故两条轨迹仅有 6 个共同位置样本。一步相对位移还应排除 2→3 秒和 3→4 秒两个区间，剩下 4 个共同样本。CI 逐项核对时间戳、缺测值、覆盖率和误差，防止跨过缺口计算相对位移。
 
 ## 公开数据回归
 

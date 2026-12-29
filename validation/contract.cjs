@@ -57,4 +57,28 @@ for(const name of ['pair','custom','compact','timing','direction','tetra']){
     assert.ok(Math.abs(s.metrics['distance_abs:A|B'].rmse-.2)<1e-12)
   }
 }
-console.log('Schema 1 and example configuration verified for',version)
+// Partial misses the only metre of error in Full. Fit both tracks on the
+// intersection, but keep the missing frame in each run's coverage denominator.
+const tracks = JSON.parse(read(root+'/tracks/tracks.json'))
+assert.equal(tracks.version,version)
+assert.equal(tracks.schema_version,1)
+assert.deepEqual(tracks.config,JSON.parse(read('examples/tracks/job.json')))
+assert.deepEqual(tracks.labels,['Full','Partial'])
+const times = [0,1,2,3,4,5,6].map(s=>String(s*1e9))
+const common = [0,1,2,4,5,6]
+assert.deepEqual(tracks.times_ns,times)
+assert.deepEqual(tracks.fit_times_ns,common.map(i=>times[i]))
+const {ape_m:ape,rpe_m:rpe} = tracks.metrics
+assert.deepEqual(ape.common_indices,common)
+const [full,partial] = ape.runs
+assert.deepEqual([full.available.valid,full.available.total,full.coverage],[7,7,1])
+assert.deepEqual([partial.available.valid,partial.available.total,partial.coverage],[6,7,6/7])
+assert.equal(partial.values[3],null)
+assert.ok(Math.abs(full.available.rmse - Math.sqrt(1/7)) < 1e-12)
+assert.equal(full.common.valid,6)
+assert.ok(Number.isFinite(full.common.rmse) && Math.abs(full.common.rmse) < 1e-12)
+// Losing frame 3 also invalidates both adjoining one-step displacements.
+assert.deepEqual(rpe.common_indices,[1,2,5,6])
+assert.deepEqual(rpe.runs[1].values.slice(3,5),[null,null])
+assert.deepEqual([rpe.runs[1].available.valid,rpe.runs[1].available.total],[4,6])
+console.log('Schema 1, example configuration and missing-frame comparison verified for',version)

@@ -1,0 +1,39 @@
+name: Check MoonEvo core
+description: Build the native CLI and check its reports against the WasmGC engine.
+runs:
+  using: composite
+  steps:
+    - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+    - name: Check dependencies and formatting
+      shell: bash
+      run: |
+        moon update
+        moon fmt --check
+    - name: Test Native and run CLI examples
+      shell: pwsh
+      run: ./scripts/check.ps1 -Out out/ci
+    - name: Verify the public API
+      shell: bash
+      run: |
+        moon info --target native
+        git diff --exit-code -I '^// Generated .*EDIT IT$' -- pkg.generated.mbti
+    - name: Verify Mooncakes archive and run the library example
+      shell: pwsh
+      run: |
+        if ($IsWindows) {
+          . ./scripts/env.ps1
+          python validation/mooncakes.py
+        } else {
+          python3 validation/mooncakes.py
+        }
+    - name: Check CLI reports and label layout
+      shell: bash
+      run: |
+        node validation/contract.cjs out/ci
+        node validation/labels.cjs out/ci/tetra/studio.html
+    - name: Test WasmGC and compare with Native
+      shell: bash
+      run: |
+        moon test . --target wasm-gc
+        moon build browser --target wasm-gc --release
+        node validation/wasm.cjs out/ci
