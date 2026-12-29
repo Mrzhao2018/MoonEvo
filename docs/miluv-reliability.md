@@ -45,7 +45,7 @@
 python validation/miluv_suite.py _build/native/release/build/bench/bench.exe _build/native/release/build/cmd/cmd.exe out/miluv-cache out/miluv-reliability --expect docs/miluv-suite.csv --expect-reliability docs/miluv-reliability.csv
 ~~~
 
-只看 185 秒的案例时，追加 `--flight noAprilTags_3_random3_2b`。打开输出目录里的 `index.html` 可从某场飞行直接进入诊断，也可以直接打开 `reliability.html`。本报告随本地基准生成，在线 Studio 的 28 秒演示仍只包含原场次。
+只看 185 秒的案例时，追加 `--flight noAprilTags_3_random3_2b`。打开输出目录里的 `index.html` 可从某场飞行直接进入诊断，也可以直接打开 `reliability.html`。也可[在在线 Studio 直接查看 185 秒的三维回放](https://mrzhao2018.github.io/MoonEvo/#miluv/noAprilTags_3_random3_2b?time=185.0&id=3)，点观测窗口查看三机测距分布。
 
 - 根目录的 `reliability.csv` 记录逐场覆盖、预警、退步、两种策略的位置 RMSE 和最大退步。每场目录的同名 CSV 保留所有候选时刻，每时刻 3 行。`flags` 用竖线连接多项标记，`scored` 表示是否计入主表。`delta_m` 为正表示变差。
 - `solver/geometry.csv` 记录满足解算条件的每个时刻、每机锚点数、相对纳秒偏移、几何强度以及复核所需的独立解速度和偏航。无共同解的飞行不生成此文件。

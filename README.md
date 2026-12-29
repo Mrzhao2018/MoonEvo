@@ -22,9 +22,9 @@
 
 ## 三机实飞中，加入机间测距能改善多少？
 
-[打开 MILUV 交互回放](https://mrzhao2018.github.io/MoonEvo/#miluv)，选择 **机间距离 → 1 ↔ 3 → 改善最多**。在第 29 秒，这对飞机的间距误差从 **44.62 cm 降至 5.45 cm**。再点 **变差最多**，看看协同定位在哪一帧反而偏得更远。
+[在线 Studio v1.2 预览](https://mrzhao2018.github.io/MoonEvo/#miluv) 可切换 15 场 MILUV 实飞。先看 [29 秒的间距改善](https://mrzhao2018.github.io/MoonEvo/#miluv?time=29.0&id=2&metric=separation)，1 号机和 3 号机的间距误差从 **44.62 cm 降至 5.45 cm**。拖动三维图旋转，点选飞机，沿时间轴检查测距窗口。
 
-[![MILUV 三机实飞回放。白色为动捕真值，橙色为独立定位，青色为协同定位](docs/studio-miluv.png)](https://mrzhao2018.github.io/MoonEvo/#miluv)
+[![MILUV 三机实飞回放。白色为动捕真值，橙色为独立定位，青色为协同定位](docs/studio-miluv.png)](https://mrzhao2018.github.io/MoonEvo/#miluv?time=29.0&id=2&metric=separation)
 
 两组都使用固定锚点测距与测高，协同组额外加入机间测距。定位在离线滑窗中完成，浏览器用 MoonBit 复算误差。
 
@@ -35,7 +35,7 @@
 
 共检查 15 次双标签实飞。排除测高异常等无效窗口后，11 次可评分飞行的两项误差均下降。另 4 次测距太稀，1 秒窗口无法同时定位三机。
 
-**全队更准，单机也会更准吗？** 在另一次飞行的第 185 秒，3 号机加入机间测距后误差反而增加了 5.35 米。[打开诊断案例](docs/miluv-reliability.md)查看当时的测距分布、几何约束和动捕误差。
+**全队更准，单机也会更准吗？** [第 185 秒](https://mrzhao2018.github.io/MoonEvo/#miluv/noAprilTags_3_random3_2b?time=185.0&id=3)的 3 号机只有单侧测距，协同误差增加了 5.35 米。[第 57 秒](https://mrzhao2018.github.io/MoonEvo/#miluv/noAprilTags_3_random3_2b?time=57.0&id=2)的 2 号机没触发预警，误差仍增加了 61 厘米。[查看诊断方法和局限](docs/miluv-reliability.md)
 
 ## 原生工具
 

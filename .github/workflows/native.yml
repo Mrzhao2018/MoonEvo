@@ -26,15 +26,19 @@ jobs:
           path: out/MoonEvo-Studio.html
           if-no-files-found: error
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
-      - name: Build and replay the self-contained MILUV edition for Pages
+      - name: Check MILUV offline preview and on-demand flight library
         run: |
+          moon test browser --target wasm-gc
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node browser/build.cjs out/pages/index.html --miluv
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node validation/miluv_pages.cjs out/pages/index.html
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node validation/miluv_atlas.cjs out/pages/index.html
       - uses: actions/upload-artifact@v4
         with:
           name: MoonEvo-Pages
-          path: out/pages/index.html
+          path: out/pages/
           if-no-files-found: error
       - run: node validation/studio.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
       - run: node validation/workspace.cjs out/MoonEvo-Windows-x64/MoonEvo-Studio.html
@@ -101,6 +105,7 @@ jobs:
         run: |
           grep -q 'const publicTracks=null' site/index.html
           grep -q 'id="miluvSample"' site/index.html
+          test "$(find site/miluv -type f -name '*.bin' | wc -l)" -eq 15
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site

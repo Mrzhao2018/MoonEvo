@@ -88,6 +88,9 @@ fn run(text : String) -> Json raise {
   guard @json.parse(text, reject_duplicate_keys=true) is Object(o) else {
     fail("expected request")
   }
+  if o.get("miluv") is Some(data) {
+    return { "review": flight_review(decode_flight(data)) }
+  }
   let get = fn(key : String) {
     match o.get(key) {
       Some(String(s)) => s

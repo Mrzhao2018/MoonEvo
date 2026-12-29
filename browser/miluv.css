@@ -30,9 +30,8 @@ body:has(#miluvLab[open]){overflow:hidden}
 .miTitle{flex-wrap:wrap;justify-content:space-between;padding:19px 0 18px;gap:8px}
 .miTitle h1{font-size:clamp(21px,2.1vw,30px);letter-spacing:.02em}
 .miTitle h1:focus{outline:none}
-.miTitle h1 span{font-size:.72em;font-weight:500;border-left:1px solid #4a657f;padding-left:14px;margin-left:7px;vertical-align:2px;color:#c8deed}
 .miTitle p{margin:0;color:var(--mi-quiet);font-size:13px;text-align:right;line-height:1.6}
-.miTitle p span{display:block;color:#c7e0f4;font:13px var(--mono);margin-top:5px}
+
 #miluvLoading{padding:20vh 0;text-align:center;color:#bbddea;overflow-wrap:anywhere}
 .miDashboard{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(354px,1fr);gap:14px}
 .miScene,.miFocus,.miTimeline{min-width:0;border-radius:16px;border:1px solid var(--mi-line);background:linear-gradient(115deg,#122238,#0e1a2b)}
@@ -90,7 +89,7 @@ body:has(#miluvLab[open]){overflow:hidden}
 @media(max-width:950px){
  .miDashboard{grid-template-columns:minmax(0,1fr) 322px;gap:10px}
  .miFocus{padding:14px;gap:9px}.miTitle p{text-align:left}.miTitle{padding:13px 0}
- .miTitle p span{display:inline-block;margin:0 0 0 8px}.miMapTools,.miMapFoot{left:10px;right:10px}
+ .miMapTools,.miMapFoot{left:10px;right:10px}
  .miLegend{gap:12px}.miLegend span{gap:4px}.miTimeline{padding:12px}
 }
 @media(min-width:761px) and (max-width:920px),(max-width:400px){#miluvMapTip{font-size:0}#miluvMapTip:before{content:'点选飞机';font-size:11px}}
@@ -112,7 +111,7 @@ body:has(#miluvLab[open]){overflow:hidden}
  #miluvClock{font-size:12px;min-width:0;margin:auto}#miluvSpeed{font-size:12px;padding:6px 2px}
  .miLegend{font-size:12px}.miSwitch button{padding:5px 9px;font-size:12px}
  .miTitle h1 span{margin-left:2px;padding-left:9px;vertical-align:1px}
- .miTitle p{font-size:12px}.miTitle p span{display:none}
+ .miTitle p{font-size:12px}
  .miMapTools{top:8px}.miMapFoot{bottom:4px}.miMapFoot button{padding:5px 7px}
  .miExtras span{width:100%}.miExtras{gap:6px}.miExtras button{font-size:12px;padding:7px}
  .miEntry{gap:10px;padding:10px 13px;width:100%}.miEntry svg{width:65px}
@@ -123,4 +122,113 @@ body:has(#miluvLab[open]){overflow:hidden}
  .miFocus,.miTimeline{padding:10px}.miMapFoot span{font-size:11px}.miLegend{gap:8px}
  .miStats small{font-size:12px}.miPlayer button{padding-inline:6px}
  .miEntry svg{width:44px}.miEntry strong{font-size:13px}
+}
+#miluvLab [hidden]{display:none!important}
+.miNav{height:52px}
+.miActions,.miStories,.miZoom,#miluvFlags,.miRiskValues{display:flex;align-items:center;gap:7px}
+.miTitle{padding:13px 0;gap:8px}
+.miTitle p{font:12px/1.5 var(--mono);text-align:left;margin-top:3px;overflow-wrap:anywhere}
+#miluvBrowse{display:flex;align-items:center;flex-wrap:wrap;gap:5px 13px;text-align:left;padding:0;background:none;border:0}
+#miluvName{font-size:clamp(19px,1.8vw,25px);font-weight:650;letter-spacing:.01em;margin:0;padding:0;border:0;color:#eef7ff}
+#miluvBrowse small{font-weight:500;font-size:12px;color:var(--mi-mint);border-radius:7px;padding:3px 8px;border:1px solid #275368;background:#102b38}
+#miluvBrowse:hover small{border-color:var(--mi-mint)}
+.miStories button{background:#101e31;border-color:#263c53;border-radius:9px;color:#c3d7ec;font-size:12px;padding:8px 10px}
+.miStories b{display:block;text-align:left;font:600 14px var(--mono);margin-top:4px;color:#a8ceff}
+.miStories button:first-child b{color:var(--mi-mint)}
+.miStories button:nth-child(2) b{color:#ffb780}
+.miStories button:nth-child(3) b{color:#efa2ae}
+.miStories button[aria-pressed=true],.miStories button:hover{border-color:#4e98a4;background:#163747}
+#miluvLoading{padding:20vh 0}
+#miluvCatalog{width:min(750px,95vw);max-width:95vw;max-height:87dvh;border-radius:18px;padding:20px;background:#0b1727;border:1px solid #324a67;color:#e5f4ff;overflow:auto}
+#miluvCatalog::backdrop{background:#020b16c9;backdrop-filter:blur(5px)}
+#miluvCatalog h2{font-size:20px}
+#miluvCatalog p{font-size:13px;color:#acc7df;line-height:1.6;margin:4px 0 12px}
+#miluvQuick,.miTableHead,#miluvList button{display:grid;grid-template-columns:minmax(0,1fr) 21% 16% 16%;padding:9px 12px;align-items:center;width:100%;text-align:right;white-space:normal}
+#miluvQuick{display:flex;justify-content:space-between;margin-bottom:8px;color:#8cf5df}
+#miluvQuick span,.miTableHead{font-weight:400;color:#a2b8d0;font-size:12px}
+#miluvList button{border:1px solid transparent;border-bottom-color:#1f334a;border-radius:8px;background:#112237;font:14px var(--mono)}
+#miluvList button:nth-child(even){background:#0d1d30}
+#miluvList button:is(:hover,[aria-pressed=true]){background:#143344;border-color:#38988e}
+.miTableHead span:first-child,#miluvList button span:first-child{text-align:left;font-family:var(--sans,'Microsoft Yahei UI',sans-serif)}
+#miluvList small{display:block;font:11px var(--mono);margin-top:4px;color:#94adc7;overflow-wrap:anywhere}
+#miluvList button:not(.miSparse) span:nth-child(n+3){color:var(--mi-mint);background:linear-gradient(90deg,currentColor var(--gain),#243952 var(--gain)) bottom right / 80% 2px no-repeat;padding:3px 0 6px}
+#miluvList button:not(.miSparse) span:nth-child(3){color:#82c3ff}
+#miluvList button.miSparse{color:#aec2d5}
+#miluvList button.miSparse span:last-child{color:#f0c18f;font-size:11px}
+.miScene{min-height:clamp(372px,45vh,538px)}
+.miLegend{gap:10px}
+.miLegend button,.miLegend span{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#d9e9f8}
+.miLegend button{padding:5px 8px;border-color:#39536a;background:#0a1a2bbf}
+.miLegend button[aria-pressed=false]{opacity:.55;text-decoration:line-through}
+.miLegend button:before{content:"";width:8px;height:8px;display:block;background:var(--mi-mint)}
+.miLegend button:first-of-type:before{background:var(--mi-orange);transform:rotate(45deg)}
+.miZoom{position:absolute;right:10px;top:50%;z-index:1;transform:translateY(-50%);flex-direction:column;gap:4px}
+.miZoom button{background:#0b1a2bd6;font:18px var(--mono);width:33px;height:33px;padding:0}
+#miluvObservation{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:13px;background:radial-gradient(ellipse at top,#18334d,#0a1929);padding:20px max(5%,16px)}
+#miluvObservation h2{font-size:18px}
+#miluvObservation p,#miluvObservation>small{margin:0;line-height:1.55;font-size:13px;color:#b5cce0}
+.miScale,#miluvSpans>div{display:flex;align-items:center;justify-content:space-between;font:12px var(--mono);color:#bbcee0}
+.miScale{padding:0 52px}
+#miluvSpans>div{gap:5px;padding:7px 0;color:#61e4d0}
+#miluvSpans b{min-width:47px;font-size:13px;text-align:center}
+#miluvSpans span{position:relative;flex:1;background:#071420;border-radius:5px;height:32px}
+#miluvSpans i{position:absolute;inset:3px auto;min-width:2px;background:currentColor;opacity:.28;border-radius:4px}
+#miluvSpans small{display:grid;place-items:center;font:12px var(--mono);color:#fff;position:relative;height:100%}
+#miluvSpans span:after{content:"";position:absolute;top:-5px;bottom:-5px;left:50%;border-left:1px dashed #d4e5fb70}
+#miluvNearest{align-self:center}
+.miFocus{padding:15px 17px;gap:7px}
+.miStats button{padding:7px 11px}
+.miBar{grid-template-columns:30px 1fr 76px 20px}
+#miluvRisk{width:100%;text-align:left;border:1px solid #28435b;background:#0a1728;padding:10px 12px;border-radius:10px}
+#miluvRisk:hover{border-color:#5999b6}
+#miluvRisk .miSectionHead{font-size:12px;gap:4px}
+#miluvRiskLabel{color:#87e2ce;font-size:12px}
+#miluvRiskLabel.warn,#miluvSpans>div.warn{color:#ffba71}
+.miRiskValues{justify-content:space-between;font-size:11px;color:#98b4d1;margin-top:8px}
+.miRiskValues b{display:block;color:#ecf6fe;font:600 14px var(--mono);margin-top:3px}
+.miTimeline{padding:12px 17px;margin-top:12px}
+#miluvChart{height:clamp(95px,13vh,162px)}
+#miluvRange{background:#12243a;border-color:#374f6a;color:#b9d9ff}
+#miluvRange[aria-pressed=true]{background:#274363;border-color:#7aa4dc}
+#miluvBest{background:#0d282d;color:#8defdc;border-color:#23605d}
+#miluvFlags{flex-wrap:wrap;font-size:12px;color:#a6bdd5;margin-top:4px}
+#miluvFlags button{font-size:12px;padding:3px 6px;color:#b9c9df;background:#0a1928;border:1px solid #21374d}
+#miluvFlags button:disabled{opacity:.64;cursor:default}
+#miluvFlags button:not(:disabled):hover{border-color:currentColor}
+#miluvFlags button:before{content:'';display:inline-block;width:7px;height:7px;margin-right:6px;background:var(--flag);border-radius:2px}
+[data-flag="0"]{--flag:#ffbd76}[data-flag="1"]{--flag:#c7a2ff}[data-flag="2"]{--flag:#79bfff}[data-flag="3"]{--flag:#ff858b}[data-flag="4"]{--flag:#8393a7}
+#miluvRangeHint{font-size:12px;margin-left:auto}
+#miluvAudit{border:1px solid #283f56;border-radius:11px;background:#101c2c;margin-top:11px;color:#bed3ea;font-size:13px;line-height:1.6;padding:10px 15px}
+#miluvAudit summary{color:#e4f0ff;cursor:pointer}
+#miluvFinding{margin-left:18px;color:#a1c1db}
+.miNav button{font-size:13px}
+@media(min-width:761px) and (max-height:820px){
+  .miFocus{gap:5px;padding:11px 14px}.miTimeline{margin-top:9px;padding:9px 14px}
+  .miTitle{padding:9px 0}.miScene{min-height:351px}#miluvRisk{padding:7px 10px}
+  .miStats b{font-size:21px}.miNav{height:45px}.miRiskValues{margin-top:5px}
+}
+@media(max-width:1080px){
+  .miMapFoot span{display:none}.miMapFoot{justify-content:center}
+  .miLegend{gap:7px}.miStories button{padding:6px 8px}
+}
+@media(max-width:760px){
+  .miTitle{padding:10px 0;gap:8px}.miTitle>div{width:100%}
+  .miStories{gap:5px}.miStories button{flex:1;padding:6px 2px}.miStories b{font-size:12px;text-align:center;margin-top:2px}
+  .miNav{height:44px;gap:3px}.miNav button{font-size:12px;padding:6px}
+  .miScene{min-height:0}.miMapFoot{gap:2px}.miMapFoot button{font-size:11px;padding:5px 6px}
+  .miMapTools{left:8px;right:8px}.miLegend{gap:6px}.miLegend button,.miLegend span{font-size:11px;gap:4px;padding:4px}
+  .miZoom button{width:28px;height:28px}.miFocus{padding:10px}.miFocus .miBar{grid-template-columns:27px minmax(50px,1fr) 19px}
+  .miBar b{font-size:17px}.miJumps{gap:4px}.miJumps button{font-size:11px}.miJumps #miluvRange{flex:0 0 23%}
+  #miluvFlagTitle,#miluvRangeHint{display:none}
+  #miluvFlags{gap:3px}#miluvFlags button{font-size:11px;padding:4px;flex:auto}#miluvFlags button:before{margin-right:3px}
+  #miluvObservation{padding:10px;gap:4px}#miluvObservation h2{font-size:14px}#miluvObservation p,#miluvObservation>small{font-size:11px}
+  #miluvSpans>div{padding:4px 0}#miluvSpans span{height:24px}#miluvObservation button{padding:4px 8px;font-size:12px}
+  #miluvAudit{margin:0;padding:9px}#miluvFinding{display:block;margin-left:0;font-size:12px}.miExtras{margin:5px 0}
+  #miluvCatalog{padding:10px}#miluvCatalog h2{font-size:16px}#miluvQuick{font-size:12px}
+  .miTableHead,#miluvList button{grid-template-columns:minmax(0,1fr) 21% 18% 18%;padding:8px 4px;font-size:11px}
+  #miluvMeta{font-size:11px}#miluvName{font-size:17px}
+  .miTitle #miluvBrowse{width:100%;justify-content:space-between;gap:3px}
+  #miluvCatalog p{font-size:12px}#miluvCatalog button span:first-child{overflow-wrap:anywhere}
+  #miluvList small{font-size:10px}#miluvList button span:first-child{font-size:12px}
+  #miluvList small span{display:none}
 }

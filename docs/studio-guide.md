@@ -162,7 +162,18 @@ KITTI 按行配对，默认从 XZ 平面看行车路线。两组估计共用真�
 
 **[换一段飞行，还能改善吗？](miluv-suite.md)** 用同一套参数检查了 15 次三机双标签实飞。11 次可评分飞行的全队位置和机间距 RMSE 都下降了，按每次共同飞行段计算，降幅中位数分别为 **30.77% 和 58.79%**。另 4 次的测距太稀，1 秒窗口无法同时定位三机。报告保留了单机变差的反例和测高异常对结果的影响。[逐场数据 CSV](miluv-suite.csv)
 
-可在本地运行 [MILUV 定位可靠性诊断](miluv-reliability.md)，逐窗检查测距分布和测高异常，复核协同定位误差增大的场景。
+### v1.2 在线预览 · 多场景与可靠性诊断
+
+点 **切换飞行**，按场次比较两项降幅和覆盖率。内嵌的 28 秒片段来自 `default_3_random_0`，全场评估的时段更长。同一场另有完整的三机共同飞行段可选。选择后才从本站读取对应数据包，校验 SHA-256 并在本机复算。即使网络中断，已打开页面中的内嵌片段仍可使用。选场不会覆盖导入草稿。
+
+| 要检查的问题 | 操作 |
+|---|---|
+| 两条估计轨迹在哪里分开？ | 点图例中的 **独立** 或 **协同** 切换图层。滚轮或双指缩放，Shift 拖动或双指平移，点 **复位** 恢复初始视角。选中机的离群估计落在画外时，沿边缘标出方向和偏差。 |
+| 测距对定位有多大帮助？ | [打开 185 秒](https://mrzhao2018.github.io/MoonEvo/#miluv/noAprilTags_3_random3_2b?time=185.0&id=3)，点 **观测窗口** 查看每机首末锚点测距相对目标时刻的偏移。点 **锚点** 查看测绘布局。 |
+| 预警会漏掉退步吗？ | [检查 57 秒](https://mrzhao2018.github.io/MoonEvo/#miluv/noAprilTags_3_random3_2b?time=57.0&id=2)，展开 **预警有多可靠？**。观测风险只需要测量和独立解，协同退步需要动捕对照。[判据与局限](miluv-reliability.md) |
+| 为什么有些位置没有轨迹？ | [查看测高异常](https://mrzhao2018.github.io/MoonEvo/#miluv/default_3_zigzag_2?time=49.7&id=3)。缺少共同有效数据的帧仅显示观测范围，时间轴保留真实间隔，不跨缺口连接轨迹。4 个测距稀疏场次没有可导出的定位项目。 |
+
+点时间轴下的标记可定位到下一段对应事件。**局部 10 s** 放大当前时段，并恢复完整纵轴量程。**复制此帧链接** 保留飞行、时间、指标与所选成员。项目下载只含共同有效的两组轨迹和来源信息，完整观测诊断可通过[本地基准](miluv-suite.md)导出。
 
 ## 十机编队
 
@@ -243,4 +254,9 @@ node browser/build.cjs
 
 生成的 `out/MoonEvo-Studio.html` 可以单独复制。源码模板 `browser/index.html` 需先通过构建脚本嵌入计算模块。
 
-要生成与 GitHub Pages 相同的三机实飞版，构建 Wasm 后运行 `node browser/build.cjs out/pages/index.html --miluv`。直接打开生成的 HTML 即可离线体验。普通构建和 v1.1.0 离线发行包均不内嵌 MILUV 轨迹。
+要生成与 GitHub Pages 相同的实飞版，再执行以下命令。访问 [本地 Studio](http://127.0.0.1:8080/#miluv)，保留同目录下的 `miluv/` 文件夹。多场景需要支持 WasmGC、Web Crypto 和 DecompressionStream 的新版浏览器，通过 HTTPS 或本机回环地址打开。直接打开 HTML 文件可体验内嵌的 28 秒样本。普通构建和 v1.1.0 离线发行包均不内嵌 MILUV 轨迹。
+
+~~~sh
+node browser/build.cjs out/pages/index.html --miluv
+python -m http.server 8080 --bind 127.0.0.1 --directory out/pages
+~~~

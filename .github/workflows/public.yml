@@ -29,6 +29,7 @@ on:
       - 'docs/miluv-suite.csv'
       - 'docs/miluv-reliability.csv'
       - 'examples/miluv/sample.json'
+      - 'examples/miluv/flights/**'
 permissions:
   contents: read
 
@@ -63,6 +64,8 @@ jobs:
         run: python validation/miluv_suite.py _build/native/release/build/bench/bench.exe _build/native/release/build/cmd/cmd.exe out/miluv-cache out/miluv-suite --flight default_3_random_0 --expect docs/miluv-suite.csv --expect-reliability docs/miluv-reliability.csv
       - name: Check offline reliability diagnostics against the per-robot exports
         run: node validation/miluv_reliability.cjs out/miluv-suite
+      - name: Compare the distributed flight with the fresh native solution
+        run: python validation/miluv_bundle.py out/miluv-suite --flight default_3_random_0
       - name: Compare the bundled MILUV sample with all freshly computed positions
         run: python validation/miluv_sample.py out/miluv-uwb
       - run: node browser/build.cjs
